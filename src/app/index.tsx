@@ -1,98 +1,136 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import React, { memo, useState, useCallback } from 'react';
+import {
+  View, Text, ScrollView, StyleSheet, StatusBar,
+} from 'react-native';
+import Animated, {
+  FadeInUp,
+} from 'react-native-reanimated';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { HomeHeader } from '@/components/home/Header';
+import { SearchBar } from '@/components/home/SearchBar';
+import { HeroCarousel } from '@/components/home/HeroCarousel';
+import { QuickServices } from '@/components/home/QuickServices';
+import { BrowseAppliance } from '@/components/home/BrowseAppliance';
+import { PopularProblems } from '@/components/home/PopularProblems';
+import { SpecialOffers } from '@/components/home/Offers';
+import { WhyMubryx } from '@/components/home/WhyMubryx';
+import { CustomerReviews } from '@/components/home/Reviews';
+import { BottomNavigation, TabName } from '@/components/navigation/BottomNavigation';
+import { Brand, Spacing } from '@/constants/brand';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+const SectionDivider = memo(function SectionDivider() {
+  return <View style={styles.divider} />;
+});
+
+const FooterPadding = memo(function FooterPadding() {
+  return <View style={styles.footerPad} />;
+});
 
 export default function HomeScreen() {
+  const [activeTab, setActiveTab] = useState<TabName>('home');
+
+  const handleTabChange = useCallback((tab: TabName) => {
+    setActiveTab(tab);
+  }, []);
+
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+    <View style={styles.root}>
+      <StatusBar
+        barStyle="dark-content"
+        backgroundColor={Brand.white}
+        translucent={false}
+      />
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+      {/* Header sits outside scroll — sticky */}
+      <HomeHeader />
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        scrollEventThrottle={16}>
 
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+        {/* Search */}
+        <Animated.View entering={FadeInUp.delay(50).duration(400)}>
+          <SearchBar />
+        </Animated.View>
+
+{/* Hero Carousel */}
+        <Animated.View entering={FadeInUp.delay(100).duration(500)}>
+          <HeroCarousel />
+        </Animated.View>
+
+        <SectionDivider />
+
+        {/* Quick Services */}
+        <Animated.View entering={FadeInUp.delay(150).duration(500)}>
+          <QuickServices />
+        </Animated.View>
+
+        <SectionDivider />
+
+        {/* Browse by Appliance */}
+        <Animated.View entering={FadeInUp.delay(200).duration(500)}>
+          <BrowseAppliance />
+        </Animated.View>
+
+        <SectionDivider />
+
+        {/* Popular Problems */}
+        <Animated.View entering={FadeInUp.delay(250).duration(500)}>
+          <PopularProblems />
+        </Animated.View>
+
+        <SectionDivider />
+
+        {/* Special Offers */}
+        <Animated.View entering={FadeInUp.delay(300).duration(500)}>
+          <SpecialOffers />
+        </Animated.View>
+
+        <SectionDivider />
+
+        {/* Why Mubryx */}
+        <Animated.View entering={FadeInUp.delay(350).duration(500)}>
+          <WhyMubryx />
+        </Animated.View>
+
+        <SectionDivider />
+
+        {/* Customer Reviews */}
+        <Animated.View entering={FadeInUp.delay(400).duration(500)}>
+          <CustomerReviews />
+        </Animated.View>
+
+        {/* Footer space for bottom nav */}
+        <FooterPadding />
+      </ScrollView>
+
+      {/* Floating Bottom Navigation */}
+      <BottomNavigation activeTab={activeTab} onTabChange={handleTabChange} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
+    backgroundColor: Brand.white,
   },
-  safeArea: {
+  scroll: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
-    maxWidth: MaxContentWidth,
+    backgroundColor: Brand.white,
   },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+  scrollContent: {
+    backgroundColor: Brand.white,
   },
-  title: {
-    textAlign: 'center',
+  divider: {
+    height: 8,
+    backgroundColor: Brand.offWhite,
   },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  footerPad: {
+    height: 72,
+    backgroundColor: Brand.offWhite,
   },
 });
