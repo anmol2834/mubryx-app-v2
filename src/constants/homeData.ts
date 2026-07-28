@@ -42,12 +42,12 @@ export const HERO_BANNERS = [
 ] as const;
 
 export const APPLIANCES = [
-  { id: '1', name: 'AC Repair', price: '₹299', rating: '4.9', reviews: '12.4k', emoji: '❄️', color: '#E3F2FD' },
-  { id: '2', name: 'Refrigerator', price: '₹349', rating: '4.8', reviews: '9.2k', emoji: '🧊', color: '#E0F7FA' },
-  { id: '3', name: 'Washing Machine', price: '₹399', rating: '4.9', reviews: '8.7k', emoji: '🫧', color: '#E8F5E9' },
-  { id: '4', name: 'Microwave', price: '₹249', rating: '4.7', reviews: '5.1k', emoji: '📡', color: '#FFF3E0' },
-  { id: '5', name: 'Water Purifier', price: '₹199', rating: '4.8', reviews: '6.3k', emoji: '💧', color: '#E8EAF6' },
-  { id: '6', name: 'Television', price: '₹449', rating: '4.7', reviews: '4.8k', emoji: '📺', color: '#FCE4EC' },
+  { id: '1', name: 'AC Repair', price: '₹299', rating: '4.9', reviews: '12.4k', color: '#E3F2FD', image: require('@/assets/images/ac-service.webp') },
+  { id: '2', name: 'Refrigerator', price: '₹349', rating: '4.8', reviews: '9.2k', color: '#E0F7FA', image: require('@/assets/images/fridge-service.webp') },
+  { id: '3', name: 'Washing Machine', price: '₹399', rating: '4.9', reviews: '8.7k', color: '#E8F5E9', image: require('@/assets/images/washing-machine-service.webp') },
+  { id: '4', name: 'Microwave', price: '₹249', rating: '4.7', reviews: '5.1k', color: '#FFF3E0', image: require('@/assets/images/microwave-service.webp') },
+  { id: '5', name: 'Water Purifier', price: '₹199', rating: '4.8', reviews: '6.3k', color: '#E8EAF6', image: require('@/assets/images/water-purifier-service.webp') },
+  { id: '6', name: 'Television', price: '₹449', rating: '4.7', reviews: '4.8k', color: '#FCE4EC', image: require('@/assets/images/tv-service.webp') },
 ] as const;
 
 export const POPULAR_PROBLEMS = [

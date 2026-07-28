@@ -1,8 +1,8 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
 import { SPECIAL_OFFERS } from '@/constants/homeData';
 import { LinearGradient } from 'expo-linear-gradient';
-import { memo, useCallback } from 'react';
-import { Dimensions, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo } from 'react';
+import { Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const CARD_W = SCREEN_W * 0.75;
@@ -60,11 +60,6 @@ const OfferCard = memo(function OfferCard({
 });
 
 export const SpecialOffers = memo(function SpecialOffers() {
-  const renderItem = useCallback(
-    ({ item }: { item: (typeof SPECIAL_OFFERS)[number] }) => <OfferCard item={item} />,
-    []
-  );
-
   return (
     <View style={styles.wrapper}>
       <View style={styles.header}>
@@ -73,15 +68,19 @@ export const SpecialOffers = memo(function SpecialOffers() {
           <Text style={styles.sectionSub}>Limited time deals for you</Text>
         </View>
       </View>
-      <FlatList
-        data={SPECIAL_OFFERS as unknown as typeof SPECIAL_OFFERS[number][]}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
+      <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
-        decelerationRate="normal"
-      />
+        snapToInterval={CARD_W + Spacing.md}
+        snapToAlignment="start"
+        decelerationRate="fast"
+        disableIntervalMomentum
+      >
+        {SPECIAL_OFFERS.map((item) => (
+          <OfferCard key={item.id} item={item} />
+        ))}
+      </ScrollView>
     </View>
   );
 });

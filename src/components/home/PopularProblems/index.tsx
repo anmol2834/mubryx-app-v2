@@ -1,7 +1,7 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
 import { POPULAR_PROBLEMS } from '@/constants/homeData';
-import { memo, useCallback } from 'react';
-import { Dimensions, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo } from 'react';
+import { Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 
 const { width: SCREEN_W } = Dimensions.get('window');
@@ -88,11 +88,6 @@ const ProblemCard = memo(function ProblemCard({
 });
 
 export const PopularProblems = memo(function PopularProblems() {
-  const renderItem = useCallback(
-    ({ item }: { item: (typeof POPULAR_PROBLEMS)[number] }) => <ProblemCard item={item} />,
-    []
-  );
-
   return (
     <View style={styles.wrapper}>
       <View style={styles.header}>
@@ -106,15 +101,19 @@ export const PopularProblems = memo(function PopularProblems() {
           </Pressable>
         </View>
       </View>
-      <FlatList
-        data={POPULAR_PROBLEMS as unknown as typeof POPULAR_PROBLEMS[number][]}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
+      <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
-        decelerationRate="normal"
-      />
+        snapToInterval={CARD_W + Spacing.md}
+        snapToAlignment="start"
+        decelerationRate="fast"
+        disableIntervalMomentum
+      >
+        {POPULAR_PROBLEMS.map((item) => (
+          <ProblemCard key={item.id} item={item} />
+        ))}
+      </ScrollView>
     </View>
   );
 });

@@ -546,3 +546,86 @@
 {"_e":"metro:bundling:started","_t":1785245622213,"id":"p","platform":"android","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
 {"_e":"metro:bundling:progress","_t":1785245622215,"id":"p","progress":0,"total":1,"current":0}
 {"_e":"metro:bundling:done","_t":1785245622377,"id":"p","total":1,"ms":162.459}
+{"_e":"root:init","_t":1785247099653,"format":"v0-jsonl","version":"57.0.10"}
+{"_e":"env:mode","_t":1785247099654,"nodeEnv":"development","babelEnv":"development","mode":"development"}
+{"_e":"env:load","_t":1785247099659,"mode":"development","files":[],"env":{}}
+{"_e":"devserver:start","_t":1785247100263,"mode":"development","web":true,"baseUrl":"","asyncRoutes":false,"routerRoot":"../..\\..\\src\\app","serverComponents":false,"serverActions":false,"serverRendering":true,"apiRoutes":false,"exporting":false}
+{"_e":"metro:config","_t":1785247101063,"serverRoot":"../..\\..","projectRoot":"../..\\..","exporting":false,"flags":{"autolinkingModuleResolution":false,"serverActions":false,"serverComponents":false,"reactCompiler":true,"optimizeGraph":false,"treeshaking":false,"logbox":false}}
+{"_e":"expo:dev-tools-plugin:load","_t":1785247101798,"plugins":[]}
+{"_e":"metro:instantiate","_t":1785247151677,"atlas":false,"workers":8,"host":"::","port":8081}
+{"_e":"metro:bundling:started","_t":1785247154149,"id":"1","platform":"android","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1785247154150,"id":"1","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1785247154163,"id":"1","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1785247154262,"id":"1","progress":0.10875961973743774,"total":94,"current":31}
+{"_e":"metro:bundling:progress","_t":1785247154363,"id":"1","progress":0.10875961973743774,"total":288,"current":82}
+{"_e":"metro:bundling:progress","_t":1785247154462,"id":"1","progress":0.1769925672922044,"total":454,"current":191}
+{"_e":"metro:bundling:progress","_t":1785247154562,"id":"1","progress":0.21939995301336357,"total":538,"current":252}
+{"_e":"metro:bundling:progress","_t":1785247154662,"id":"1","progress":0.2516207412993161,"total":618,"current":310}
+{"_e":"metro:bundling:progress","_t":1785247154764,"id":"1","progress":0.2998866213151928,"total":672,"current":368}
+{"_e":"metro:bundling:progress","_t":1785247154864,"id":"1","progress":0.3500330575261472,"total":813,"current":481}
+{"_e":"metro:bundling:progress","_t":1785247154965,"id":"1","progress":0.39694113273049547,"total":919,"current":579}
+{"_e":"metro:bundling:progress","_t":1785247155065,"id":"1","progress":0.49525308932793344,"total":962,"current":677}
+{"_e":"metro:bundling:progress","_t":1785247155165,"id":"1","progress":0.5469692271617302,"total":1079,"current":798}
+{"_e":"metro:bundling:progress","_t":1785247155290,"id":"1","progress":0.6644180012674145,"total":1098,"current":895}
+{"_e":"metro:bundling:progress","_t":1785247155397,"id":"1","progress":0.703867257253581,"total":1124,"current":943}
+{"_e":"metro:bundling:progress","_t":1785247155494,"id":"1","progress":0.7205927974203632,"total":1158,"current":983}
+{"_e":"metro:bundling:progress","_t":1785247155594,"id":"1","progress":0.7205927974203632,"total":1261,"current":1053}
+{"_e":"metro:bundling:progress","_t":1785247155695,"id":"1","progress":0.7388796169293076,"total":1289,"current":1108}
+{"_e":"metro:bundling:progress","_t":1785247155796,"id":"1","progress":0.7552437641723356,"total":1344,"current":1168}
+{"_e":"metro:bundling:progress","_t":1785247155896,"id":"1","progress":0.7552437641723356,"total":1398,"current":1209}
+{"_e":"metro:bundling:progress","_t":1785247156013,"id":"1","progress":0.7688611711033998,"total":1421,"current":1246}
+{"_e":"metro:bundling:progress","_t":1785247156116,"id":"1","progress":0.7838607643234334,"total":1448,"current":1282}
+{"_e":"metro:bundling:progress","_t":1785247156241,"id":"1","progress":0.7926208302682209,"total":1504,"current":1339}
+{"_e":"metro:bundling:progress","_t":1785247156343,"id":"1","progress":0.8042493027827681,"total":1531,"current":1373}
+{"_e":"metro:bundling:progress","_t":1785247156444,"id":"1","progress":0.8255020408163266,"total":1575,"current":1431}
+{"_e":"metro:bundling:progress","_t":1785247156545,"id":"1","progress":0.8326417843050606,"total":1577,"current":1439}
+{"_e":"metro:bundling:progress","_t":1785247156645,"id":"1","progress":0.8326417843050606,"total":1614,"current":1448}
+{"_e":"metro:bundling:progress","_t":1785247156745,"id":"1","progress":0.8326417843050606,"total":1737,"current":1485}
+{"_e":"metro:bundling:progress","_t":1785247156930,"id":"1","progress":0.8326417843050606,"total":1749,"current":1522}
+{"_e":"metro:bundling:progress","_t":1785247157033,"id":"1","progress":0.8326417843050606,"total":1806,"current":1557}
+{"_e":"metro:bundling:progress","_t":1785247157214,"id":"1","progress":0.8326417843050606,"total":1806,"current":1566}
+{"_e":"metro:bundling:progress","_t":1785247157426,"id":"1","progress":0.8326417843050606,"total":1806,"current":1567}
+{"_e":"metro:bundling:progress","_t":1785247157527,"id":"1","progress":0.8326417843050606,"total":1845,"current":1630}
+{"_e":"metro:bundling:progress","_t":1785247157627,"id":"1","progress":0.8432373684819056,"total":1860,"current":1708}
+{"_e":"metro:bundling:progress","_t":1785247157927,"id":"1","progress":0.8432373684819056,"total":1861,"current":1708}
+{"_e":"metro:bundling:progress","_t":1785247158029,"id":"1","progress":0.8432373684819056,"total":1929,"current":1722}
+{"_e":"metro:bundling:progress","_t":1785247158130,"id":"1","progress":0.8432373684819056,"total":1990,"current":1783}
+{"_e":"metro:bundling:progress","_t":1785247158301,"id":"1","progress":0.8432373684819056,"total":1993,"current":1796}
+{"_e":"metro:bundling:progress","_t":1785247158429,"id":"1","progress":0.8432373684819056,"total":1993,"current":1798}
+{"_e":"metro:bundling:progress","_t":1785247158528,"id":"1","progress":0.8432373684819056,"total":2001,"current":1823}
+{"_e":"metro:bundling:progress","_t":1785247158629,"id":"1","progress":0.8515086756200373,"total":2020,"current":1864}
+{"_e":"metro:bundling:progress","_t":1785247158729,"id":"1","progress":0.8674277701569881,"total":2025,"current":1886}
+{"_e":"metro:bundling:progress","_t":1785247158831,"id":"1","progress":0.8929973955395177,"total":2054,"current":1941}
+{"_e":"metro:bundling:progress","_t":1785247158935,"id":"1","progress":0.9250925244366598,"total":2069,"current":1990}
+{"_e":"metro:bundling:progress","_t":1785247159035,"id":"1","progress":0.9252176608996541,"total":2125,"current":2044}
+{"_e":"metro:bundling:progress","_t":1785247159135,"id":"1","progress":0.9252176608996541,"total":2209,"current":2123}
+{"_e":"metro:bundling:progress","_t":1785247159235,"id":"1","progress":0.9830170685481662,"total":2228,"current":2209}
+{"_e":"metro:bundling:done","_t":1785247159417,"id":"1","total":2228,"ms":5267.0553}
+{"_e":"metro:bundling:failed","_t":1785247496607,"id":null,"message":"Unable to resolve \"../../assets/images/expo-logo.png\" from \"src\\components\\animated-icon.tsx\"\n  34 |   });\n  35 |\n> 36 |   const image = <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />;\n     |                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  37 |\n  38 |   return animate ? (\n  39 |     <Animated.View","importStack":"\u001b[1mImport stack:\u001b[22m\n\n\u001b[90m \u001b[39msrc\\components\\animated-icon.tsx\n\u001b[90m |\u001b[39m \u001b[36mimport\u001b[39m \u001b[32m\"../../assets/images/expo-logo.png\"\u001b[39m\n\n\u001b[90m \u001b[39msrc\\app\\_layout.tsx\n\u001b[90m |\u001b[39m \u001b[36mimport\u001b[39m \u001b[32m\"@/components/animated-icon\"\u001b[39m\n\n\u001b[90m \u001b[39msrc\\app\u001b[2m (require.context)\u001b[22m\n","filename":null,"targetModuleName":"../../assets/images/expo-logo.png","originModulePath":"src\\components\\animated-icon.tsx"}
+{"_e":"metro:bundling:failed","_t":1785247496934,"id":null,"message":"Unable to resolve \"../../assets/images/expo-logo.png\" from \"src\\components\\animated-icon.tsx\"\n  34 |   });\n  35 |\n> 36 |   const image = <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />;\n     |                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  37 |\n  38 |   return animate ? (\n  39 |     <Animated.View","importStack":"\u001b[1mImport stack:\u001b[22m\n\n\u001b[90m \u001b[39msrc\\components\\animated-icon.tsx\n\u001b[90m |\u001b[39m \u001b[36mimport\u001b[39m \u001b[32m\"../../assets/images/expo-logo.png\"\u001b[39m\n\n\u001b[90m \u001b[39msrc\\app\\_layout.tsx\n\u001b[90m |\u001b[39m \u001b[36mimport\u001b[39m \u001b[32m\"@/components/animated-icon\"\u001b[39m\n\n\u001b[90m \u001b[39msrc\\app\u001b[2m (require.context)\u001b[22m\n","filename":null,"targetModuleName":"../../assets/images/expo-logo.png","originModulePath":"src\\components\\animated-icon.tsx"}
+{"_e":"metro:bundling:failed","_t":1785247525791,"id":null,"message":"Unable to resolve \"../../assets/images/expo-logo.png\" from \"src\\components\\animated-icon.tsx\"\n  34 |   });\n  35 |\n> 36 |   const image = <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />;\n     |                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  37 |\n  38 |   return animate ? (\n  39 |     <Animated.View","importStack":"\u001b[1mImport stack:\u001b[22m\n\n\u001b[90m \u001b[39msrc\\components\\animated-icon.tsx\n\u001b[90m |\u001b[39m \u001b[36mimport\u001b[39m \u001b[32m\"../../assets/images/expo-logo.png\"\u001b[39m\n\n\u001b[90m \u001b[39msrc\\app\\_layout.tsx\n\u001b[90m |\u001b[39m \u001b[36mimport\u001b[39m \u001b[32m\"@/components/animated-icon\"\u001b[39m\n\n\u001b[90m \u001b[39msrc\\app\u001b[2m (require.context)\u001b[22m\n","filename":null,"targetModuleName":"../../assets/images/expo-logo.png","originModulePath":"src\\components\\animated-icon.tsx"}
+{"_e":"metro:bundling:failed","_t":1785247532909,"id":null,"message":"Unable to resolve \"../../assets/images/expo-logo.png\" from \"src\\components\\animated-icon.tsx\"\n  34 |   });\n  35 |\n> 36 |   const image = <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />;\n     |                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  37 |\n  38 |   return animate ? (\n  39 |     <Animated.View","importStack":"\u001b[1mImport stack:\u001b[22m\n\n\u001b[90m \u001b[39msrc\\components\\animated-icon.tsx\n\u001b[90m |\u001b[39m \u001b[36mimport\u001b[39m \u001b[32m\"../../assets/images/expo-logo.png\"\u001b[39m\n\n\u001b[90m \u001b[39msrc\\app\\_layout.tsx\n\u001b[90m |\u001b[39m \u001b[36mimport\u001b[39m \u001b[32m\"@/components/animated-icon\"\u001b[39m\n\n\u001b[90m \u001b[39msrc\\app\u001b[2m (require.context)\u001b[22m\n","filename":null,"targetModuleName":"../../assets/images/expo-logo.png","originModulePath":"src\\components\\animated-icon.tsx"}
+{"_e":"metro:bundling:failed","_t":1785247539728,"id":null,"message":"Unable to resolve \"../../assets/images/expo-logo.png\" from \"src\\components\\animated-icon.tsx\"\n  34 |   });\n  35 |\n> 36 |   const image = <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />;\n     |                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  37 |\n  38 |   return animate ? (\n  39 |     <Animated.View","importStack":"\u001b[1mImport stack:\u001b[22m\n\n\u001b[90m \u001b[39msrc\\components\\animated-icon.tsx\n\u001b[90m |\u001b[39m \u001b[36mimport\u001b[39m \u001b[32m\"../../assets/images/expo-logo.png\"\u001b[39m\n\n\u001b[90m \u001b[39msrc\\app\\_layout.tsx\n\u001b[90m |\u001b[39m \u001b[36mimport\u001b[39m \u001b[32m\"@/components/animated-icon\"\u001b[39m\n\n\u001b[90m \u001b[39msrc\\app\u001b[2m (require.context)\u001b[22m\n","filename":null,"targetModuleName":"../../assets/images/expo-logo.png","originModulePath":"src\\components\\animated-icon.tsx"}
+{"_e":"metro:bundling:failed","_t":1785247546267,"id":null,"message":"Unable to resolve \"../../assets/images/expo-logo.png\" from \"src\\components\\animated-icon.tsx\"\n  34 |   });\n  35 |\n> 36 |   const image = <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />;\n     |                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  37 |\n  38 |   return animate ? (\n  39 |     <Animated.View","importStack":"\u001b[1mImport stack:\u001b[22m\n\n\u001b[90m \u001b[39msrc\\components\\animated-icon.tsx\n\u001b[90m |\u001b[39m \u001b[36mimport\u001b[39m \u001b[32m\"../../assets/images/expo-logo.png\"\u001b[39m\n\n\u001b[90m \u001b[39msrc\\app\\_layout.tsx\n\u001b[90m |\u001b[39m \u001b[36mimport\u001b[39m \u001b[32m\"@/components/animated-icon\"\u001b[39m\n\n\u001b[90m \u001b[39msrc\\app\u001b[2m (require.context)\u001b[22m\n","filename":null,"targetModuleName":"../../assets/images/expo-logo.png","originModulePath":"src\\components\\animated-icon.tsx"}
+{"_e":"metro:bundling:failed","_t":1785247553257,"id":null,"message":"Unable to resolve \"../../assets/images/expo-logo.png\" from \"src\\components\\animated-icon.tsx\"\n  34 |   });\n  35 |\n> 36 |   const image = <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />;\n     |                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  37 |\n  38 |   return animate ? (\n  39 |     <Animated.View","importStack":"\u001b[1mImport stack:\u001b[22m\n\n\u001b[90m \u001b[39msrc\\components\\animated-icon.tsx\n\u001b[90m |\u001b[39m \u001b[36mimport\u001b[39m \u001b[32m\"../../assets/images/expo-logo.png\"\u001b[39m\n\n\u001b[90m \u001b[39msrc\\app\\_layout.tsx\n\u001b[90m |\u001b[39m \u001b[36mimport\u001b[39m \u001b[32m\"@/components/animated-icon\"\u001b[39m\n\n\u001b[90m \u001b[39msrc\\app\u001b[2m (require.context)\u001b[22m\n","filename":null,"targetModuleName":"../../assets/images/expo-logo.png","originModulePath":"src\\components\\animated-icon.tsx"}
+{"_e":"metro:bundling:failed","_t":1785247643908,"id":null,"message":"Unable to resolve \"../../assets/images/expo-logo.png\" from \"src\\components\\animated-icon.tsx\"\n  34 |   });\n  35 |\n> 36 |   const image = <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />;\n     |                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  37 |\n  38 |   return animate ? (\n  39 |     <Animated.View","importStack":"\u001b[1mImport stack:\u001b[22m\n\n\u001b[90m \u001b[39msrc\\components\\animated-icon.tsx\n\u001b[90m |\u001b[39m \u001b[36mimport\u001b[39m \u001b[32m\"../../assets/images/expo-logo.png\"\u001b[39m\n\n\u001b[90m \u001b[39msrc\\app\\_layout.tsx\n\u001b[90m |\u001b[39m \u001b[36mimport\u001b[39m \u001b[32m\"@/components/animated-icon\"\u001b[39m\n\n\u001b[90m \u001b[39msrc\\app\u001b[2m (require.context)\u001b[22m\n","filename":null,"targetModuleName":"../../assets/images/expo-logo.png","originModulePath":"src\\components\\animated-icon.tsx"}
+{"_e":"metro:bundling:started","_t":1785247836141,"id":"6","platform":"android","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1785247836142,"id":"6","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1785247836151,"id":"6","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1785247836371,"id":"6","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1785247836874,"id":"6","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1785247836974,"id":"6","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1785247837074,"id":"6","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1785247837174,"id":"6","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1785247837274,"id":"6","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1785247837374,"id":"6","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1785247837474,"id":"6","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1785247837574,"id":"6","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1785247837755,"id":"6","total":1,"ms":1612.8279}
+{"_e":"metro:bundling:started","_t":1785248413601,"id":"b","platform":"android","environment":null,"entry":"node_modules\\expo-router\\entry.js"}
+{"_e":"metro:bundling:progress","_t":1785248413603,"id":"b","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1785248413609,"id":"b","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1785248413715,"id":"b","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1785248413828,"id":"b","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:progress","_t":1785248413862,"id":"b","progress":0,"total":1,"current":0}
+{"_e":"metro:bundling:done","_t":1785248414130,"id":"b","total":1,"ms":527.9696}

@@ -1,7 +1,7 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
 import { APPLIANCES } from '@/constants/homeData';
-import { memo, useCallback } from 'react';
-import { Dimensions, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo } from 'react';
+import { Dimensions, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const CARD_W = SCREEN_W * 0.44;
@@ -21,7 +21,7 @@ const ApplianceCard = memo(function ApplianceCard({
           android_ripple={null}
           accessibilityLabel={`${item.name} starting at ${item.price}`}>
           <View style={[styles.imageArea, { backgroundColor: item.color }]}>
-            <Text style={styles.emoji}>{item.emoji}</Text>
+            <Image source={item.image} style={styles.image} resizeMode="cover" />
           </View>
           <View style={styles.info}>
             <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
@@ -45,11 +45,6 @@ const ApplianceCard = memo(function ApplianceCard({
 });
 
 export const BrowseAppliance = memo(function BrowseAppliance() {
-  const renderItem = useCallback(
-    ({ item }: { item: (typeof APPLIANCES)[number] }) => <ApplianceCard item={item} />,
-    []
-  );
-
   return (
     <View style={styles.wrapper}>
       <View style={styles.header}>
@@ -63,15 +58,19 @@ export const BrowseAppliance = memo(function BrowseAppliance() {
           </Pressable>
         </View>
       </View>
-      <FlatList
-        data={APPLIANCES as unknown as typeof APPLIANCES[number][]}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
+      <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
-        decelerationRate="normal"
-      />
+        snapToInterval={CARD_W + Spacing.md}
+        snapToAlignment="start"
+        decelerationRate="fast"
+        disableIntervalMomentum
+      >
+        {APPLIANCES.map((item) => (
+          <ApplianceCard key={item.id} item={item} />
+        ))}
+      </ScrollView>
     </View>
   );
 });
@@ -133,12 +132,12 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   imageArea: {
-    height: 100,
-    alignItems: 'center',
-    justifyContent: 'center',
+    height: 110,
+    overflow: 'hidden',
   },
-  emoji: {
-    fontSize: 48,
+  image: {
+    width: '100%',
+    height: '100%',
   },
   info: {
     padding: Spacing.md,

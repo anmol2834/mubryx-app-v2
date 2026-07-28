@@ -1,7 +1,26 @@
 import { Brand, Radius, Spacing, Typography } from '@/constants/brand';
 import { POPULAR_SEARCHES } from '@/constants/homeData';
 import { memo, useRef, useState } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import Svg, { Circle, Path, Line } from 'react-native-svg';
+
+function SearchIcon({ color }: { color: string }) {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+      <Circle cx="11" cy="11" r="7" stroke={color} strokeWidth={2} strokeLinecap="round" />
+      <Line x1="16.5" y1="16.5" x2="22" y2="22" stroke={color} strokeWidth={2} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+function TrendingIcon({ color }: { color: string }) {
+  return (
+    <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
+      <Path d="M22 7L13.5 15.5L8.5 10.5L2 17" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M16 7h6v6" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
 
 export const SearchBar = memo(function SearchBar() {
   const [focused, setFocused] = useState(false);
@@ -28,7 +47,7 @@ export const SearchBar = memo(function SearchBar() {
   return (
     <View style={styles.wrapper}>
       <Animated.View style={[styles.searchContainer, { borderColor, shadowOpacity }]}>
-        <Text style={styles.searchIcon}>🔍</Text>
+        <SearchIcon color={focused ? Brand.primary : Brand.textMuted} />
         <TextInput
           style={styles.input}
           placeholder="Search AC Repair, Refrigerator..."
@@ -38,18 +57,8 @@ export const SearchBar = memo(function SearchBar() {
           returnKeyType="search"
           accessibilityLabel="Search services"
         />
-        {/* Voice button: overflow:'hidden' clips press highlight, no ripple */}
-        <View style={styles.voiceBtnClip}>
-          <Pressable
-            style={({ pressed }) => [styles.voiceBtn, pressed && styles.voiceBtnPressed]}
-            android_ripple={null}
-            accessibilityLabel="Voice search">
-            <Text style={styles.voiceIcon}>🎙️</Text>
-          </Pressable>
-        </View>
       </Animated.View>
 
-      {/* Search chips — overflow:'hidden' wrapper clips the press highlight */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -59,7 +68,8 @@ export const SearchBar = memo(function SearchBar() {
             <Pressable
               style={({ pressed }) => [styles.chip, pressed && styles.chipPressed]}
               android_ripple={null}>
-              <Text style={styles.chipText}>{chip}</Text>
+              <TrendingIcon color={Brand.primary} />
+              <Animated.Text style={styles.chipText}>{chip}</Animated.Text>
             </Pressable>
           </View>
         ))}
@@ -89,32 +99,11 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     shadowRadius: 12,
   },
-  searchIcon: {
-    fontSize: 18,
-  },
   input: {
     flex: 1,
     ...Typography.body,
     color: Brand.textPrimary,
     paddingVertical: 10,
-  },
-  voiceBtnClip: {
-    borderRadius: Radius.full,
-    overflow: 'hidden',
-  },
-  voiceBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: Radius.full,
-    backgroundColor: Brand.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  voiceBtnPressed: {
-    opacity: 0.6,
-  },
-  voiceIcon: {
-    fontSize: 16,
   },
   chipsContainer: {
     gap: Spacing.sm,
@@ -128,6 +117,9 @@ const styles = StyleSheet.create({
     borderColor: Brand.border,
   },
   chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     paddingHorizontal: Spacing.md,
     paddingVertical: 6,
     borderRadius: Radius.full,
