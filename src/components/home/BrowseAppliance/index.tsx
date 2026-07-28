@@ -1,10 +1,7 @@
-import React, { memo, useCallback } from 'react';
-import {
-  View, Text, Pressable, StyleSheet, FlatList, Dimensions,
-} from 'react-native';
-import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
-import { Brand, Spacing, Typography, Radius, Shadow } from '@/constants/brand';
+import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
 import { APPLIANCES } from '@/constants/homeData';
+import { memo, useCallback } from 'react';
+import { Dimensions, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const CARD_W = SCREEN_W * 0.44;
@@ -14,40 +11,36 @@ const ApplianceCard = memo(function ApplianceCard({
 }: {
   item: (typeof APPLIANCES)[number];
 }) {
-  const scale = useSharedValue(1);
-  const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-
   return (
-    <Animated.View style={[styles.cardWrap, animStyle]}>
-      <Pressable
-        style={styles.card}
-        onPressIn={() => { scale.value = withSpring(0.96, { damping: 15 }); }}
-        onPressOut={() => { scale.value = withSpring(1, { damping: 15 }); }}
-        android_ripple={{ color: item.color }}
-        accessibilityLabel={`${item.name} starting at ${item.price}`}>
-        {/* Emoji illustration */}
-        <View style={[styles.imageArea, { backgroundColor: item.color }]}>
-          <Text style={styles.emoji}>{item.emoji}</Text>
-        </View>
-
-        <View style={styles.info}>
-          <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
-          <View style={styles.ratingRow}>
-            <Text style={styles.star}>⭐</Text>
-            <Text style={styles.rating}>{item.rating}</Text>
-            <Text style={styles.reviews}>({item.reviews})</Text>
+    // Outer view: border + shadow, NO overflow:'hidden' so shadow renders fully
+    <View style={styles.cardWrap}>
+      {/* Inner view: clips ripple/press highlight to border radius */}
+      <View style={styles.cardClip}>
+        <Pressable
+          style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+          android_ripple={null}
+          accessibilityLabel={`${item.name} starting at ${item.price}`}>
+          <View style={[styles.imageArea, { backgroundColor: item.color }]}>
+            <Text style={styles.emoji}>{item.emoji}</Text>
           </View>
-          <View style={styles.priceRow}>
-            <Text style={styles.priceLabel}>Starts at </Text>
-            <Text style={styles.price}>{item.price}</Text>
+          <View style={styles.info}>
+            <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
+            <View style={styles.ratingRow}>
+              <Text style={styles.star}>⭐</Text>
+              <Text style={styles.rating}>{item.rating}</Text>
+              <Text style={styles.reviews}>({item.reviews})</Text>
+            </View>
+            <View style={styles.priceRow}>
+              <Text style={styles.priceLabel}>Starts at </Text>
+              <Text style={styles.price}>{item.price}</Text>
+            </View>
           </View>
-        </View>
-
-        <View style={styles.arrowBtn}>
-          <Text style={styles.arrow}>›</Text>
-        </View>
-      </Pressable>
-    </Animated.View>
+          <View style={styles.arrowBtn}>
+            <Text style={styles.arrow}>›</Text>
+          </View>
+        </Pressable>
+      </View>
+    </View>
   );
 });
 
@@ -61,9 +54,14 @@ export const BrowseAppliance = memo(function BrowseAppliance() {
     <View style={styles.wrapper}>
       <View style={styles.header}>
         <Text style={styles.sectionTitle}>Browse by Appliance</Text>
-        <Pressable accessibilityLabel="View all appliances">
-          <Text style={styles.seeAll}>See All →</Text>
-        </Pressable>
+        <View style={styles.seeAllClip}>
+          <Pressable
+            style={({ pressed }) => [styles.seeAllBtn, pressed && styles.seeAllPressed]}
+            android_ripple={null}
+            accessibilityLabel="View all appliances">
+            <Text style={styles.seeAll}>See All →</Text>
+          </Pressable>
+        </View>
       </View>
       <FlatList
         data={APPLIANCES as unknown as typeof APPLIANCES[number][]}
@@ -72,13 +70,7 @@ export const BrowseAppliance = memo(function BrowseAppliance() {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
-        snapToInterval={CARD_W + Spacing.md}
-        decelerationRate="fast"
-        getItemLayout={(_, index) => ({
-          length: CARD_W + Spacing.md,
-          offset: (CARD_W + Spacing.md) * index,
-          index,
-        })}
+        decelerationRate="normal"
       />
     </View>
   );
@@ -100,6 +92,18 @@ const styles = StyleSheet.create({
     ...Typography.h3,
     color: Brand.textPrimary,
   },
+  seeAllClip: {
+    borderRadius: Radius.sm,
+    overflow: 'hidden',
+  },
+  seeAllBtn: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 4,
+    borderRadius: Radius.sm,
+  },
+  seeAllPressed: {
+    opacity: 0.5,
+  },
   seeAll: {
     ...Typography.smallMedium,
     color: Brand.primary,
@@ -108,18 +112,25 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: Spacing.screen,
     gap: Spacing.md,
-    paddingBottom: Spacing.sm,
+    paddingVertical: Spacing.md,
   },
   cardWrap: {
     width: CARD_W,
-  },
-  card: {
-    backgroundColor: Brand.white,
     borderRadius: Radius.lg,
-    overflow: 'hidden',
+    backgroundColor: Brand.white,
     borderWidth: 1,
     borderColor: Brand.borderLight,
     ...Shadow.card,
+  },
+  cardClip: {
+    borderRadius: Radius.lg,
+    overflow: 'hidden',
+  },
+  card: {
+    backgroundColor: Brand.white,
+  },
+  cardPressed: {
+    opacity: 0.6,
   },
   imageArea: {
     height: 100,

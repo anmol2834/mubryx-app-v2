@@ -1,7 +1,84 @@
-import React, { memo } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
+import { memo } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Brand, Spacing, Typography, Radius, Shadow } from '@/constants/brand';
+import Svg, { Circle, Line, Path, Polyline } from 'react-native-svg';
+
+function LocationPinIcon() {
+  return (
+    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"
+        stroke={Brand.primary}
+        strokeWidth={1.8}
+        strokeLinejoin="round"
+      />
+      <Circle cx="12" cy="9" r="2.5" stroke={Brand.primary} strokeWidth={1.8} />
+    </Svg>
+  );
+}
+
+function ChevronDownIcon() {
+  return (
+    <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
+      <Polyline
+        points="6 9 12 15 18 9"
+        stroke={Brand.primary}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function BellIcon() {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"
+        stroke={Brand.textPrimary}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M13.73 21a2 2 0 0 1-3.46 0"
+        stroke={Brand.textPrimary}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function CartIcon() {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"
+        stroke={Brand.textPrimary}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Line
+        x1="3" y1="6" x2="21" y2="6"
+        stroke={Brand.textPrimary}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M16 10a4 4 0 0 1-8 0"
+        stroke={Brand.textPrimary}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
 
 export const HomeHeader = memo(function HomeHeader() {
   const insets = useSafeAreaInsets();
@@ -16,20 +93,27 @@ export const HomeHeader = memo(function HomeHeader() {
           </View>
           <Text style={styles.logoText}>mubryx</Text>
         </View>
-        <Pressable style={styles.locationRow} accessibilityLabel="Change location">
-          <Text style={styles.locationPin}>📍</Text>
-          <Text style={styles.locationText} numberOfLines={1}>New Delhi, India</Text>
-          <Text style={styles.locationChevron}>›</Text>
-        </Pressable>
+        {/* Clip wrapper for location ripple */}
+        <View style={styles.locationClip}>
+          <Pressable
+            style={styles.locationRow}
+            android_ripple={{ color: Brand.primarySoft, borderless: false }}
+            accessibilityLabel="Change location">
+            <LocationPinIcon />
+            <Text style={styles.locationText} numberOfLines={1}>New Delhi, India</Text>
+            <ChevronDownIcon />
+          </Pressable>
+        </View>
       </View>
 
       {/* Right: Actions */}
       <View style={styles.actions}>
+        {/* borderless:true ripples escape the view bounds by design — correct for circular icon buttons */}
         <Pressable
           style={styles.iconBtn}
           accessibilityLabel="Notifications"
-          android_ripple={{ color: Brand.primarySoft, borderless: true }}>
-          <Text style={styles.iconEmoji}>🔔</Text>
+          android_ripple={{ color: Brand.primarySoft, borderless: false }}>
+          <BellIcon />
           <View style={styles.badge}>
             <Text style={styles.badgeText}>3</Text>
           </View>
@@ -38,8 +122,8 @@ export const HomeHeader = memo(function HomeHeader() {
         <Pressable
           style={styles.iconBtn}
           accessibilityLabel="Cart"
-          android_ripple={{ color: Brand.primarySoft, borderless: true }}>
-          <Text style={styles.iconEmoji}>🛒</Text>
+          android_ripple={{ color: Brand.primarySoft, borderless: false }}>
+          <CartIcon />
           <View style={styles.badge}>
             <Text style={styles.badgeText}>2</Text>
           </View>
@@ -89,25 +173,22 @@ const styles = StyleSheet.create({
     color: Brand.textPrimary,
     letterSpacing: -0.5,
   },
+  locationClip: {
+    borderRadius: Radius.sm,
+    overflow: 'hidden',
+    alignSelf: 'flex-start',
+    marginTop: 2,
+  },
   locationRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
-    marginTop: 1,
-  },
-  locationPin: {
-    fontSize: 11,
+    gap: 4,
+    borderRadius: Radius.sm,
   },
   locationText: {
     ...Typography.smallMedium,
     color: Brand.textSecondary,
     maxWidth: 160,
-  },
-  locationChevron: {
-    fontSize: 14,
-    color: Brand.primary,
-    fontWeight: '700',
-    marginTop: -1,
   },
   actions: {
     flexDirection: 'row',
@@ -118,12 +199,10 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: Radius.full,
+    overflow: 'hidden',
     backgroundColor: Brand.surface,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  iconEmoji: {
-    fontSize: 18,
   },
   badge: {
     position: 'absolute',

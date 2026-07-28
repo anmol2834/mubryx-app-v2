@@ -1,14 +1,14 @@
 export const QUICK_SERVICES = [
-  { id: '1', title: 'AC Service', svgType: 'ac', iconBg: '#BBDEFB', iconColor: '#1565C0' },
-  { id: '2', title: 'Washing Machine', svgType: 'washing', iconBg: '#C8E6C9', iconColor: '#2E7D32' },
-  { id: '3', title: 'Refrigerator', svgType: 'fridge', iconBg: '#B2EBF2', iconColor: '#00838F' },
-  { id: '4', title: 'Microwave', svgType: 'microwave', iconBg: '#FFE0B2', iconColor: '#E65100' },
-  { id: '5', title: 'Water Purifier', svgType: 'water', iconBg: '#C5CAE9', iconColor: '#3949AB' },
-  { id: '6', title: 'Television', svgType: 'tv', iconBg: '#F8BBD0', iconColor: '#C2185B' },
-  { id: '7', title: 'Electrician', svgType: 'zap', iconBg: '#FFF9C4', iconColor: '#F9A825' },
-  { id: '8', title: 'Plumbing', svgType: 'wrench', iconBg: '#E1BEE7', iconColor: '#7B1FA2' },
-  { id: '9', title: 'Water Dispenser', svgType: 'dispenser', iconBg: '#B2DFDB', iconColor: '#00695C' },
-  { id: '10', title: 'Air Cooler', svgType: 'fan', iconBg: '#B3E5FC', iconColor: '#0277BD' },
+  { id: '1', title: 'AC Service', svgType: 'ac', iconBg: '#EEF6FF', iconColor: '#1565C0' },
+  { id: '2', title: 'Washing Machine', svgType: 'washing', iconBg: '#F0FAF0', iconColor: '#2E7D32' },
+  { id: '3', title: 'Refrigerator', svgType: 'fridge', iconBg: '#EDFAFA', iconColor: '#00838F' },
+  { id: '4', title: 'Microwave', svgType: 'microwave', iconBg: '#FFF7EE', iconColor: '#E65100' },
+  { id: '5', title: 'Water Purifier', svgType: 'water', iconBg: '#F0F1FB', iconColor: '#3949AB' },
+  { id: '6', title: 'Television', svgType: 'tv', iconBg: '#FEF0F5', iconColor: '#C2185B' },
+  { id: '7', title: 'Electrician', svgType: 'zap', iconBg: '#FEFDE8', iconColor: '#F9A825' },
+  { id: '8', title: 'Plumbing', svgType: 'wrench', iconBg: '#F8F0FC', iconColor: '#7B1FA2' },
+  { id: '9', title: 'Water Dispenser', svgType: 'dispenser', iconBg: '#EDFAF7', iconColor: '#00695C' },
+  { id: '10', title: 'Air Cooler', svgType: 'fan', iconBg: '#EDF7FF', iconColor: '#0277BD' },
 ] as const;
 
 export const HERO_BANNERS = [
@@ -53,7 +53,9 @@ export const APPLIANCES = [
 export const POPULAR_PROBLEMS = [
   {
     id: '1',
-    icon: '🥵',
+    svgType: 'thermometer',
+    iconColor: '#1565C0',
+    iconBg: '#EEF6FF',
     title: 'AC Not Cooling',
     desc: 'Gas refill, filter clean & full checkup',
     rating: '4.9',
@@ -64,7 +66,9 @@ export const POPULAR_PROBLEMS = [
   },
   {
     id: '2',
-    icon: '💦',
+    svgType: 'droplets',
+    iconColor: '#00695C',
+    iconBg: '#EDFAF7',
     title: 'Washing Machine Leak',
     desc: 'Seal replacement & drum inspection',
     rating: '4.8',
@@ -75,7 +79,9 @@ export const POPULAR_PROBLEMS = [
   },
   {
     id: '3',
-    icon: '🌡️',
+    svgType: 'snowflake',
+    iconColor: '#6A1B9A',
+    iconBg: '#F8F0FC',
     title: 'Fridge Not Cooling',
     desc: 'Compressor check & gas recharge',
     rating: '4.9',
@@ -86,7 +92,9 @@ export const POPULAR_PROBLEMS = [
   },
   {
     id: '4',
-    icon: '📡',
+    svgType: 'flame',
+    iconColor: '#E65100',
+    iconBg: '#FFF7EE',
     title: 'Microwave Not Heating',
     desc: 'Magnetron & capacitor inspection',
     rating: '4.7',
@@ -131,12 +139,12 @@ export const SPECIAL_OFFERS = [
 ] as const;
 
 export const WHY_MUBRYX = [
-  { id: '1', icon: '✅', title: 'Verified Technicians', desc: 'Background checked & certified', color: '#E3F2FD' },
-  { id: '2', icon: '⚡', title: 'Fast Service', desc: 'Same day & 2-hour slots', color: '#FFF3E0' },
-  { id: '3', icon: '🛡️', title: '90-Day Warranty', desc: 'On all repairs & parts', color: '#E8F5E9' },
-  { id: '4', icon: '💰', title: 'Best Pricing', desc: 'Transparent, no hidden fees', color: '#F3E5F5' },
-  { id: '5', icon: '🔩', title: 'Genuine Parts', desc: 'OEM & branded spares only', color: '#E0F7FA' },
-  { id: '6', icon: '📞', title: '24×7 Support', desc: 'Always here to help you', color: '#FCE4EC' },
+  { id: '1', svgType: 'shield-check', iconColor: '#1565C0', iconBg: '#EEF6FF', title: 'Verified Technicians', desc: 'Background checked & certified' },
+  { id: '2', svgType: 'zap', iconColor: '#F9A825', iconBg: '#FEFDE8', title: 'Fast Service', desc: 'Same day & 2-hour slots' },
+  { id: '3', svgType: 'award', iconColor: '#2E7D32', iconBg: '#F0FAF0', title: '90-Day Warranty', desc: 'On all repairs & parts' },
+  { id: '4', svgType: 'tag', iconColor: '#E65100', iconBg: '#FFF7EE', title: 'Best Pricing', desc: 'Transparent, no hidden fees' },
+  { id: '5', svgType: 'settings', iconColor: '#7B1FA2', iconBg: '#F8F0FC', title: 'Genuine Parts', desc: 'OEM & branded spares only' },
+  { id: '6', svgType: 'headphones', iconColor: '#00695C', iconBg: '#EDFAF7', title: '24×7 Support', desc: 'Always here to help you' },
 ] as const;
 
 export const REVIEWS = [

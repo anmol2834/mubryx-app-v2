@@ -1,14 +1,9 @@
-import React, { memo, useEffect, useRef, useState } from 'react';
-import {
-  View, Text, Pressable, StyleSheet, Dimensions,
-  FlatList, ViewToken,
-} from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import Animated, {
-  useSharedValue, useAnimatedStyle, withSpring, withTiming,
-} from 'react-native-reanimated';
-import { Brand, Spacing, Typography, Radius, Shadow } from '@/constants/brand';
+import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
 import { HERO_BANNERS } from '@/constants/homeData';
+import { LinearGradient } from 'expo-linear-gradient';
+import { memo, useEffect, useRef, useState } from 'react';
+import { Dimensions, FlatList, Pressable, StyleSheet, Text, View, ViewToken } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const BANNER_W = SCREEN_W - Spacing.screen * 2;
@@ -19,42 +14,41 @@ const HeroBannerItem = memo(function HeroBannerItem({
 }: {
   item: (typeof HERO_BANNERS)[number];
 }) {
-  const scale = useSharedValue(1);
-  const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-
   return (
-    <Animated.View style={[styles.bannerCard, animStyle]}>
-      <LinearGradient
-        colors={item.gradient}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.gradient}>
-        {/* Tag */}
-        <View style={styles.tagBadge}>
-          <Text style={styles.tagText}>{item.tag}</Text>
-        </View>
-
-        {/* Content */}
-        <View style={styles.bannerContent}>
-          <Text style={styles.badge}>{item.badge}</Text>
-          <Text style={styles.title}>{item.title}</Text>
-          <Text style={styles.subtitle}>{item.subtitle}</Text>
-
-          <Pressable
-            style={({ pressed }) => [styles.ctaBtn, pressed && styles.ctaPressed]}
-            onPressIn={() => { scale.value = withSpring(0.97); }}
-            onPressOut={() => { scale.value = withSpring(1); }}
-            accessibilityLabel={item.cta}>
-            <Text style={styles.ctaText}>{item.cta}</Text>
-            <Text style={styles.ctaArrow}>→</Text>
-          </Pressable>
-        </View>
-
-        {/* Decorative circles */}
-        <View style={styles.circle1} />
-        <View style={styles.circle2} />
-      </LinearGradient>
-    </Animated.View>
+    // Outer: shadow, no overflow so Android elevation isn't clipped
+    <View style={styles.bannerCard}>
+      {/* Inner: clips gradient corners */}
+      <View style={styles.bannerClip}>
+        <LinearGradient
+          colors={item.gradient}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.gradient}>
+          <View style={styles.tagBadge}>
+            <Text style={styles.tagText}>{item.tag}</Text>
+          </View>
+          <View style={styles.bannerContent}>
+            <Text style={styles.badge}>{item.badge}</Text>
+            <Text style={styles.title}>{item.title}</Text>
+            <Text style={styles.subtitle}>{item.subtitle}</Text>
+            {/* CTA — outer for shadow, inner clips press effect */}
+            <View style={styles.ctaBtnWrap}>
+              <View style={styles.ctaBtnClip}>
+                <Pressable
+                  style={({ pressed }) => [styles.ctaBtn, pressed && styles.ctaBtnPressed]}
+                  android_ripple={null}
+                  accessibilityLabel={item.cta}>
+                  <Text style={styles.ctaText}>{item.cta}</Text>
+                  <Text style={styles.ctaArrow}>→</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+          <View style={styles.circle1} />
+          <View style={styles.circle2} />
+        </LinearGradient>
+      </View>
+    </View>
   );
 });
 
@@ -106,8 +100,6 @@ export const HeroCarousel = memo(function HeroCarousel() {
           index,
         })}
       />
-
-      {/* Dots */}
       <View style={styles.dots}>
         {HERO_BANNERS.map((_, i) => (
           <DotIndicator key={i} active={i === activeIndex} />
@@ -143,19 +135,24 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: Spacing.screen,
     gap: Spacing.md,
+    paddingVertical: Spacing.sm,
   },
   bannerCard: {
     width: BANNER_W,
     height: BANNER_H,
     borderRadius: Radius.xl,
-    overflow: 'hidden',
+    // Shadow on outer layer — no overflow:'hidden' so it renders fully on Android
     ...Shadow.lg,
+  },
+  bannerClip: {
+    flex: 1,
+    borderRadius: Radius.xl,
+    overflow: 'hidden',
   },
   gradient: {
     flex: 1,
     padding: Spacing.xl,
     justifyContent: 'flex-end',
-    overflow: 'hidden',
   },
   tagBadge: {
     position: 'absolute',
@@ -193,20 +190,27 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.75)',
     marginBottom: 4,
   },
+  ctaBtnWrap: {
+    alignSelf: 'flex-start',
+    borderRadius: Radius.full,
+    marginTop: 4,
+    ...Shadow.sm,
+  },
+  ctaBtnClip: {
+    borderRadius: Radius.full,
+    overflow: 'hidden',
+  },
   ctaBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
     backgroundColor: Brand.white,
     paddingHorizontal: Spacing.base,
     paddingVertical: 8,
     borderRadius: Radius.full,
     gap: 6,
-    marginTop: 4,
-    ...Shadow.sm,
   },
-  ctaPressed: {
-    opacity: 0.9,
+  ctaBtnPressed: {
+    opacity: 0.7,
   },
   ctaText: {
     ...Typography.smallMedium,

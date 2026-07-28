@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
     backgroundColor: Brand.offWhite,
   },
   footerPad: {
-    height: 72,
+    height: 56,
     backgroundColor: Brand.offWhite,
   },
 });

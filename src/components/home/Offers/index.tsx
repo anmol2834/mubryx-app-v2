@@ -1,11 +1,8 @@
-import React, { memo, useCallback } from 'react';
-import {
-  View, Text, Pressable, StyleSheet, FlatList, Dimensions,
-} from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
-import { Brand, Spacing, Typography, Radius, Shadow } from '@/constants/brand';
+import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
 import { SPECIAL_OFFERS } from '@/constants/homeData';
+import { LinearGradient } from 'expo-linear-gradient';
+import { memo, useCallback } from 'react';
+import { Dimensions, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const CARD_W = SCREEN_W * 0.75;
@@ -15,52 +12,50 @@ const OfferCard = memo(function OfferCard({
 }: {
   item: (typeof SPECIAL_OFFERS)[number];
 }) {
-  const scale = useSharedValue(1);
-  const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-
   return (
-    <Animated.View style={[styles.cardWrap, animStyle]}>
-      <Pressable
-        onPressIn={() => { scale.value = withSpring(0.97, { damping: 15 }); }}
-        onPressOut={() => { scale.value = withSpring(1, { damping: 15 }); }}
-        android_ripple={{ color: 'rgba(255,255,255,0.2)' }}
-        accessibilityLabel={item.title}>
-        <LinearGradient
-          colors={item.gradient}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.card}>
-          {/* Discount badge */}
-          <View style={styles.discountBadge}>
-            <Text style={styles.discountText}>{item.discount}</Text>
-          </View>
-
-          {/* Expires label */}
-          <View style={styles.expiresRow}>
-            <Text style={styles.clockIcon}>⏰</Text>
-            <Text style={styles.expiresText}>{item.expires}</Text>
-          </View>
-
-          <Text style={styles.title}>{item.title}</Text>
-          <Text style={styles.desc}>{item.desc}</Text>
-
-          <View style={styles.priceRow}>
-            <Text style={styles.originalPrice}>{item.original}</Text>
-            <Text style={styles.price}>{item.price}</Text>
-          </View>
-
-          <Pressable
-            style={({ pressed }) => [styles.ctaBtn, pressed && styles.ctaPressed]}
-            accessibilityLabel={`Book ${item.title}`}>
-            <Text style={styles.ctaText}>Book Service</Text>
-          </Pressable>
-
-          {/* Decorative */}
-          <View style={styles.circle1} />
-          <View style={styles.circle2} />
-        </LinearGradient>
-      </Pressable>
-    </Animated.View>
+    // Outer: shadow, no overflow so shadow isn't clipped on Android
+    <View style={styles.cardWrap}>
+      {/* Inner: clips gradient corners and press highlight */}
+      <View style={styles.cardClip}>
+        <Pressable
+          style={({ pressed }) => [styles.pressable, pressed && styles.pressablePressed]}
+          android_ripple={null}
+          accessibilityLabel={item.title}>
+          <LinearGradient
+            colors={item.gradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.card}>
+            <View style={styles.discountBadge}>
+              <Text style={styles.discountText}>{item.discount}</Text>
+            </View>
+            <View style={styles.expiresRow}>
+              <Text style={styles.clockIcon}>⏰</Text>
+              <Text style={styles.expiresText}>{item.expires}</Text>
+            </View>
+            <Text style={styles.title}>{item.title}</Text>
+            <Text style={styles.desc}>{item.desc}</Text>
+            <View style={styles.priceRow}>
+              <Text style={styles.originalPrice}>{item.original}</Text>
+              <Text style={styles.price}>{item.price}</Text>
+            </View>
+            {/* CTA — outer for shadow, inner clips press effect */}
+            <View style={styles.ctaBtnWrap}>
+              <View style={styles.ctaBtnClip}>
+                <Pressable
+                  style={({ pressed }) => [styles.ctaBtn, pressed && styles.ctaBtnPressed]}
+                  android_ripple={null}
+                  accessibilityLabel={`Book ${item.title}`}>
+                  <Text style={styles.ctaText}>Book Service</Text>
+                </Pressable>
+              </View>
+            </View>
+            <View style={styles.circle1} />
+            <View style={styles.circle2} />
+          </LinearGradient>
+        </Pressable>
+      </View>
+    </View>
   );
 });
 
@@ -85,13 +80,7 @@ export const SpecialOffers = memo(function SpecialOffers() {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
-        snapToInterval={CARD_W + Spacing.md}
-        decelerationRate="fast"
-        getItemLayout={(_, index) => ({
-          length: CARD_W + Spacing.md,
-          offset: (CARD_W + Spacing.md) * index,
-          index,
-        })}
+        decelerationRate="normal"
       />
     </View>
   );
@@ -118,13 +107,22 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: Spacing.screen,
     gap: Spacing.md,
-    paddingBottom: Spacing.base,
+    paddingVertical: Spacing.md,
   },
   cardWrap: {
     width: CARD_W,
     borderRadius: Radius.xl,
-    overflow: 'hidden',
     ...Shadow.md,
+  },
+  cardClip: {
+    borderRadius: Radius.xl,
+    overflow: 'hidden',
+  },
+  pressable: {
+    borderRadius: Radius.xl,
+  },
+  pressablePressed: {
+    opacity: 0.85,
   },
   card: {
     padding: Spacing.xl,
@@ -185,16 +183,24 @@ const styles = StyleSheet.create({
     color: Brand.white,
     fontWeight: '800',
   },
-  ctaBtn: {
+  ctaBtnWrap: {
     alignSelf: 'flex-start',
+    borderRadius: Radius.full,
+    marginTop: 4,
+    ...Shadow.sm,
+  },
+  ctaBtnClip: {
+    borderRadius: Radius.full,
+    overflow: 'hidden',
+  },
+  ctaBtn: {
     backgroundColor: Brand.white,
     paddingHorizontal: Spacing.base,
     paddingVertical: 8,
     borderRadius: Radius.full,
-    marginTop: 4,
   },
-  ctaPressed: {
-    opacity: 0.9,
+  ctaBtnPressed: {
+    opacity: 0.7,
   },
   ctaText: {
     ...Typography.smallMedium,

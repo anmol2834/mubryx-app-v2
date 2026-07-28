@@ -1,61 +1,89 @@
-import React, { memo, useCallback } from 'react';
-import {
-  View, Text, Pressable, StyleSheet, FlatList, Dimensions,
-} from 'react-native';
-import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
-import { Brand, Spacing, Typography, Radius, Shadow } from '@/constants/brand';
+import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
 import { POPULAR_PROBLEMS } from '@/constants/homeData';
+import { memo, useCallback } from 'react';
+import { Dimensions, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Line, Path } from 'react-native-svg';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const CARD_W = SCREEN_W * 0.72;
+
+type ProblemSvgType = (typeof POPULAR_PROBLEMS)[number]['svgType'];
+
+function ProblemIcon({ type, color }: { type: ProblemSvgType; color: string }) {
+  const p = {
+    width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none' as const,
+    stroke: color, strokeWidth: 1.8,
+    strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const,
+  };
+  switch (type) {
+    case 'thermometer':
+      return <Svg {...p}><Path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z" /></Svg>;
+    case 'droplets':
+      return <Svg {...p}><Path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z" /><Path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97" /></Svg>;
+    case 'snowflake':
+      return <Svg {...p}><Line x1="2" y1="12" x2="22" y2="12" /><Line x1="12" y1="2" x2="12" y2="22" /><Path d="m20 16-4-4 4-4" /><Path d="m4 8 4 4-4 4" /><Path d="m16 4-4 4-4-4" /><Path d="m8 20 4-4 4 4" /></Svg>;
+    case 'flame':
+      return <Svg {...p}><Path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" /></Svg>;
+    default:
+      return <Svg {...p}><Circle cx="12" cy="12" r="9" /></Svg>;
+  }
+}
+
+function StarIcon() {
+  return (
+    <Svg width={12} height={12} viewBox="0 0 24 24" fill="#F9A825" stroke="#F9A825" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+    </Svg>
+  );
+}
 
 const ProblemCard = memo(function ProblemCard({
   item,
 }: {
   item: (typeof POPULAR_PROBLEMS)[number];
 }) {
-  const scale = useSharedValue(1);
-  const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-
   return (
-    <Animated.View style={[styles.cardWrap, animStyle]}>
-      <Pressable
-        style={styles.card}
-        onPressIn={() => { scale.value = withSpring(0.97, { damping: 15 }); }}
-        onPressOut={() => { scale.value = withSpring(1, { damping: 15 }); }}
-        android_ripple={{ color: Brand.primarySoft }}
-        accessibilityLabel={item.title}>
-        {/* Top row */}
-        <View style={styles.topRow}>
-          <View style={styles.iconWrap}>
-            <Text style={styles.icon}>{item.icon}</Text>
-          </View>
-          <View style={[styles.tag, { backgroundColor: item.tagBg }]}>
-            <Text style={[styles.tagText, { color: item.tagColor }]}>{item.tag}</Text>
-          </View>
-        </View>
-
-        {/* Content */}
-        <Text style={styles.title}>{item.title}</Text>
-        <Text style={styles.desc} numberOfLines={2}>{item.desc}</Text>
-
-        {/* Bottom row */}
-        <View style={styles.bottomRow}>
-          <View style={styles.ratingPriceCol}>
-            <View style={styles.ratingRow}>
-              <Text style={styles.star}>⭐</Text>
-              <Text style={styles.rating}>{item.rating}</Text>
+    // Outer: border + shadow, no overflow so shadow isn't clipped
+    <View style={styles.cardWrap}>
+      {/* Inner: clips press highlight to rounded corners */}
+      <View style={styles.cardClip}>
+        <Pressable
+          style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+          android_ripple={null}
+          accessibilityLabel={item.title}>
+          <View style={styles.topRow}>
+            <View style={[styles.iconWrap, { backgroundColor: item.iconBg }]}>
+              <ProblemIcon type={item.svgType} color={item.iconColor} />
             </View>
-            <Text style={styles.price}>{item.price}</Text>
+            <View style={[styles.tag, { backgroundColor: item.tagBg }]}>
+              <Text style={[styles.tagText, { color: item.tagColor }]}>{item.tag}</Text>
+            </View>
           </View>
-          <Pressable
-            style={({ pressed }) => [styles.bookBtn, pressed && styles.bookBtnPressed]}
-            accessibilityLabel={`Book ${item.title}`}>
-            <Text style={styles.bookText}>Book Now</Text>
-          </Pressable>
-        </View>
-      </Pressable>
-    </Animated.View>
+          <Text style={styles.title}>{item.title}</Text>
+          <Text style={styles.desc} numberOfLines={2}>{item.desc}</Text>
+          <View style={styles.bottomRow}>
+            <View style={styles.ratingPriceCol}>
+              <View style={styles.ratingRow}>
+                <StarIcon />
+                <Text style={styles.rating}>{item.rating}</Text>
+              </View>
+              <Text style={styles.price}>{item.price}</Text>
+            </View>
+            {/* Book Now button — outer for shadow, inner clips press effect */}
+            <View style={styles.bookBtnWrap}>
+              <View style={styles.bookBtnClip}>
+                <Pressable
+                  style={({ pressed }) => [styles.bookBtn, pressed && styles.bookBtnPressed]}
+                  android_ripple={null}
+                  accessibilityLabel={`Book ${item.title}`}>
+                  <Text style={styles.bookText}>Book Now</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </Pressable>
+      </View>
+    </View>
   );
 });
 
@@ -69,9 +97,14 @@ export const PopularProblems = memo(function PopularProblems() {
     <View style={styles.wrapper}>
       <View style={styles.header}>
         <Text style={styles.sectionTitle}>Popular Problems</Text>
-        <Pressable accessibilityLabel="View all problems">
-          <Text style={styles.seeAll}>See All →</Text>
-        </Pressable>
+        <View style={styles.seeAllClip}>
+          <Pressable
+            style={({ pressed }) => [styles.seeAllBtn, pressed && styles.seeAllPressed]}
+            android_ripple={null}
+            accessibilityLabel="View all problems">
+            <Text style={styles.seeAll}>See All →</Text>
+          </Pressable>
+        </View>
       </View>
       <FlatList
         data={POPULAR_PROBLEMS as unknown as typeof POPULAR_PROBLEMS[number][]}
@@ -80,13 +113,7 @@ export const PopularProblems = memo(function PopularProblems() {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
-        snapToInterval={CARD_W + Spacing.md}
-        decelerationRate="fast"
-        getItemLayout={(_, index) => ({
-          length: CARD_W + Spacing.md,
-          offset: (CARD_W + Spacing.md) * index,
-          index,
-        })}
+        decelerationRate="normal"
       />
     </View>
   );
@@ -108,6 +135,18 @@ const styles = StyleSheet.create({
     ...Typography.h3,
     color: Brand.textPrimary,
   },
+  seeAllClip: {
+    borderRadius: Radius.sm,
+    overflow: 'hidden',
+  },
+  seeAllBtn: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 4,
+    borderRadius: Radius.sm,
+  },
+  seeAllPressed: {
+    opacity: 0.5,
+  },
   seeAll: {
     ...Typography.smallMedium,
     color: Brand.primary,
@@ -116,19 +155,27 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: Spacing.screen,
     gap: Spacing.md,
-    paddingBottom: Spacing.sm,
+    paddingVertical: Spacing.md,
   },
   cardWrap: {
     width: CARD_W,
-  },
-  card: {
-    backgroundColor: Brand.white,
     borderRadius: Radius.xl,
-    padding: Spacing.base,
-    gap: Spacing.sm,
+    backgroundColor: Brand.white,
     borderWidth: 1,
     borderColor: Brand.borderLight,
     ...Shadow.card,
+  },
+  cardClip: {
+    borderRadius: Radius.xl,
+    overflow: 'hidden',
+  },
+  card: {
+    backgroundColor: Brand.white,
+    padding: Spacing.base,
+    gap: Spacing.sm,
+  },
+  cardPressed: {
+    opacity: 0.6,
   },
   topRow: {
     flexDirection: 'row',
@@ -139,12 +186,8 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: Radius.md,
-    backgroundColor: Brand.surface,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  icon: {
-    fontSize: 24,
   },
   tag: {
     paddingHorizontal: Spacing.sm,
@@ -178,9 +221,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 3,
   },
-  star: {
-    fontSize: 11,
-  },
   rating: {
     ...Typography.caption,
     color: Brand.textPrimary,
@@ -191,15 +231,22 @@ const styles = StyleSheet.create({
     color: Brand.primary,
     fontWeight: '700',
   },
+  bookBtnWrap: {
+    borderRadius: Radius.full,
+    ...Shadow.sm,
+  },
+  bookBtnClip: {
+    borderRadius: Radius.full,
+    overflow: 'hidden',
+  },
   bookBtn: {
     backgroundColor: Brand.primary,
     paddingHorizontal: Spacing.base,
     paddingVertical: 8,
     borderRadius: Radius.full,
-    ...Shadow.sm,
   },
   bookBtnPressed: {
-    opacity: 0.85,
+    opacity: 0.7,
   },
   bookText: {
     ...Typography.smallMedium,

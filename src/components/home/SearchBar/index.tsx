@@ -1,10 +1,7 @@
-import React, { memo, useRef, useState } from 'react';
-import {
-  View, Text, TextInput, Pressable, ScrollView,
-  StyleSheet, Animated,
-} from 'react-native';
-import { Brand, Spacing, Typography, Radius, Shadow } from '@/constants/brand';
+import { Brand, Radius, Spacing, Typography } from '@/constants/brand';
 import { POPULAR_SEARCHES } from '@/constants/homeData';
+import { memo, useRef, useState } from 'react';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 export const SearchBar = memo(function SearchBar() {
   const [focused, setFocused] = useState(false);
@@ -41,26 +38,30 @@ export const SearchBar = memo(function SearchBar() {
           returnKeyType="search"
           accessibilityLabel="Search services"
         />
-        <Pressable
-          style={styles.voiceBtn}
-          accessibilityLabel="Voice search"
-          android_ripple={{ color: Brand.primarySoft, borderless: true }}>
-          <Text style={styles.voiceIcon}>🎙️</Text>
-        </Pressable>
+        {/* Voice button: overflow:'hidden' clips press highlight, no ripple */}
+        <View style={styles.voiceBtnClip}>
+          <Pressable
+            style={({ pressed }) => [styles.voiceBtn, pressed && styles.voiceBtnPressed]}
+            android_ripple={null}
+            accessibilityLabel="Voice search">
+            <Text style={styles.voiceIcon}>🎙️</Text>
+          </Pressable>
+        </View>
       </Animated.View>
 
-      {/* Popular search chips */}
+      {/* Search chips — overflow:'hidden' wrapper clips the press highlight */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.chipsContainer}>
         {POPULAR_SEARCHES.map((chip) => (
-          <Pressable
-            key={chip}
-            style={({ pressed }) => [styles.chip, pressed && styles.chipPressed]}
-            android_ripple={{ color: Brand.primarySoft }}>
-            <Text style={styles.chipText}>{chip}</Text>
-          </Pressable>
+          <View key={chip} style={styles.chipClip}>
+            <Pressable
+              style={({ pressed }) => [styles.chip, pressed && styles.chipPressed]}
+              android_ripple={null}>
+              <Text style={styles.chipText}>{chip}</Text>
+            </Pressable>
+          </View>
         ))}
       </ScrollView>
     </View>
@@ -97,6 +98,10 @@ const styles = StyleSheet.create({
     color: Brand.textPrimary,
     paddingVertical: 10,
   },
+  voiceBtnClip: {
+    borderRadius: Radius.full,
+    overflow: 'hidden',
+  },
   voiceBtn: {
     width: 36,
     height: 36,
@@ -105,6 +110,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  voiceBtnPressed: {
+    opacity: 0.6,
+  },
   voiceIcon: {
     fontSize: 16,
   },
@@ -112,17 +120,21 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
     paddingRight: Spacing.screen,
   },
+  chipClip: {
+    borderRadius: Radius.full,
+    overflow: 'hidden',
+    backgroundColor: Brand.surface,
+    borderWidth: 1,
+    borderColor: Brand.border,
+  },
   chip: {
     paddingHorizontal: Spacing.md,
     paddingVertical: 6,
     borderRadius: Radius.full,
     backgroundColor: Brand.surface,
-    borderWidth: 1,
-    borderColor: Brand.border,
   },
   chipPressed: {
     backgroundColor: Brand.primarySoft,
-    borderColor: Brand.primary,
   },
   chipText: {
     ...Typography.smallMedium,
