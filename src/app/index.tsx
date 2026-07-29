@@ -1,22 +1,22 @@
-import React, { memo, useState, useCallback } from 'react';
+import { memo, useCallback, useState } from 'react';
 import {
-  View, Text, ScrollView, StyleSheet, StatusBar,
+    ScrollView,
+    StatusBar,
+    StyleSheet,
+    View,
 } from 'react-native';
-import Animated, {
-  FadeInUp,
-} from 'react-native-reanimated';
 
-import { HomeHeader } from '@/components/home/Header';
-import { SearchBar } from '@/components/home/SearchBar';
-import { HeroCarousel } from '@/components/home/HeroCarousel';
-import { QuickServices } from '@/components/home/QuickServices';
 import { BrowseAppliance } from '@/components/home/BrowseAppliance';
-import { PopularProblems } from '@/components/home/PopularProblems';
+import { HomeHeader } from '@/components/home/Header';
+import { HeroCarousel } from '@/components/home/HeroCarousel';
 import { SpecialOffers } from '@/components/home/Offers';
-import { WhyMubryx } from '@/components/home/WhyMubryx';
+import { PopularProblems } from '@/components/home/PopularProblems';
+import { QuickServices } from '@/components/home/QuickServices';
 import { CustomerReviews } from '@/components/home/Reviews';
+import { SearchBar } from '@/components/home/SearchBar';
+import { WhyMubryx } from '@/components/home/WhyMubryx';
 import { BottomNavigation, TabName } from '@/components/navigation/BottomNavigation';
-import { Brand, Spacing } from '@/constants/brand';
+import { Brand } from '@/constants/brand';
 
 const SectionDivider = memo(function SectionDivider() {
   return <View style={styles.divider} />;
@@ -41,7 +41,6 @@ export default function HomeScreen() {
         translucent={false}
       />
 
-      {/* Header sits outside scroll — sticky */}
       <HomeHeader />
 
       <ScrollView
@@ -51,63 +50,30 @@ export default function HomeScreen() {
         keyboardShouldPersistTaps="handled"
         scrollEventThrottle={16}>
 
-        {/* Search */}
-        <Animated.View entering={FadeInUp.delay(50).duration(400)}>
-          <SearchBar />
-        </Animated.View>
-
-{/* Hero Carousel */}
-        <Animated.View entering={FadeInUp.delay(100).duration(500)}>
-          <HeroCarousel />
-        </Animated.View>
+        <SearchBar />
+        <HeroCarousel />
 
         <SectionDivider />
-
-        {/* Quick Services */}
-        <Animated.View entering={FadeInUp.delay(150).duration(500)}>
-          <QuickServices />
-        </Animated.View>
+        <QuickServices />
 
         <SectionDivider />
-
-        {/* Browse by Appliance */}
-        <Animated.View entering={FadeInUp.delay(200).duration(500)}>
-          <BrowseAppliance />
-        </Animated.View>
+        <BrowseAppliance />
 
         <SectionDivider />
-
-        {/* Popular Problems */}
-        <Animated.View entering={FadeInUp.delay(250).duration(500)}>
-          <PopularProblems />
-        </Animated.View>
+        <PopularProblems />
 
         <SectionDivider />
-
-        {/* Special Offers */}
-        <Animated.View entering={FadeInUp.delay(300).duration(500)}>
-          <SpecialOffers />
-        </Animated.View>
+        <SpecialOffers />
 
         <SectionDivider />
-
-        {/* Why Mubryx */}
-        <Animated.View entering={FadeInUp.delay(350).duration(500)}>
-          <WhyMubryx />
-        </Animated.View>
+        <WhyMubryx />
 
         <SectionDivider />
+        <CustomerReviews />
 
-        {/* Customer Reviews */}
-        <Animated.View entering={FadeInUp.delay(400).duration(500)}>
-          <CustomerReviews />
-        </Animated.View>
-
-        {/* Footer space for bottom nav */}
         <FooterPadding />
       </ScrollView>
 
-      {/* Floating Bottom Navigation */}
       <BottomNavigation activeTab={activeTab} onTabChange={handleTabChange} />
     </View>
   );
