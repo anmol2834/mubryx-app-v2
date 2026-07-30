@@ -1,5 +1,7 @@
 import { Brand } from '@/constants/brand';
 import { MICROWAVE_SERVICES, SERVICE_DETAIL_MAP } from '@/constants/serviceDetail';
+import type { CartItem } from '@/context/CartContext';
+import { useCart } from '@/context/CartContext';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StatusBar, StyleSheet, View } from 'react-native';
@@ -12,6 +14,8 @@ import { TrustIndicators } from './components/TrustIndicators';
 
 export default function ServiceDetailScreen() {
   const router = useRouter();
+  const { addItem } = useCart();
+
   const params = useLocalSearchParams<{ serviceId?: string }>();
   const serviceId = params.serviceId ?? 'microwave';
   const data = SERVICE_DETAIL_MAP[serviceId] ?? MICROWAVE_SERVICES;
@@ -38,11 +42,21 @@ export default function ServiceDetailScreen() {
     if (router.canGoBack()) router.back();
   }, [router]);
 
+  // Add selected services to the global cart and navigate to checkout
+  const handleContinue = useCallback(() => {
+    const selectedServices = data.services.filter((s) => selectedIds.has(s.id));
+    selectedServices.forEach((service) => {
+      const cartItem: CartItem = { ...service, serviceDetailId: serviceId };
+      addItem(cartItem);
+    });
+    router.push('/checkout');
+  }, [data.services, selectedIds, serviceId, addItem, router]);
+
   return (
     <View style={styles.root}>
       <StatusBar barStyle="dark-content" backgroundColor={Brand.white} translucent={false} />
 
-      <ServiceHeader onBack={handleBack} cartCount={selectedIds.size} />
+      <ServiceHeader onBack={handleBack} />
 
       <ScrollView
         style={styles.scroll}
@@ -75,7 +89,7 @@ export default function ServiceDetailScreen() {
       <BottomBookingBar
         selectedCount={selectedIds.size}
         totalPrice={totalPrice}
-        onContinue={() => { /* TODO: checkout */ }}
+        onContinue={handleContinue}
       />
     </View>
   );
@@ -93,7 +107,7 @@ const styles = StyleSheet.create({
     backgroundColor: Brand.white,
   },
   cardList: {
-    gap: 0, // cards use their own bottom borders as dividers
+    gap: 0,
   },
   bottomPad: {
     height: 100,

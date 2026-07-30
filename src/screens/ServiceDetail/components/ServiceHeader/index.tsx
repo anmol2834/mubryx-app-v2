@@ -1,5 +1,7 @@
 import { Brand, Radius, Spacing, Typography } from '@/constants/brand';
-import { memo } from 'react';
+import { useCart } from '@/context/CartContext';
+import { useRouter } from 'expo-router';
+import { memo, useCallback } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Line, Path } from 'react-native-svg';
@@ -46,13 +48,19 @@ interface ServiceHeaderProps {
 
 export const ServiceHeader = memo(function ServiceHeader({
   onBack,
-  cartCount = 0,
 }: ServiceHeaderProps) {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { itemCount } = useCart();
+
+  // Direct push — no delay, no InteractionManager
+  const handleCartPress = useCallback(() => {
+    router.push('/cart');
+  }, [router]);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
-      {/* Brand name — matches home header style */}
+      {/* Brand name acts as back button */}
       <Pressable onPress={onBack} style={styles.brandWrap} accessibilityLabel="Go back">
         <View style={styles.brandBox}>
           <Text style={styles.brandText}>Mubryx</Text>
@@ -60,15 +68,17 @@ export const ServiceHeader = memo(function ServiceHeader({
       </Pressable>
 
       <View style={styles.actions}>
+        {/* Cart — shows real item count, navigates instantly */}
         <View style={styles.iconBtnWrap}>
           <Pressable
             style={styles.iconBtn}
-            accessibilityLabel="Cart"
+            onPress={handleCartPress}
+            accessibilityLabel={`Cart${itemCount > 0 ? `, ${itemCount} items` : ''}`}
             android_ripple={{ color: Brand.primarySoft, borderless: false }}>
             <CartIcon />
-            {cartCount > 0 && (
+            {itemCount > 0 && (
               <View style={styles.badge}>
-                <Text style={styles.badgeText}>{cartCount}</Text>
+                <Text style={styles.badgeText}>{itemCount > 9 ? '9+' : itemCount}</Text>
               </View>
             )}
           </Pressable>

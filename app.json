@@ -19,6 +19,13 @@
         {
           "backgroundColor": "#1565C0"
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow Mubryx to use your location for accurate service availability and faster bookings.",
+          "locationWhenInUsePermission": "Allow Mubryx to use your location for accurate service availability and faster bookings."
+        }
       ]
     ],
     "experiments": {
