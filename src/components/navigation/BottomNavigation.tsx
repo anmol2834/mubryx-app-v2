@@ -2,7 +2,7 @@ import { Brand, Radius } from '@/constants/brand';
 import { memo } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 export type TabName = 'home' | 'history' | 'track' | 'review' | 'profile';
 
@@ -43,12 +43,51 @@ function TabIcon({ name, active }: { name: TabName; active: boolean }) {
     // ── History (clock) ───────────────────────────────────────────────────────
     case 'history':
       return (
-        <Svg {...base}>
-          {/* Outer circle — same radius as home/profile visual weight */}
-          <Circle cx="12" cy="12" r="9" fill={active ? color : 'none'} fillOpacity={active ? 0.1 : 0} />
-          {/* Clock hands */}
-          <Path d="M12 7.5V12l3 2.5" />
-        </Svg>
+        // <Svg {...base}>
+        //   {/* Outer circle — same radius as home/profile visual weight */}
+        //   <Circle cx="12" cy="12" r="9" fill={active ? color : 'none'} fillOpacity={active ? 0.1 : 0} />
+        //   {/* Clock hands */}
+        //   <Path d="M12 7.5V12l3 2.5" />
+        // </Svg>
+
+        <Svg
+      width={24}
+      height={24}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {/* Calendar */}
+      <Rect
+        x="3"
+        y="4"
+        width="14"
+        height="13"
+        rx="2"
+      />
+
+      {/* Calendar top line */}
+      <Path d="M3 8H17" />
+
+      {/* Calendar pins */}
+      <Path d="M7 2V6" />
+      <Path d="M13 2V6" />
+
+      {/* Clock */}
+      <Circle
+        cx="17.5"
+        cy="17.5"
+        r="4.5"
+        fill={active ? color : 'none'}
+        fillOpacity={active ? 0.1 : 0}
+      />
+
+      {/* Clock hands */}
+      <Path d="M17.5 15.5V17.5H19.2" />
+    </Svg>
       );
 
     // ── Track — exact Google Material Symbols "target/track" path ───────────

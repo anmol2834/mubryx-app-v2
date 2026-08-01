@@ -20,6 +20,7 @@ import { LocationMovedBanner } from '@/components/location/LocationMovedBanner';
 import { Brand } from '@/constants/brand';
 import { ProfileScreen } from '@/screens/Profile';
 import { TrackServiceScreen } from '@/screens/TrackService';
+import { BookingHistoryScreen } from '@/screens/BookingHistory';
 
 const SectionDivider = memo(function SectionDivider() {
   return <View style={styles.divider} />;
@@ -84,6 +85,11 @@ export default function HomeScreen() {
         </ScrollView>
         <LocationMovedBanner />
         </View>
+      </View>
+
+      {/* History tab */}
+      <View style={[styles.tabScreen, activeTab !== 'history' && styles.hidden]}>
+        <BookingHistoryScreen />
       </View>
 
       {/* Profile tab */}

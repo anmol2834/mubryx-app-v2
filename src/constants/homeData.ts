@@ -12,33 +12,13 @@ export const QUICK_SERVICES = [
 ] as const;
 
 export const HERO_BANNERS = [
-  {
-    id: '1',
-    title: 'Expert AC Service\nat Your Doorstep',
-    subtitle: 'Certified technicians • Same day service',
-    cta: 'Book Now',
-    badge: '⭐ 4.9 Rated',
-    gradient: ['#0D47A1', '#1565C0', '#1E88E5'] as readonly [string, string, string],
-    tag: 'Most Popular',
-  },
-  {
-    id: '2',
-    title: 'Refrigerator Not\nCooling? We Fix It',
-    subtitle: 'All brands • 90-day warranty',
-    cta: 'Get Quote',
-    badge: '🔧 Expert Repair',
-    gradient: ['#1A237E', '#283593', '#3949AB'] as readonly [string, string, string],
-    tag: 'Top Rated',
-  },
-  {
-    id: '3',
-    title: 'Washing Machine\nRepair in 2 Hours',
-    subtitle: 'Genuine parts • Doorstep service',
-    cta: 'Book Now',
-    badge: '⚡ Fast Service',
-    gradient: ['#004D40', '#00695C', '#00897B'] as readonly [string, string, string],
-    tag: 'Quick Fix',
-  },
+  { id: '1', image: require('@/assets/images/ac-new.png') },
+  { id: '2', image: require('@/assets/images/electrician-new.png') },
+  { id: '3', image: require('@/assets/images/geyser-new.png') },
+  { id: '4', image: require('@/assets/images/plumbing-new.png') },
+  { id: '5', image: require('@/assets/images/refragirator-new.png') },
+  { id: '6', image: require('@/assets/images/tv-new.png') },
+  { id: '7', image: require('@/assets/images/whashing-new.png') },
 ] as const;
 
 export const APPLIANCES = [

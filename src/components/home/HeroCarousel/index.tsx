@@ -1,113 +1,57 @@
-import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
+import { Brand, Radius, Shadow, Spacing } from '@/constants/brand';
 import { HERO_BANNERS } from '@/constants/homeData';
-import { LinearGradient } from 'expo-linear-gradient';
-import { memo, useEffect, useRef, useState } from 'react';
-import { Dimensions, FlatList, Pressable, StyleSheet, Text, View, ViewToken } from 'react-native';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Dimensions,
+  FlatList,
+  Image,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  StyleSheet,
+  View,
+} from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const BANNER_W = SCREEN_W - Spacing.screen * 2;
 const BANNER_H = BANNER_W * 0.52;
+const ITEM_W = BANNER_W + Spacing.md; // snap interval = card + gap
 
-const HeroBannerItem = memo(function HeroBannerItem({
-  item,
-}: {
-  item: (typeof HERO_BANNERS)[number];
-}) {
+const COUNT = HERO_BANNERS.length;
+
+// ─── Infinite loop data ───────────────────────────────────────────────────────
+// Three full copies: [clone-tail | originals | clone-head]
+// We start in the middle copy so the user can swipe both directions seamlessly.
+// When they reach either clone region we silently teleport to the matching
+// position in the middle copy — the images are identical so it's invisible.
+type BannerItem = { id: string; loopKey: string; image: (typeof HERO_BANNERS)[number]['image'] };
+
+const LOOP_DATA: BannerItem[] = [
+  ...HERO_BANNERS.map((b) => ({ ...b, loopKey: `pre-${b.id}` })),
+  ...HERO_BANNERS.map((b) => ({ ...b, loopKey: `mid-${b.id}` })),
+  ...HERO_BANNERS.map((b) => ({ ...b, loopKey: `post-${b.id}` })),
+];
+
+const MID_OFFSET = COUNT; // index of first item in the middle copy
+
+// ─── Banner item ──────────────────────────────────────────────────────────────
+
+const HeroBannerItem = memo(function HeroBannerItem({ item }: { item: BannerItem }) {
   return (
-    // Outer: shadow, no overflow so Android elevation isn't clipped
     <View style={styles.bannerCard}>
-      {/* Inner: clips gradient corners */}
       <View style={styles.bannerClip}>
-        <LinearGradient
-          colors={item.gradient}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.gradient}>
-          <View style={styles.tagBadge}>
-            <Text style={styles.tagText}>{item.tag}</Text>
-          </View>
-          <View style={styles.bannerContent}>
-            <Text style={styles.badge}>{item.badge}</Text>
-            <Text style={styles.title}>{item.title}</Text>
-            <Text style={styles.subtitle}>{item.subtitle}</Text>
-            {/* CTA — outer for shadow, inner clips press effect */}
-            <View style={styles.ctaBtnWrap}>
-              <View style={styles.ctaBtnClip}>
-                <Pressable
-                  style={({ pressed }) => [styles.ctaBtn, pressed && styles.ctaBtnPressed]}
-                  android_ripple={null}
-                  accessibilityLabel={item.cta}>
-                  <Text style={styles.ctaText}>{item.cta}</Text>
-                  <Text style={styles.ctaArrow}>→</Text>
-                </Pressable>
-              </View>
-            </View>
-          </View>
-          <View style={styles.circle1} />
-          <View style={styles.circle2} />
-        </LinearGradient>
+        <Image
+          source={item.image}
+          style={styles.image}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        />
       </View>
     </View>
   );
 });
 
-export const HeroCarousel = memo(function HeroCarousel() {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const flatRef = useRef<FlatList>(null);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const startTimer = () => {
-    timerRef.current = setInterval(() => {
-      setActiveIndex((prev) => {
-        const next = (prev + 1) % HERO_BANNERS.length;
-        flatRef.current?.scrollToIndex({ index: next, animated: true });
-        return next;
-      });
-    }, 3500);
-  };
-
-  useEffect(() => {
-    startTimer();
-    return () => { if (timerRef.current) clearInterval(timerRef.current); };
-  }, []);
-
-  const onViewableItemsChanged = useRef(
-    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
-      if (viewableItems[0]?.index != null) setActiveIndex(viewableItems[0].index);
-    }
-  ).current;
-
-  return (
-    <View style={styles.wrapper}>
-      <FlatList
-        ref={flatRef}
-        data={HERO_BANNERS as unknown as typeof HERO_BANNERS[number][]}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <HeroBannerItem item={item} />}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        snapToInterval={BANNER_W + Spacing.md}
-        decelerationRate="fast"
-        contentContainerStyle={styles.listContent}
-        onViewableItemsChanged={onViewableItemsChanged}
-        viewabilityConfig={{ itemVisiblePercentThreshold: 50 }}
-        onScrollBeginDrag={() => { if (timerRef.current) clearInterval(timerRef.current); }}
-        onScrollEndDrag={startTimer}
-        getItemLayout={(_, index) => ({
-          length: BANNER_W + Spacing.md,
-          offset: (BANNER_W + Spacing.md) * index,
-          index,
-        })}
-      />
-      <View style={styles.dots}>
-        {HERO_BANNERS.map((_, i) => (
-          <DotIndicator key={i} active={i === activeIndex} />
-        ))}
-      </View>
-    </View>
-  );
-});
+// ─── Dot indicator ────────────────────────────────────────────────────────────
 
 const DotIndicator = memo(function DotIndicator({ active }: { active: boolean }) {
   const width = useSharedValue(active ? 20 : 6);
@@ -126,6 +70,119 @@ const DotIndicator = memo(function DotIndicator({ active }: { active: boolean })
   return <Animated.View style={[styles.dot, style]} />;
 });
 
+// ─── Carousel ─────────────────────────────────────────────────────────────────
+
+export const HeroCarousel = memo(function HeroCarousel() {
+  // realIndex tracks position within the ORIGINAL array (0…COUNT-1) for dots
+  const [realIndex, setRealIndex] = useState(0);
+
+  const flatRef = useRef<FlatList<BannerItem>>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // loopIndex tracks the current position within LOOP_DATA
+  const loopIndexRef = useRef(MID_OFFSET);
+  // Guard: prevent the scroll handler from firing during a silent teleport
+  const isTeleportingRef = useRef(false);
+
+  // ── Silent jump to a loop index without animation ──────────────────────────
+  const jumpTo = useCallback((index: number) => {
+    isTeleportingRef.current = true;
+    flatRef.current?.scrollToIndex({ index, animated: false });
+    loopIndexRef.current = index;
+    // Release the guard after the next frame so the scroll event has settled
+    requestAnimationFrame(() => {
+      isTeleportingRef.current = false;
+    });
+  }, []);
+
+  // ── Autoplay ───────────────────────────────────────────────────────────────
+  const startTimer = useCallback(() => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => {
+      const next = loopIndexRef.current + 1;
+      loopIndexRef.current = next;
+      flatRef.current?.scrollToIndex({ index: next, animated: true });
+      setRealIndex(next % COUNT);
+    }, 3500);
+  }, []);
+
+  const stopTimer = useCallback(() => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    // Start positioned at the first item of the middle copy (no animation)
+    jumpTo(MID_OFFSET);
+    startTimer();
+    return stopTimer;
+  }, []);
+
+  // ── Scroll handler: detect edge proximity and teleport ─────────────────────
+  const onScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (isTeleportingRef.current) return;
+
+      const offsetX = e.nativeEvent.contentOffset.x;
+      const index = Math.round(offsetX / ITEM_W);
+
+      // Update dot indicator
+      setRealIndex(index % COUNT);
+      loopIndexRef.current = index;
+
+      // Teleport when entering the pre-copy (index < COUNT)
+      if (index < COUNT) {
+        jumpTo(index + COUNT);
+        return;
+      }
+      // Teleport when entering the post-copy (index >= COUNT * 2)
+      if (index >= COUNT * 2) {
+        jumpTo(index - COUNT);
+      }
+    },
+    [jumpTo]
+  );
+
+  return (
+    <View style={styles.wrapper}>
+      <FlatList
+        ref={flatRef}
+        data={LOOP_DATA}
+        keyExtractor={(item) => item.loopKey}
+        renderItem={({ item }) => <HeroBannerItem item={item} />}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={ITEM_W}
+        decelerationRate="fast"
+        contentContainerStyle={styles.listContent}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        onScrollBeginDrag={stopTimer}
+        onScrollEndDrag={startTimer}
+        getItemLayout={(_, index) => ({
+          length: ITEM_W,
+          offset: ITEM_W * index,
+          index,
+        })}
+        // Prevent FlatList from recycling clones incorrectly
+        windowSize={5}
+        initialNumToRender={COUNT}
+        maxToRenderPerBatch={COUNT}
+        removeClippedSubviews={false}
+      />
+
+      <View style={styles.dots}>
+        {HERO_BANNERS.map((_, i) => (
+          <DotIndicator key={i} active={i === realIndex} />
+        ))}
+      </View>
+    </View>
+  );
+});
+
+// ─── Styles ───────────────────────────────────────────────────────────────────
+
 const styles = StyleSheet.create({
   wrapper: {
     paddingTop: Spacing.base,
@@ -140,105 +197,18 @@ const styles = StyleSheet.create({
   bannerCard: {
     width: BANNER_W,
     height: BANNER_H,
-    borderRadius: Radius.xl,
-    // Shadow on outer layer — no overflow:'hidden' so it renders fully on Android
+    borderRadius: Radius.lg, // reduced from Radius.xl (24) → Radius.lg (18)
     ...Shadow.lg,
   },
   bannerClip: {
     flex: 1,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.lg,
     overflow: 'hidden',
+    backgroundColor: Brand.surface,
   },
-  gradient: {
-    flex: 1,
-    padding: Spacing.xl,
-    justifyContent: 'flex-end',
-  },
-  tagBadge: {
-    position: 'absolute',
-    top: Spacing.base,
-    right: Spacing.base,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 4,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.3)',
-  },
-  tagText: {
-    ...Typography.caption,
-    color: Brand.white,
-    letterSpacing: 0.5,
-  },
-  bannerContent: {
-    gap: 6,
-  },
-  badge: {
-    ...Typography.caption,
-    color: 'rgba(255,255,255,0.85)',
-    letterSpacing: 0.5,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: Brand.white,
-    lineHeight: 30,
-    letterSpacing: -0.3,
-  },
-  subtitle: {
-    ...Typography.small,
-    color: 'rgba(255,255,255,0.75)',
-    marginBottom: 4,
-  },
-  ctaBtnWrap: {
-    alignSelf: 'flex-start',
-    borderRadius: Radius.full,
-    marginTop: 4,
-    ...Shadow.sm,
-  },
-  ctaBtnClip: {
-    borderRadius: Radius.full,
-    overflow: 'hidden',
-  },
-  ctaBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Brand.white,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: 8,
-    borderRadius: Radius.full,
-    gap: 6,
-  },
-  ctaBtnPressed: {
-    opacity: 0.7,
-  },
-  ctaText: {
-    ...Typography.smallMedium,
-    color: Brand.primary,
-    fontWeight: '700',
-  },
-  ctaArrow: {
-    fontSize: 14,
-    color: Brand.primary,
-    fontWeight: '700',
-  },
-  circle1: {
-    position: 'absolute',
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    top: -40,
-    right: -40,
-  },
-  circle2: {
-    position: 'absolute',
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    top: 20,
-    right: 60,
+  image: {
+    width: '100%',
+    height: '100%',
   },
   dots: {
     flexDirection: 'row',
