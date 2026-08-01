@@ -19,6 +19,7 @@ import { BottomNavigation, TabName } from '@/components/navigation/BottomNavigat
 import { LocationMovedBanner } from '@/components/location/LocationMovedBanner';
 import { Brand } from '@/constants/brand';
 import { ProfileScreen } from '@/screens/Profile';
+import { ReviewsScreen } from '@/screens/Reviews';
 import { TrackServiceScreen } from '@/screens/TrackService';
 
 const SectionDivider = memo(function SectionDivider() {
@@ -47,6 +48,7 @@ export default function HomeScreen() {
   const homeVisible = activeTab === 'home';
   const profileVisible = activeTab === 'profile';
   const trackVisible = activeTab === 'track';
+  const reviewVisible = activeTab === 'review';
 
   return (
     <View style={styles.root}>
@@ -94,6 +96,11 @@ export default function HomeScreen() {
       {/* Track tab */}
       <View style={[styles.tabScreen, !trackVisible && styles.hidden]}>
         <TrackServiceScreen onBack={handleTrackBack} />
+      </View>
+
+      {/* Reviews tab */}
+      <View style={[styles.tabScreen, !reviewVisible && styles.hidden]}>
+        <ReviewsScreen isActive={reviewVisible} />
       </View>
 
       <BottomNavigation activeTab={activeTab} onTabChange={handleTabChange} />
