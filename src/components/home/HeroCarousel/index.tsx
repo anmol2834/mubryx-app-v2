@@ -141,8 +141,6 @@ const styles = StyleSheet.create({
     width: BANNER_W,
     height: BANNER_H,
     borderRadius: Radius.xl,
-    // Shadow on outer layer — no overflow:'hidden' so it renders fully on Android
-    ...Shadow.lg,
   },
   bannerClip: {
     flex: 1,

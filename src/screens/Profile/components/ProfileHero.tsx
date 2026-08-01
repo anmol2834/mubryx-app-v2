@@ -22,16 +22,6 @@ function BellIcon() {
   );
 }
 
-function SettingsIcon() {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-      <Circle cx="12" cy="12" r="3" stroke={Brand.textPrimary} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
-        stroke={Brand.textPrimary} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
-
 function CameraIcon() {
   return (
     <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
@@ -67,10 +57,9 @@ interface Props {
   user: UserProfile;
   onEditProfile: () => void;
   onNotifications: () => void;
-  onSettings: () => void;
 }
 
-export const ProfileHero = memo(function ProfileHero({ user, onEditProfile, onNotifications, onSettings }: Props) {
+export const ProfileHero = memo(function ProfileHero({ user, onEditProfile, onNotifications }: Props) {
   const tier = TIER_COLORS[user.loyaltyTier];
   const greeting = getGreeting();
 
@@ -88,10 +77,6 @@ export const ProfileHero = memo(function ProfileHero({ user, onEditProfile, onNo
             <BellIcon />
             {/* Notification dot */}
             <View style={s.notifDot} />
-          </Pressable>
-          <Pressable style={s.iconBtn} onPress={onSettings} hitSlop={8}
-            android_ripple={{ color: Brand.surface, borderless: true, radius: 20 }}>
-            <SettingsIcon />
           </Pressable>
         </View>
       </View>
