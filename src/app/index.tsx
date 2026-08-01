@@ -21,7 +21,7 @@ import { Brand } from '@/constants/brand';
 import { NotificationsScreen } from '@/screens/Notifications';
 import { ProfileScreen } from '@/screens/Profile';
 import { ReviewsScreen } from '@/screens/Reviews';
-import { TrackServiceScreen } from '@/screens/TrackService';
+import { TrackScreen } from '@/screens/Track';
 
 const SectionDivider = memo(function SectionDivider() {
   return <View style={styles.divider} />;
@@ -47,6 +47,10 @@ export default function HomeScreen() {
 
   const handleTrackBack = useCallback(() => {
     setActiveTab('profile');
+  }, []);
+
+  const handleBookService = useCallback(() => {
+    setActiveTab('home');
   }, []);
 
   const handleNotifOpen = useCallback(() => {
@@ -112,7 +116,11 @@ export default function HomeScreen() {
 
       {/* Track tab */}
       <View style={[styles.tabScreen, !trackVisible && styles.hidden]}>
-        <TrackServiceScreen onBack={handleTrackBack} />
+        <TrackScreen
+          isActive={trackVisible}
+          onBack={handleTrackBack}
+          onBookService={handleBookService}
+        />
       </View>
 
       {/* Reviews tab */}
