@@ -3,10 +3,10 @@ import { memo } from 'react';
 import { ScrollView, StatusBar, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddressesSection } from './components/AddressesSection';
-import { BookingsSection } from './components/BookingsSection';
+//import { BookingsSection } from './components/BookingsSection';
 import { LogoutSection } from './components/LogoutSection';
 import { ProfileHero } from './components/ProfileHero';
-import { QuickActions } from './components/QuickActions';
+//import { QuickActions } from './components/QuickActions';
 import { SettingsList } from './components/SettingsList';
 import { StatsGrid } from './components/StatsGrid';
 import { UpcomingBookingCard } from './components/UpcomingBookingCard';
@@ -48,7 +48,7 @@ export const ProfileScreen = memo(function ProfileScreen({ onNavigateToTrack }: 
 
         <Divider />
 
-        <QuickActions actions={QUICK_ACTIONS} onPress={profile.onQuickAction} />
+        {/* <QuickActions actions={QUICK_ACTIONS} onPress={profile.onQuickAction} /> */}
 
         <Divider />
 
@@ -59,10 +59,10 @@ export const ProfileScreen = memo(function ProfileScreen({ onNavigateToTrack }: 
 
         <Divider />
 
-        <BookingsSection
+        {/* <BookingsSection
           bookings={profile.bookings}
           onBookingPress={profile.onBookingPress}
-        />
+        /> */}
 
         <Divider />
 
