@@ -69,7 +69,7 @@ function CartIcon() {
   );
 }
 
-export const HomeHeader = memo(function HomeHeader() {
+export const HomeHeader = memo(function HomeHeader({ onNotifPress }: { onNotifPress?: () => void }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { itemCount } = useCart();
@@ -108,6 +108,7 @@ export const HomeHeader = memo(function HomeHeader() {
       <View style={styles.actions}>
         <Pressable
           style={styles.iconBtn}
+          onPress={onNotifPress}
           accessibilityLabel="Notifications"
           android_ripple={{ color: Brand.primarySoft, borderless: false }}>
           <BellIcon />
