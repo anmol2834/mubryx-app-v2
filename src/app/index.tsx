@@ -16,7 +16,10 @@ import { CustomerReviews } from '@/components/home/Reviews';
 import { SearchBar } from '@/components/home/SearchBar';
 import { WhyMubryx } from '@/components/home/WhyMubryx';
 import { BottomNavigation, TabName } from '@/components/navigation/BottomNavigation';
+import { LocationMovedBanner } from '@/components/location/LocationMovedBanner';
 import { Brand } from '@/constants/brand';
+import { ProfileScreen } from '@/screens/Profile';
+import { TrackServiceScreen } from '@/screens/TrackService';
 
 const SectionDivider = memo(function SectionDivider() {
   return <View style={styles.divider} />;
@@ -33,6 +36,18 @@ export default function HomeScreen() {
     setActiveTab(tab);
   }, []);
 
+  const handleNavigateToTrack = useCallback(() => {
+    setActiveTab('track');
+  }, []);
+
+  const handleTrackBack = useCallback(() => {
+    setActiveTab('profile');
+  }, []);
+
+  const homeVisible = activeTab === 'home';
+  const profileVisible = activeTab === 'profile';
+  const trackVisible = activeTab === 'track';
+
   return (
     <View style={styles.root}>
       <StatusBar
@@ -41,38 +56,45 @@ export default function HomeScreen() {
         translucent={false}
       />
 
-      <HomeHeader />
+      {/* Home tab — kept mounted, hidden when inactive */}
+      <View style={[styles.tabScreen, !homeVisible && styles.hidden]}>
+        <HomeHeader />
+        <View style={styles.contentArea}>
+          <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={16}>
+          <SearchBar />
+          <HeroCarousel />
+          <SectionDivider />
+          <QuickServices />
+          <SectionDivider />
+          <BrowseAppliance />
+          <SectionDivider />
+          <PopularProblems />
+          <SectionDivider />
+          <SpecialOffers />
+          <SectionDivider />
+          <WhyMubryx />
+          <SectionDivider />
+          <CustomerReviews />
+          <FooterPadding />
+        </ScrollView>
+        <LocationMovedBanner />
+        </View>
+      </View>
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        scrollEventThrottle={16}>
+      {/* Profile tab */}
+      <View style={[styles.tabScreen, !profileVisible && styles.hidden]}>
+        <ProfileScreen onNavigateToTrack={handleNavigateToTrack} />
+      </View>
 
-        <SearchBar />
-        <HeroCarousel />
-
-        <SectionDivider />
-        <QuickServices />
-
-        <SectionDivider />
-        <BrowseAppliance />
-
-        <SectionDivider />
-        <PopularProblems />
-
-        <SectionDivider />
-        <SpecialOffers />
-
-        <SectionDivider />
-        <WhyMubryx />
-
-        <SectionDivider />
-        <CustomerReviews />
-
-        <FooterPadding />
-      </ScrollView>
+      {/* Track tab */}
+      <View style={[styles.tabScreen, !trackVisible && styles.hidden]}>
+        <TrackServiceScreen onBack={handleTrackBack} />
+      </View>
 
       <BottomNavigation activeTab={activeTab} onTabChange={handleTabChange} />
     </View>
@@ -83,6 +105,19 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: Brand.white,
+  },
+  // Each tab screen fills the full root; only one is visible at a time
+  tabScreen: {
+    flex: 1,
+    backgroundColor: Brand.white,
+  },
+  // Hides a screen without unmounting it — instant tab switching, no remount cost
+  hidden: {
+    display: 'none',
+  },
+  contentArea: {
+    flex: 1,
+    position: 'relative',
   },
   scroll: {
     flex: 1,

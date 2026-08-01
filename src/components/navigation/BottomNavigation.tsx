@@ -1,7 +1,6 @@
 import { Brand, Radius } from '@/constants/brand';
-import { memo, useCallback } from 'react';
+import { memo } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -112,26 +111,19 @@ const TabItem = memo(function TabItem({
   active: boolean;
   onPress: () => void;
 }) {
-  const scale = useSharedValue(1);
-  const iconStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-
-  const handlePress = useCallback(() => {
-    scale.value = withSpring(0.8, { damping: 10 }, () => {
-      scale.value = withSpring(1, { damping: 10 });
-    });
-    onPress();
-  }, [onPress]);
-
+  // No spring animation — withSpring completion callbacks cause "Maximum call
+  // stack exceeded" on rapid taps due to recursive Reanimated scheduler calls.
+  // Plain Pressable opacity feedback is sufficient and crash-free.
   return (
     <Pressable
       style={styles.tabItem}
-      onPress={handlePress}
+      onPress={onPress}
       accessibilityLabel={tab.label}
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}>
-      <Animated.View style={[styles.iconWrap, active && styles.iconWrapActive, iconStyle]}>
+      <View style={[styles.iconWrap, active && styles.iconWrapActive]}>
         <TabIcon name={tab.name} active={active} />
-      </Animated.View>
+      </View>
     </Pressable>
   );
 });

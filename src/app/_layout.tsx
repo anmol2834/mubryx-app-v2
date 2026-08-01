@@ -1,5 +1,4 @@
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import { LocationMovedBanner } from '@/components/location/LocationMovedBanner';
 import { LocationSearchModal } from '@/components/location/LocationSearchModal';
 import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
 import { CartProvider } from '@/context/CartContext';
@@ -20,7 +19,6 @@ export default function RootLayout() {
             <AnimatedSplashOverlay />
             <Stack screenOptions={{ headerShown: false }} />
             <LocationSearchModal />
-            <LocationMovedBanner />
           </CartProvider>
         </LocationProvider>
       </GluestackUIProvider>

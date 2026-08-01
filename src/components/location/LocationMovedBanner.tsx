@@ -1,11 +1,19 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
 import { useLocation } from '@/context/LocationContext';
-import { memo } from 'react';
+import { memo, useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutUp } from 'react-native-reanimated';
 
+const AUTO_DISMISS_MS = 6000;
+
 export const LocationMovedBanner = memo(function LocationMovedBanner() {
   const { showMovedBanner, pendingAddress, acceptMovedLocation, dismissMovedBanner } = useLocation();
+
+  useEffect(() => {
+    if (!showMovedBanner) return;
+    const timer = setTimeout(dismissMovedBanner, AUTO_DISMISS_MS);
+    return () => clearTimeout(timer);
+  }, [showMovedBanner, dismissMovedBanner]);
 
   if (!showMovedBanner || !pendingAddress) return null;
 
@@ -35,7 +43,7 @@ export const LocationMovedBanner = memo(function LocationMovedBanner() {
 const styles = StyleSheet.create({
   banner: {
     position: 'absolute',
-    top: 0,
+    top: Spacing.sm,
     left: Spacing.base,
     right: Spacing.base,
     backgroundColor: Brand.white,
