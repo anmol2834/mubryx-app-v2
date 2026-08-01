@@ -15,9 +15,10 @@ import { QuickServices } from '@/components/home/QuickServices';
 import { CustomerReviews } from '@/components/home/Reviews';
 import { SearchBar } from '@/components/home/SearchBar';
 import { WhyMubryx } from '@/components/home/WhyMubryx';
-import { BottomNavigation, TabName } from '@/components/navigation/BottomNavigation';
 import { LocationMovedBanner } from '@/components/location/LocationMovedBanner';
+import { BottomNavigation, TabName } from '@/components/navigation/BottomNavigation';
 import { Brand } from '@/constants/brand';
+import { NotificationsScreen } from '@/screens/Notifications';
 import { ProfileScreen } from '@/screens/Profile';
 import { ReviewsScreen } from '@/screens/Reviews';
 import { TrackServiceScreen } from '@/screens/TrackService';
@@ -32,23 +33,39 @@ const FooterPadding = memo(function FooterPadding() {
 
 export default function HomeScreen() {
   const [activeTab, setActiveTab] = useState<TabName>('home');
+  const [notifVisible, setNotifVisible] = useState(false);
 
   const handleTabChange = useCallback((tab: TabName) => {
     setActiveTab(tab);
+    setNotifVisible(false);
   }, []);
 
   const handleNavigateToTrack = useCallback(() => {
     setActiveTab('track');
+    setNotifVisible(false);
   }, []);
 
   const handleTrackBack = useCallback(() => {
     setActiveTab('profile');
   }, []);
 
-  const homeVisible = activeTab === 'home';
-  const profileVisible = activeTab === 'profile';
-  const trackVisible = activeTab === 'track';
-  const reviewVisible = activeTab === 'review';
+  const handleNotifOpen = useCallback(() => {
+    setNotifVisible(true);
+  }, []);
+
+  const handleNotifBack = useCallback(() => {
+    setNotifVisible(false);
+  }, []);
+
+  const handleNotifReview = useCallback(() => {
+    setNotifVisible(false);
+    setActiveTab('review');
+  }, []);
+
+  const homeVisible = activeTab === 'home' && !notifVisible;
+  const profileVisible = activeTab === 'profile' && !notifVisible;
+  const trackVisible = activeTab === 'track' && !notifVisible;
+  const reviewVisible = activeTab === 'review' && !notifVisible;
 
   return (
     <View style={styles.root}>
@@ -60,7 +77,7 @@ export default function HomeScreen() {
 
       {/* Home tab — kept mounted, hidden when inactive */}
       <View style={[styles.tabScreen, !homeVisible && styles.hidden]}>
-        <HomeHeader />
+        <HomeHeader onNotifPress={handleNotifOpen} />
         <View style={styles.contentArea}>
           <ScrollView
           style={styles.scroll}
@@ -103,6 +120,16 @@ export default function HomeScreen() {
         <ReviewsScreen isActive={reviewVisible} />
       </View>
 
+      {/* Notifications overlay — mounts on first open, hidden when not active */}
+      <View style={[styles.tabScreen, styles.notifOverlay, !notifVisible && styles.hidden]}>
+        <NotificationsScreen
+          isActive={notifVisible}
+          onBack={handleNotifBack}
+          onNavigateToTrack={handleNavigateToTrack}
+          onNavigateToReview={handleNotifReview}
+        />
+      </View>
+
       <BottomNavigation activeTab={activeTab} onTabChange={handleTabChange} />
     </View>
   );
@@ -140,5 +167,14 @@ const styles = StyleSheet.create({
   footerPad: {
     height: 56,
     backgroundColor: Brand.offWhite,
+  },
+  notifOverlay: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 10,
+    backgroundColor: Brand.white,
   },
 });
