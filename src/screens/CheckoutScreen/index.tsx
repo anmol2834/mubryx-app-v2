@@ -1,4 +1,9 @@
 import { Brand, Spacing } from '@/constants/brand';
+import {
+  FindingTechnicianSheet,
+  TechnicianAssignedSheet,
+  useBookingFlow,
+} from '@/features/booking-flow';
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
@@ -24,6 +29,7 @@ export default function CheckoutScreen() {
   const checkout = useCheckout();
 
   const [sheetVisible, setSheetVisible] = useState(false);
+  const bookingFlow = useBookingFlow();
 
   const handleBack = useCallback(() => {
     if (router.canGoBack()) router.back();
@@ -33,6 +39,30 @@ export default function CheckoutScreen() {
   const handleBrowse = useCallback(() => {
     router.replace('/');
   }, [router]);
+
+  const handleConfirmBooking = useCallback(() => {
+    bookingFlow.confirmBooking({
+      userId: 'usr_001',
+      items: checkout.items.map(i => ({ id: i.id, name: i.name, price: i.price })),
+      address: checkout.address?.shortLabel ?? 'Home Address',
+      scheduleMode: checkout.scheduleMode,
+      scheduledDate: checkout.selectedDate?.toDateString() ?? null,
+      scheduledTime: checkout.selectedTime,
+      paymentMethod: checkout.paymentMethod,
+      notes: checkout.noteText,
+      grandTotal: checkout.grandTotal,
+    });
+  }, [bookingFlow, checkout]);
+
+  const handleTrackService = useCallback(() => {
+    bookingFlow.closeAssignedSheet();
+    router.replace('/');
+  }, [bookingFlow, router]);
+
+  const handleBackHome = useCallback(() => {
+    bookingFlow.closeAssignedSheet();
+    router.replace('/');
+  }, [bookingFlow, router]);
 
   const handleDateTimeConfirm = useCallback(
     (date: Date, time: string) => {
@@ -127,10 +157,29 @@ export default function CheckoutScreen() {
         grandTotal={checkout.grandTotal}
         itemCount={checkout.itemCount}
         couponDiscount={checkout.couponDiscount}
-        onConfirm={() => { /* TODO: navigate to payment/success */ }}
+        onConfirm={handleConfirmBooking}
       />
 
-      {/* Modal sheet — renders as true overlay, no touch bleed-through */}
+      {/* Booking Flow Sheets */}
+      <FindingTechnicianSheet
+        visible={bookingFlow.activeSheet === 'finding'}
+        matchingSteps={bookingFlow.matchingSteps}
+        matchingProgress={bookingFlow.matchingProgress}
+        matchingMetrics={bookingFlow.matchingMetrics}
+        isCancelling={bookingFlow.isCancelling}
+        hasError={bookingFlow.hasError}
+        errorMessage={bookingFlow.errorMessage}
+        onCancel={bookingFlow.cancelFlow}
+        onRetry={bookingFlow.retryFlow}
+      />
+      <TechnicianAssignedSheet
+        visible={bookingFlow.activeSheet === 'assigned'}
+        result={bookingFlow.bookingResult}
+        onTrack={handleTrackService}
+        onBackHome={handleBackHome}
+      />
+
+      {/* Schedule Modal sheet — renders as true overlay, no touch bleed-through */}
       <ScheduleSheet
         visible={sheetVisible}
         selectedDate={checkout.selectedDate}
