@@ -1,7 +1,7 @@
 import { Brand, Radius, Spacing, Typography } from '@/constants/brand';
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 function CalendarIcon() {
   return (
@@ -16,7 +16,12 @@ function CalendarIcon() {
   );
 }
 
-export const BookingHeader = memo(function BookingHeader() {
+interface Props {
+  completedCount: number;
+  upcomingCount: number;
+}
+
+export const BookingHeader = memo(function BookingHeader({ completedCount, upcomingCount }: Props) {
   return (
     <View style={s.container}>
       <View style={s.titleRow}>
@@ -26,6 +31,23 @@ export const BookingHeader = memo(function BookingHeader() {
         </View>
         <View style={s.iconBadge}>
           <CalendarIcon />
+        </View>
+      </View>
+
+      <View style={s.statsRow}>
+        <View style={s.statItem}>
+          <Text style={s.statNum}>{completedCount}</Text>
+          <Text style={s.statLabel}>Completed</Text>
+        </View>
+        <View style={s.statDivider} />
+        <View style={s.statItem}>
+          <Text style={[s.statNum, { color: Brand.primary }]}>{upcomingCount}</Text>
+          <Text style={s.statLabel}>Upcoming</Text>
+        </View>
+        <View style={s.statDivider} />
+        <View style={s.statItem}>
+          <Text style={[s.statNum, { color: '#E65100' }]}>{completedCount + upcomingCount}</Text>
+          <Text style={s.statLabel}>Total</Text>
         </View>
       </View>
     </View>
@@ -55,5 +77,16 @@ const s = StyleSheet.create({
     backgroundColor: Brand.primarySoft,
     alignItems: 'center', justifyContent: 'center',
   },
-
+  statsRow: {
+    flexDirection: 'row',
+    backgroundColor: Brand.offWhite,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Brand.borderLight,
+    paddingVertical: Spacing.sm,
+  },
+  statItem: { flex: 1, alignItems: 'center', gap: 2 },
+  statDivider: { width: 1, backgroundColor: Brand.border, marginVertical: 4 },
+  statNum: { ...Typography.h3, color: '#2E7D32', fontWeight: '700' },
+  statLabel: { ...Typography.caption, color: Brand.textMuted },
 });

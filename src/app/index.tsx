@@ -1,3 +1,5 @@
+import { useAuth } from '@/context/AuthContext';
+import { Redirect } from 'expo-router';
 import { memo, useCallback, useState } from 'react';
 import {
     ScrollView,
@@ -33,6 +35,7 @@ const FooterPadding = memo(function FooterPadding() {
 });
 
 export default function HomeScreen() {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<TabName>('home');
   const [notifVisible, setNotifVisible] = useState(false);
 

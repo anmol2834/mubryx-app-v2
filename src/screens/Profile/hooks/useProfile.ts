@@ -1,3 +1,4 @@
+import { useAuth } from '@/context/AuthContext';
 import { useCallback, useMemo, useState } from 'react';
 import {
     MOCK_ACTIVE_BOOKING,
@@ -58,13 +59,27 @@ export function useProfile(onNavigateToTrack?: () => void): ProfileState & Profi
     if (id === 'qa2') onNavigateToTrack?.();
   }, [onNavigateToTrack]);
 
+  const { user: authUser, logout } = useAuth();
+
   const onLogoutPress = useCallback(() => setLogoutSheetVisible(true), []);
-  const onLogoutConfirm = useCallback(() => setLogoutSheetVisible(false), []);
+  const onLogoutConfirm = useCallback(async () => {
+    setLogoutSheetVisible(false);
+    await logout();
+  }, [logout]);
   const onLogoutCancel = useCallback(() => setLogoutSheetVisible(false), []);
   const onToggleBiometric = useCallback(() => setBiometricEnabled((v) => !v), []);
 
+  const resolvedUser: UserProfile = useMemo(() => ({
+    ...MOCK_USER,
+    name: authUser?.name ?? MOCK_USER.name,
+    phone: authUser?.phone ?? MOCK_USER.phone,
+    avatarInitials: authUser?.name
+      ? authUser.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
+      : MOCK_USER.avatarInitials,
+  }), [authUser]);
+
   return useMemo(() => ({
-    user: MOCK_USER,
+    user: resolvedUser,
     bookings: MOCK_BOOKINGS,
     addresses: MOCK_ADDRESSES,
     activeBooking: MOCK_ACTIVE_BOOKING,
@@ -87,6 +102,7 @@ export function useProfile(onNavigateToTrack?: () => void): ProfileState & Profi
     onLogoutCancel,
     onToggleBiometric,
   }), [
+    resolvedUser,
     logoutSheetVisible,
     biometricEnabled,
     onEditProfile,

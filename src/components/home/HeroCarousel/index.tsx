@@ -17,7 +17,7 @@ const BANNER_W = SCREEN_W - Spacing.screen * 2;
 const BANNER_H = BANNER_W * 0.52;
 const ITEM_W = BANNER_W + Spacing.md; // snap interval = card + gap
 
-const COUNT = HERO_BANNERS.length;
+const COUNT: number = HERO_BANNERS.length;
 
 // ─── Infinite loop data ───────────────────────────────────────────────────────
 // Three full copies: [clone-tail | originals | clone-head]
@@ -27,9 +27,9 @@ const COUNT = HERO_BANNERS.length;
 type BannerItem = { id: string; loopKey: string; image: (typeof HERO_BANNERS)[number]['image'] };
 
 const LOOP_DATA: BannerItem[] = [
-  ...HERO_BANNERS.map((b): BannerItem => ({ id: b.id, image: b.image, loopKey: `pre-${b.id}` })),
-  ...HERO_BANNERS.map((b): BannerItem => ({ id: b.id, image: b.image, loopKey: `mid-${b.id}` })),
-  ...HERO_BANNERS.map((b): BannerItem => ({ id: b.id, image: b.image, loopKey: `post-${b.id}` })),
+  ...HERO_BANNERS.map((b) => ({ ...b, loopKey: `pre-${b.id}` })),
+  ...HERO_BANNERS.map((b) => ({ ...b, loopKey: `mid-${b.id}` })),
+  ...HERO_BANNERS.map((b) => ({ ...b, loopKey: `post-${b.id}` })),
 ];
 
 const MID_OFFSET = COUNT; // index of first item in the middle copy
@@ -160,15 +160,15 @@ export const HeroCarousel = memo(function HeroCarousel() {
         scrollEventThrottle={16}
         onScrollBeginDrag={stopTimer}
         onScrollEndDrag={startTimer}
-        getItemLayout={(_: unknown, index: number) => ({
+        getItemLayout={(_, index) => ({
           length: ITEM_W,
           offset: ITEM_W * index,
-          index: index as number,
+          index,
         })}
         // Prevent FlatList from recycling clones incorrectly
         windowSize={5}
-        initialNumToRender={7}
-        maxToRenderPerBatch={7}
+        initialNumToRender={COUNT}
+        maxToRenderPerBatch={COUNT}
         removeClippedSubviews={false}
       />
 
@@ -197,7 +197,8 @@ const styles = StyleSheet.create({
   bannerCard: {
     width: BANNER_W,
     height: BANNER_H,
-    borderRadius: Radius.xl,
+    borderRadius: Radius.lg, // reduced from Radius.xl (24) → Radius.lg (18)
+    ...Shadow.lg,
   },
   bannerClip: {
     flex: 1,
