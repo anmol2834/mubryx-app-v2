@@ -4,33 +4,33 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
-  Animated,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
+    ActivityIndicator,
+    Animated,
+    KeyboardAvoidingView,
+    Modal,
+    Platform,
+    Pressable,
+    ScrollView,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
 } from 'react-native';
 import AnimatedRN, {
-  FadeInDown,
-  FadeInUp,
-  useAnimatedStyle,
-  useSharedValue,
-  withSequence,
-  withTiming,
+    FadeInDown,
+    FadeInUp,
+    useAnimatedStyle,
+    useSharedValue,
+    withSequence,
+    withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 // ─── Design tokens (match login screen) ──────────────────────────────────────
-const PURPLE     = '#7C3AED';
-const PURPLE_BTN = '#6D28D9';
+const INK     = '#111111';   // dark buttons to match login theme
+const INK_BTN = '#222222';
 
 const OTP_LENGTH     = 6;
 const RESEND_SECONDS = 60;
@@ -212,7 +212,7 @@ const NameToaster = memo(function NameToaster({ visible, onSubmit }: NameToaster
             disabled={loading}
             style={({ pressed }) => [ns.btnWrap, pressed && { opacity: 0.88 }]}>
             <LinearGradient
-              colors={[PURPLE, PURPLE_BTN]}
+              colors={[INK, INK_BTN]}
               start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
               style={ns.btn}>
               {loading
@@ -485,7 +485,7 @@ export const OtpScreen = memo(function OtpScreen() {
           {/* Hero */}
           <AnimatedRN.View entering={FadeInDown.duration(600).springify()} style={s.hero}>
             <LinearGradient
-              colors={[PURPLE, '#2563EB']}
+              colors={['#111111', '#333333']}
               start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
               style={s.shieldBadge}>
               <ShieldIcon />
@@ -556,7 +556,7 @@ export const OtpScreen = memo(function OtpScreen() {
               disabled={loading || isSuccess}
               style={[s.btnWrap, (loading || isSuccess) && { opacity: 0.8 }]}>
               <LinearGradient
-                colors={isSuccess ? [Brand.success, Brand.success] : [PURPLE, '#2563EB']}
+                colors={isSuccess ? [Brand.success, Brand.success] : ['#111111', '#333333']}
                 start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
                 style={s.btn}>
                 {loading
@@ -575,7 +575,7 @@ export const OtpScreen = memo(function OtpScreen() {
               ) : (
                 <Pressable onPress={handleResend} disabled={resending} hitSlop={8}>
                   {resending
-                    ? <ActivityIndicator size="small" color={PURPLE} />
+                    ? <ActivityIndicator size="small" color={INK} />
                     : <Text style={s.resendLink}>Resend OTP</Text>}
                 </Pressable>
               )}
@@ -616,7 +616,7 @@ const s = StyleSheet.create({
     marginBottom: 14, ...Shadow.lg,
   },
   brand: { fontSize: 30, fontWeight: '800', color: Brand.textPrimary, letterSpacing: -0.5 },
-  decorLine: { marginTop: 12, width: 40, height: 3, borderRadius: Radius.full, backgroundColor: PURPLE },
+  decorLine: { marginTop: 12, width: 40, height: 3, borderRadius: Radius.full, backgroundColor: '#111111' },
 
   card: {
     backgroundColor: Brand.white, borderRadius: Radius.xl,
@@ -634,8 +634,8 @@ const s = StyleSheet.create({
     borderColor: Brand.border, backgroundColor: Brand.offWhite,
     alignItems: 'center', justifyContent: 'center',
   },
-  otpBoxFocused:  { borderColor: '#2563EB', backgroundColor: Brand.white, ...Shadow.sm },
-  otpBoxFilled:   { borderColor: PURPLE, backgroundColor: Brand.white },
+  otpBoxFocused:  { borderColor: '#111111', backgroundColor: Brand.white, ...Shadow.sm },
+  otpBoxFilled:   { borderColor: '#111111', backgroundColor: Brand.white },
   otpBoxError:    { borderColor: Brand.error, backgroundColor: Brand.errorSoft },
   otpBoxSuccess:  { borderColor: Brand.success, backgroundColor: Brand.successSoft },
   otpDigit:       { fontSize: 22, fontWeight: '700', color: Brand.textPrimary },
@@ -665,8 +665,8 @@ const s = StyleSheet.create({
   resendRow:   { alignItems: 'center', marginTop: 20 },
   timerWrap:   { flexDirection: 'row', alignItems: 'center' },
   timerLabel:  { ...Typography.small, color: Brand.textMuted },
-  timerCount:  { ...Typography.smallMedium, color: PURPLE, fontWeight: '700' },
-  resendLink:  { ...Typography.bodyMedium, color: PURPLE, fontWeight: '700' },
+  timerCount:  { ...Typography.smallMedium, color: '#111111', fontWeight: '700' },
+  resendLink:  { ...Typography.bodyMedium, color: '#111111', fontWeight: '700' },
 
   securityNote: {
     marginTop: 20, paddingVertical: 10, paddingHorizontal: 14,
