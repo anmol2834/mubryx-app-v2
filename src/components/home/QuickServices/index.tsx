@@ -103,7 +103,7 @@ export const QuickServices = memo(function QuickServices() {
   }, [router]);
 
   const renderItem = useCallback(
-    ({ item }: { item: (typeof QUICK_SERVICES)[number] }) => (
+    ({ item }: { item: any }) => (
       <ServiceCard item={item} onPress={handleCardPress} />
     ),
     [handleCardPress]

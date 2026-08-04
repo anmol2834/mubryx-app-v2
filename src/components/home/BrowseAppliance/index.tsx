@@ -1,8 +1,9 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
 import { APPLIANCES } from '@/constants/homeData';
 import { APPLIANCE_ID_TO_SERVICE_ID } from '@/constants/serviceDetail';
+import { useCategories } from '@/hooks/useCategories';
 import { useRouter } from 'expo-router';
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { Dimensions, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 const { width: SCREEN_W } = Dimensions.get('window');
@@ -52,13 +53,28 @@ const ApplianceCard = memo(function ApplianceCard({
 });
 
 export const BrowseAppliance = memo(function BrowseAppliance() {
-  // useRouter once at the parent level — not per card
   const router = useRouter();
+  const { categories: apiCategories } = useCategories();
 
-  // InteractionManager.runAfterInteractions defers the navigation push until
-  // after the current touch interaction (press animation) finishes. This is the
-  // correct pattern for immediate-feeling navigation in React Native — the press
-  // visual feedback shows instantly, navigation starts right after the finger lifts.
+  const appliancesList = useMemo(() => {
+    if (!apiCategories || apiCategories.length === 0) {
+      return APPLIANCES as unknown as (typeof APPLIANCES)[number][];
+    }
+
+    return apiCategories.map((cat, idx) => {
+      const fallback = APPLIANCES[idx % APPLIANCES.length];
+      return {
+        id: cat.id,
+        name: cat.name,
+        price: fallback.price,
+        rating: fallback.rating,
+        reviews: fallback.reviews,
+        color: fallback.color,
+        image: fallback.image,
+      };
+    });
+  }, [apiCategories]);
+
   const handleCardPress = useCallback((id: string) => {
     const serviceId = APPLIANCE_ID_TO_SERVICE_ID[id] ?? 'ac';
     router.push({ pathname: '/service-detail', params: { serviceId } });
@@ -85,8 +101,8 @@ export const BrowseAppliance = memo(function BrowseAppliance() {
         snapToAlignment="start"
         decelerationRate="fast"
         disableIntervalMomentum>
-        {APPLIANCES.map((item) => (
-          <ApplianceCard key={item.id} item={item} onPress={handleCardPress} />
+        {appliancesList.map((item) => (
+          <ApplianceCard key={item.id} item={item as any} onPress={handleCardPress} />
         ))}
       </ScrollView>
     </View>

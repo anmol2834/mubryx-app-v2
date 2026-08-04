@@ -1,5 +1,5 @@
 import { Brand } from '@/constants/brand';
-import { MICROWAVE_SERVICES, SERVICE_DETAIL_MAP, ServiceDetailData } from '@/constants/serviceDetail';
+import { MICROWAVE_SERVICES, SERVICE_DETAIL_MAP, ServiceDetailData, ServiceItem } from '@/constants/serviceDetail';
 import type { CartItem } from '@/context/CartContext';
 import { useCart } from '@/context/CartContext';
 import { useServiceDetail } from '@/hooks/useServiceDetail';
@@ -27,25 +27,28 @@ export default function ServiceDetailScreen() {
     const fallback = SERVICE_DETAIL_MAP[serviceId] ?? MICROWAVE_SERVICES;
     if (!apiService) return fallback;
 
-    return {
-      title: apiService.title,
-      rating: String(apiService.rating),
-      reviewCount: `${apiService.reviewCount}+`,
-      badge: 'Verified',
+    const mainServiceItem: ServiceItem = {
+      id: apiService.id,
+      name: apiService.title,
       description: apiService.description,
+      rating: String(apiService.rating),
+      reviewCount: `${apiService.reviewCount}`,
+      duration: apiService.duration,
+      price: apiService.discountPrice ?? apiService.price,
+      originalPrice: apiService.discountPrice ? apiService.price : undefined,
+      successHighlight: '30-Day Warranty Included',
+      image: fallback.image,
+    };
+
+    return {
+      id: apiService.id,
+      title: apiService.title,
+      category: apiService.category?.name ?? fallback.category,
+      description: apiService.description,
+      image: fallback.image,
+      bgColor: fallback.bgColor,
       services: [
-        {
-          id: apiService.id,
-          title: apiService.title,
-          price: apiService.discountPrice ?? apiService.price,
-          originalPrice: apiService.discountPrice ? apiService.price : undefined,
-          discount: apiService.discountPrice ? 'Discount Applied' : undefined,
-          rating: String(apiService.rating),
-          reviewCount: `${apiService.reviewCount}`,
-          duration: apiService.duration,
-          features: apiService.features ?? ['Verified Professional', 'Quality Service'],
-          tag: 'Best Seller',
-        },
+        mainServiceItem,
         ...fallback.services.filter((s) => s.id !== apiService.id),
       ],
     };
@@ -65,8 +68,8 @@ export default function ServiceDetailScreen() {
 
   const totalPrice = useMemo(() =>
     data.services
-      .filter((s) => selectedIds.has(s.id))
-      .reduce((sum, s) => sum + s.price, 0),
+      .filter((s: any) => selectedIds.has(s.id))
+      .reduce((sum: number, s: any) => sum + s.price, 0),
     [selectedIds, data.services]
   );
 
@@ -76,8 +79,8 @@ export default function ServiceDetailScreen() {
 
   // Add selected services to the global cart and navigate to checkout
   const handleContinue = useCallback(() => {
-    const selectedServices = data.services.filter((s) => selectedIds.has(s.id));
-    selectedServices.forEach((service) => {
+    const selectedServices = data.services.filter((s: any) => selectedIds.has(s.id));
+    selectedServices.forEach((service: any) => {
       const cartItem: CartItem = { ...service, serviceDetailId: serviceId };
       addItem(cartItem);
     });
@@ -104,7 +107,7 @@ export default function ServiceDetailScreen() {
         />
 
         <View style={styles.cardList}>
-          {data.services.map((item, index) => (
+          {data.services.map((item: any, index: number) => (
             <ServiceCard
               key={item.id}
               item={item}
