@@ -1,7 +1,8 @@
 import { Brand } from '@/constants/brand';
-import { MICROWAVE_SERVICES, SERVICE_DETAIL_MAP } from '@/constants/serviceDetail';
+import { MICROWAVE_SERVICES, SERVICE_DETAIL_MAP, ServiceDetailData } from '@/constants/serviceDetail';
 import type { CartItem } from '@/context/CartContext';
 import { useCart } from '@/context/CartContext';
+import { useServiceDetail } from '@/hooks/useServiceDetail';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StatusBar, StyleSheet, View } from 'react-native';
@@ -18,7 +19,38 @@ export default function ServiceDetailScreen() {
 
   const params = useLocalSearchParams<{ serviceId?: string }>();
   const serviceId = params.serviceId ?? 'microwave';
-  const data = SERVICE_DETAIL_MAP[serviceId] ?? MICROWAVE_SERVICES;
+
+  const { service: apiService } = useServiceDetail(serviceId);
+
+  // Derive page data from API if present, otherwise fallback to local static configuration
+  const data: ServiceDetailData = useMemo(() => {
+    const fallback = SERVICE_DETAIL_MAP[serviceId] ?? MICROWAVE_SERVICES;
+    if (!apiService) return fallback;
+
+    return {
+      title: apiService.title,
+      rating: String(apiService.rating),
+      reviewCount: `${apiService.reviewCount}+`,
+      badge: 'Verified',
+      description: apiService.description,
+      services: [
+        {
+          id: apiService.id,
+          title: apiService.title,
+          price: apiService.discountPrice ?? apiService.price,
+          originalPrice: apiService.discountPrice ? apiService.price : undefined,
+          discount: apiService.discountPrice ? 'Discount Applied' : undefined,
+          rating: String(apiService.rating),
+          reviewCount: `${apiService.reviewCount}`,
+          duration: apiService.duration,
+          features: apiService.features ?? ['Verified Professional', 'Quality Service'],
+          tag: 'Best Seller',
+        },
+        ...fallback.services.filter((s) => s.id !== apiService.id),
+      ],
+    };
+  }, [apiService, serviceId]);
+
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 

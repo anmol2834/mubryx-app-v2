@@ -1,8 +1,9 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
 import { QUICK_SERVICES } from '@/constants/homeData';
 import { SVGTYPE_TO_SERVICE_ID } from '@/constants/serviceDetail';
+import { useCategories } from '@/hooks/useCategories';
 import { useRouter } from 'expo-router';
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { Dimensions, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Polyline, Rect } from 'react-native-svg';
 
@@ -74,11 +75,28 @@ const ServiceCard = memo(function ServiceCard({
 });
 
 export const QuickServices = memo(function QuickServices() {
-  // useRouter at the top level — not inside the FlatList render function
   const router = useRouter();
+  const { categories: apiCategories } = useCategories();
 
-  // InteractionManager ensures navigation fires AFTER the press interaction
-  // completes, preventing the JS thread from blocking the touch feedback
+  // Merge API categories with fallback quick service icons/styles if loaded from server
+  const displayServices = useMemo(() => {
+    if (!apiCategories || apiCategories.length === 0) {
+      return QUICK_SERVICES as unknown as (typeof QUICK_SERVICES)[number][];
+    }
+
+    return apiCategories.map((cat, index) => {
+      const fallback = QUICK_SERVICES[index % QUICK_SERVICES.length];
+      return {
+        id: cat.id,
+        title: cat.name,
+        svgType: (cat.icon as any) || fallback.svgType,
+        iconBg: fallback.iconBg,
+        iconColor: fallback.iconColor,
+        slug: cat.slug,
+      };
+    });
+  }, [apiCategories]);
+
   const handleCardPress = useCallback((svgType: string) => {
     const serviceId = SVGTYPE_TO_SERVICE_ID[svgType] ?? svgType;
     router.push({ pathname: '/service-detail', params: { serviceId } });
@@ -106,7 +124,7 @@ export const QuickServices = memo(function QuickServices() {
       </View>
       <FlatList
         key="services-3col"
-        data={QUICK_SERVICES as unknown as typeof QUICK_SERVICES[number][]}
+        data={displayServices}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         numColumns={3}
@@ -114,7 +132,6 @@ export const QuickServices = memo(function QuickServices() {
         columnWrapperStyle={styles.row}
         contentContainerStyle={styles.grid}
         ItemSeparatorComponent={() => <View style={{ height: Spacing.md }} />}
-        // Disable FlatList's own scroll optimisations that add latency
         removeClippedSubviews={false}
       />
     </View>

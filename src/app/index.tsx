@@ -39,14 +39,6 @@ export default function HomeScreen() {
   const [activeTab, setActiveTab] = useState<TabName>('home');
   const [notifVisible, setNotifVisible] = useState(false);
 
-  if (isLoading) {
-    return <View style={{ flex: 1, backgroundColor: Brand.white }} />;
-  }
-
-  if (!user) {
-    return <Redirect href="/login" />;
-  }
-
   const handleTabChange = useCallback((tab: TabName) => {
     setActiveTab(tab);
     setNotifVisible(false);
@@ -77,6 +69,14 @@ export default function HomeScreen() {
     setNotifVisible(false);
     setActiveTab('review');
   }, []);
+
+  if (isLoading) {
+    return <View style={{ flex: 1, backgroundColor: Brand.white }} />;
+  }
+
+  if (!user) {
+    return <Redirect href="/login" />;
+  }
 
   const homeVisible = activeTab === 'home' && !notifVisible;
   const profileVisible = activeTab === 'profile' && !notifVisible;
