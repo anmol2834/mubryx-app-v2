@@ -42,6 +42,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [pendingPhone, setPendingPhone] = useState('');
   const [devOtp, setDevOtp]             = useState<string | null>(null);
   const lastOtp = useRef<string>('');
+  const currentTokensRef = useRef<AuthTokens | null>(null);
 
   // ── Load stored session on startup ─────────────────────────────────────────
   useEffect(() => {
@@ -57,7 +58,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const parsedUser: AuthUser = JSON.parse(rawUser);
           setUser(parsedUser);
           if (refreshToken) {
-            setTokens({ accessToken, refreshToken });
+            const tokenData = { accessToken, refreshToken };
+            currentTokensRef.current = tokenData;
+            setTokens(tokenData);
           }
         }
       } catch {
@@ -71,6 +74,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // ── Helper to save user & tokens locally ─────────────────────────────────
   const saveSession = useCallback(async (bUser: BackendUser, tokenData: AuthTokens) => {
+    currentTokensRef.current = tokenData;
     const authUser: AuthUser = {
       id: bUser.id,
       name: bUser.fullName || 'User',
@@ -153,32 +157,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const trimmedName = name.trim();
     if (!trimmedName) return { ok: false, error: 'Name cannot be empty.' };
 
+    const activeTokens = tokens || currentTokensRef.current;
+
     // 1. Update user profile via active access token session if available
-    if (tokens?.accessToken) {
-      const res = await authService.updateProfile(tokens.accessToken, { fullName: trimmedName });
+    if (activeTokens?.accessToken) {
+      const res = await authService.updateProfile(activeTokens.accessToken, { fullName: trimmedName });
       if (res.ok && res.data) {
         const updatedUser = (res.data as any)?.data || res.data;
-        await saveSession(updatedUser, tokens);
+        await saveSession(updatedUser, activeTokens);
         return { ok: true };
+      } else {
+        return { ok: false, error: res.error || 'Failed to update full name on backend.' };
       }
     }
 
-    // 2. Re-verify/register via OTP if pending phone session exists
-    if (pendingPhone && lastOtp.current) {
-      const res = await authService.verifyOtp(pendingPhone, lastOtp.current, trimmedName);
-      if (res.ok) {
-        const authPayload = (res.data as any)?.data || res.data;
-        if (authPayload?.user) {
-          await saveSession(authPayload.user, {
-            accessToken: authPayload.accessToken,
-            refreshToken: authPayload.refreshToken,
-          });
-        }
-        return { ok: true };
-      }
-    }
-
-    // 3. Fallback: local user state update
+    // 2. Fallback: local user state update if no access token exists
     if (user) {
       const updated = { ...user, name: trimmedName, fullName: trimmedName };
       setUser(updated);
@@ -187,7 +180,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     return { ok: false, error: 'Registration session expired.' };
-  }, [pendingPhone, tokens, user, saveSession]);
+  }, [tokens, user, saveSession]);
 
   // ── googleLogin ───────────────────────────────────────────────────────────
   const googleLogin = useCallback(async (idToken: string): Promise<{ ok: boolean; error?: string }> => {
@@ -213,13 +206,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // ── logout ────────────────────────────────────────────────────────────────
   const logout = useCallback(async () => {
-    if (tokens?.accessToken) {
+    const activeAccessToken = tokens?.accessToken || currentTokensRef.current?.accessToken;
+    if (activeAccessToken) {
       try {
-        await authService.logout(tokens.accessToken);
+        await authService.logout(activeAccessToken);
       } catch {
         /* ignore backend logout errors */
       }
     }
+    currentTokensRef.current = null;
     await Promise.all([
       Storage.removeItem(AUTH_USER_KEY),
       Storage.removeItem(ACCESS_TOKEN_KEY),
