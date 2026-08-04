@@ -1,11 +1,15 @@
 import * as SplashScreen from 'expo-splash-screen';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Dimensions, StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, Keyframe } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import Animated, {
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 
-const INITIAL_SCALE_FACTOR = Dimensions.get('screen').height / 90;
-const DURATION = 600;
+const DURATION = 300;
 
 const LogoMark = () => (
   <View style={styles.logoMark}>
@@ -14,54 +18,53 @@ const LogoMark = () => (
 );
 
 export function AnimatedSplashOverlay() {
-  const [animate, setAnimate] = useState(false);
   const [visible, setVisible] = useState(true);
+  const opacity = useSharedValue(1);
+
+  useEffect(() => {
+    SplashScreen.hideAsync().catch(() => {});
+    const timer = setTimeout(() => {
+      opacity.value = withTiming(0, { duration: DURATION }, (finished) => {
+        if (finished) {
+          runOnJS(setVisible)(false);
+        }
+      });
+    }, 200);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  const animStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+  }));
 
   if (!visible) return null;
 
-  const splashKeyframe = new Keyframe({
-    0: { transform: [{ scale: 1 }], opacity: 1 },
-    20: { opacity: 1 },
-    70: { opacity: 0, easing: Easing.elastic(0.7) },
-    100: { opacity: 0, transform: [{ scale: 1 }], easing: Easing.elastic(0.7) },
-  });
-
-  return animate ? (
-    <Animated.View
-      entering={splashKeyframe.duration(DURATION).withCallback((finished) => {
-        'worklet';
-        if (finished) scheduleOnRN(setVisible, false);
-      })}
-      style={styles.splashOverlay}>
+  return (
+    <Animated.View style={[styles.splashOverlay, animStyle]} pointerEvents="none">
       <LogoMark />
     </Animated.View>
-  ) : (
-    <View
-      onLayout={() => {
-        SplashScreen.hideAsync().finally(() => setAnimate(true));
-      }}
-      style={styles.splashOverlay}>
-      <LogoMark />
-    </View>
   );
 }
 
-const keyframe = new Keyframe({
-  0: { transform: [{ scale: INITIAL_SCALE_FACTOR }] },
-  100: { transform: [{ scale: 1 }], easing: Easing.elastic(0.7) },
-});
-
-const logoKeyframe = new Keyframe({
-  0: { transform: [{ scale: 1.3 }], opacity: 0 },
-  40: { transform: [{ scale: 1.3 }], opacity: 0, easing: Easing.elastic(0.7) },
-  100: { opacity: 1, transform: [{ scale: 1 }], easing: Easing.elastic(0.7) },
-});
-
 export function AnimatedIcon() {
+  const scale = useSharedValue(0.8);
+  const opacity = useSharedValue(0);
+
+  useEffect(() => {
+    scale.value = withSpring(1, { damping: 12 });
+    opacity.value = withTiming(1, { duration: DURATION });
+  }, []);
+
+  const animStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+    opacity: opacity.value,
+  }));
+
   return (
     <View style={styles.iconContainer}>
-      <Animated.View entering={keyframe.duration(DURATION)} style={styles.background} />
-      <Animated.View style={styles.imageContainer} entering={logoKeyframe.duration(DURATION)}>
+      <View style={styles.background} />
+      <Animated.View style={[styles.imageContainer, animStyle]}>
         <LogoMark />
       </Animated.View>
     </View>
@@ -88,7 +91,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
   },
   splashOverlay: {
-    ...StyleSheet.absoluteFill,
+    ...StyleSheet.absoluteFillObject,
     backgroundColor: '#1565C0',
     alignItems: 'center',
     justifyContent: 'center',
