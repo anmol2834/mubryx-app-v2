@@ -96,4 +96,15 @@ export const authService = {
       token: refreshToken,
     });
   },
+
+  /**
+   * Update current user profile attributes (e.g. fullName)
+   */
+  async updateProfile(accessToken: string, data: { fullName?: string; email?: string; avatar?: string }): Promise<ApiResponse<BackendUser>> {
+    return apiFetch<BackendUser>('v1/users/me', {
+      method: 'PATCH',
+      token: accessToken,
+      body: data,
+    });
+  },
 };

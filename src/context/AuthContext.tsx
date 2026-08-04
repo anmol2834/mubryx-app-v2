@@ -153,40 +153,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const trimmedName = name.trim();
     if (!trimmedName) return { ok: false, error: 'Name cannot be empty.' };
 
-    if (!pendingPhone || !lastOtp.current) {
-      // Fallback: local update if token session active
-      if (user) {
-        const updated = { ...user, name: trimmedName };
-        setUser(updated);
-        await Storage.setItem(AUTH_USER_KEY, JSON.stringify(updated));
+    // 1. Update user profile via active access token session if available
+    if (tokens?.accessToken) {
+      const res = await authService.updateProfile(tokens.accessToken, { fullName: trimmedName });
+      if (res.ok && res.data) {
+        const updatedUser = (res.data as any)?.data || res.data;
+        await saveSession(updatedUser, tokens);
         return { ok: true };
       }
-      return { ok: false, error: 'Registration session expired.' };
     }
 
-    // Re-verify/register with fullName supplied
-    const res = await authService.verifyOtp(pendingPhone, lastOtp.current, trimmedName);
-    if (!res.ok) {
-      // fallback to user state update
-      if (user) {
-        const updated = { ...user, name: trimmedName };
-        setUser(updated);
-        await Storage.setItem(AUTH_USER_KEY, JSON.stringify(updated));
+    // 2. Re-verify/register via OTP if pending phone session exists
+    if (pendingPhone && lastOtp.current) {
+      const res = await authService.verifyOtp(pendingPhone, lastOtp.current, trimmedName);
+      if (res.ok) {
+        const authPayload = (res.data as any)?.data || res.data;
+        if (authPayload?.user) {
+          await saveSession(authPayload.user, {
+            accessToken: authPayload.accessToken,
+            refreshToken: authPayload.refreshToken,
+          });
+        }
         return { ok: true };
       }
-      return { ok: false, error: res.error || 'Failed to set full name.' };
     }
 
-    const authPayload = (res.data as any)?.data || res.data;
-    if (authPayload?.user) {
-      await saveSession(authPayload.user, {
-        accessToken: authPayload.accessToken,
-        refreshToken: authPayload.refreshToken,
-      });
+    // 3. Fallback: local user state update
+    if (user) {
+      const updated = { ...user, name: trimmedName, fullName: trimmedName };
+      setUser(updated);
+      await Storage.setItem(AUTH_USER_KEY, JSON.stringify(updated));
+      return { ok: true };
     }
 
-    return { ok: true };
-  }, [pendingPhone, user, saveSession]);
+    return { ok: false, error: 'Registration session expired.' };
+  }, [pendingPhone, tokens, user, saveSession]);
 
   // ── googleLogin ───────────────────────────────────────────────────────────
   const googleLogin = useCallback(async (idToken: string): Promise<{ ok: boolean; error?: string }> => {

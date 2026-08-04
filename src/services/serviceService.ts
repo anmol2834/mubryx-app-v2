@@ -1,61 +1,51 @@
 import { apiFetch, ApiResponse } from './apiClient';
-import { Category } from './categoryService';
+import { ServiceApiDto } from '@/types/service';
 
-export interface ServiceReview {
-  id: string;
-  rating: number;
-  comment?: string;
-  createdAt: string;
-  user: {
-    id: string;
-    fullName: string;
-    avatar?: string;
-  };
-}
-
-export interface ServiceItem {
-  id: string;
-  categoryId: string;
-  title: string;
-  description: string;
-  price: number;
-  discountPrice?: number;
-  rating: number;
-  reviewCount: number;
-  duration: string;
-  image: string;
-  features?: string[];
-  category?: Category;
-  reviews?: ServiceReview[];
+export interface GetServicesParams {
+  categoryId?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+  signal?: AbortSignal;
 }
 
 export const serviceService = {
   /**
-   * Fetch services with optional categoryId filter and search query
+   * Fetch services with optional categoryId filter, search query, and pagination parameters
    */
-  async getServices(categoryId?: string, search?: string): Promise<ApiResponse<ServiceItem[]>> {
-    const params = new URLSearchParams();
+  async getServices(params: GetServicesParams = {}): Promise<ApiResponse<ServiceApiDto[]>> {
+    const { categoryId, search, page, limit, signal } = params;
+    const searchParams = new URLSearchParams();
+
     if (categoryId) {
-      params.append('categoryId', categoryId);
+      searchParams.append('categoryId', categoryId);
     }
     if (search) {
-      params.append('search', search);
+      searchParams.append('search', search);
+    }
+    if (page) {
+      searchParams.append('page', String(page));
+    }
+    if (limit) {
+      searchParams.append('limit', String(limit));
     }
 
-    const queryString = params.toString();
+    const queryString = searchParams.toString();
     const endpoint = queryString ? `services?${queryString}` : 'services';
 
-    return apiFetch<ServiceItem[]>(endpoint, {
+    return apiFetch<ServiceApiDto[]>(endpoint, {
       method: 'GET',
+      signal,
     });
   },
 
   /**
    * Fetch single service details by ID
    */
-  async getServiceById(id: string): Promise<ApiResponse<ServiceItem>> {
-    return apiFetch<ServiceItem>(`services/${id}`, {
+  async getServiceById(id: string, signal?: AbortSignal): Promise<ApiResponse<ServiceApiDto>> {
+    return apiFetch<ServiceApiDto>(`services/${id}`, {
       method: 'GET',
+      signal,
     });
   },
 };
