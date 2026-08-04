@@ -103,9 +103,15 @@ export async function apiFetch<T = any>(
       };
     }
 
+    // Automatically unwrap NestJS TransformInterceptor response format { success: true, data: ... }
+    const responseData =
+      data && typeof data === 'object' && data.success === true && data.data !== undefined
+        ? data.data
+        : data;
+
     return {
       ok: true,
-      data,
+      data: responseData,
       statusCode: response.status,
     };
   } catch (err: any) {

@@ -131,7 +131,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return { ok: false, error: res.error || 'OTP verification failed.' };
     }
 
-    const { user: bUser, accessToken, refreshToken } = res.data!;
+    const authPayload = (res.data as any)?.data || res.data;
+    const bUser = authPayload?.user;
+    const accessToken = authPayload?.accessToken;
+    const refreshToken = authPayload?.refreshToken;
+
+    if (!bUser) {
+      return { ok: false, error: 'User profile missing from verification response.' };
+    }
 
     // Check if default placeholder user name was returned
     const isNew = !bUser.fullName || bUser.fullName === 'User' || bUser.fullName.trim() === '';
@@ -170,10 +177,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return { ok: false, error: res.error || 'Failed to set full name.' };
     }
 
-    await saveSession(res.data!.user, {
-      accessToken: res.data!.accessToken,
-      refreshToken: res.data!.refreshToken,
-    });
+    const authPayload = (res.data as any)?.data || res.data;
+    if (authPayload?.user) {
+      await saveSession(authPayload.user, {
+        accessToken: authPayload.accessToken,
+        refreshToken: authPayload.refreshToken,
+      });
+    }
 
     return { ok: true };
   }, [pendingPhone, user, saveSession]);
@@ -182,7 +192,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const googleLogin = useCallback(async (idToken: string): Promise<{ ok: boolean; error?: string }> => {
     const res = await authService.googleLogin(idToken);
     if (!res.ok) return { ok: false, error: res.error || 'Google login failed.' };
-    await saveSession(res.data!.user, { accessToken: res.data!.accessToken, refreshToken: res.data!.refreshToken });
+    const authPayload = (res.data as any)?.data || res.data;
+    if (authPayload?.user) {
+      await saveSession(authPayload.user, { accessToken: authPayload.accessToken, refreshToken: authPayload.refreshToken });
+    }
     return { ok: true };
   }, [saveSession]);
 
@@ -190,7 +203,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const appleLogin = useCallback(async (identityToken: string, fullName?: string): Promise<{ ok: boolean; error?: string }> => {
     const res = await authService.appleLogin(identityToken, fullName);
     if (!res.ok) return { ok: false, error: res.error || 'Apple login failed.' };
-    await saveSession(res.data!.user, { accessToken: res.data!.accessToken, refreshToken: res.data!.refreshToken });
+    const authPayload = (res.data as any)?.data || res.data;
+    if (authPayload?.user) {
+      await saveSession(authPayload.user, { accessToken: authPayload.accessToken, refreshToken: authPayload.refreshToken });
+    }
     return { ok: true };
   }, [saveSession]);
 
