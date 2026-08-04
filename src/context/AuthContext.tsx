@@ -1,3 +1,4 @@
+import { setTokenRefreshHandler } from '@/services/apiClient';
 import { Storage } from '@/services/storage';
 import { authService, AuthTokens, BackendUser } from '@/services/authService';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -62,9 +63,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             currentTokensRef.current = tokenData;
             setTokens(tokenData);
           }
+          console.log('[AuthContext] Session successfully restored for:', parsedUser.name || parsedUser.phone);
+        } else {
+          console.log('[AuthContext] No active session found in storage.');
         }
-      } catch {
-        /* ignore storage load errors */
+      } catch (err) {
+        console.warn('[AuthContext] Error restoring session from storage:', err);
       } finally {
         setIsLoading(false);
       }
@@ -72,8 +76,92 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     loadSession();
   }, []);
 
+  const activeRefreshPromiseRef = useRef<Promise<string | null> | null>(null);
+  const isLoggingOutRef = useRef(false);
+
+  // ── logout ────────────────────────────────────────────────────────────────
+  const logout = useCallback(async () => {
+    isLoggingOutRef.current = true;
+    const activeAccessToken = tokens?.accessToken || currentTokensRef.current?.accessToken;
+    if (activeAccessToken) {
+      try {
+        await authService.logout(activeAccessToken);
+      } catch {
+        /* ignore backend logout errors */
+      }
+    }
+    currentTokensRef.current = null;
+    await Promise.all([
+      Storage.removeItem(AUTH_USER_KEY),
+      Storage.removeItem(ACCESS_TOKEN_KEY),
+      Storage.removeItem(REFRESH_TOKEN_KEY),
+    ]);
+    setPendingPhone('');
+    setDevOtp(null);
+    setUser(null);
+    setTokens(null);
+  }, [tokens]);
+
+  // ── Register automatic 401 token refresh handler (deduplicated) ────────────
+  useEffect(() => {
+    setTokenRefreshHandler(async () => {
+      // 1. Anti-refresh storm: If a refresh is already in-flight, await the ongoing promise
+      if (activeRefreshPromiseRef.current) {
+        return activeRefreshPromiseRef.current;
+      }
+
+      // 2. Create deduplicated refresh promise
+      activeRefreshPromiseRef.current = (async (): Promise<string | null> => {
+        try {
+          const storedRefreshToken = await Storage.getItem(REFRESH_TOKEN_KEY);
+          if (!storedRefreshToken) return null;
+
+          const res = await authService.refreshTokens(storedRefreshToken);
+
+          // 3. Race condition check: If user pressed logout while refresh was in-flight, discard
+          if (isLoggingOutRef.current) return null;
+
+          if (res.ok && res.data) {
+            const payload = (res.data as any)?.data || res.data;
+            const newAccessToken = payload.accessToken;
+            const newRefreshToken = payload.refreshToken || storedRefreshToken;
+
+            const updatedTokens = { accessToken: newAccessToken, refreshToken: newRefreshToken };
+            currentTokensRef.current = updatedTokens;
+            setTokens(updatedTokens);
+
+            await Promise.all([
+              Storage.setItem(ACCESS_TOKEN_KEY, newAccessToken),
+              Storage.setItem(REFRESH_TOKEN_KEY, newRefreshToken),
+            ]);
+
+            console.log('[AuthContext] Access token rotated successfully.');
+            return newAccessToken;
+          }
+        } catch (err) {
+          console.warn('[AuthContext] Token refresh failed:', err);
+        } finally {
+          activeRefreshPromiseRef.current = null;
+        }
+
+        // 4. If refresh failed and user didn't intentionally log out, force clean logout
+        if (!isLoggingOutRef.current) {
+          await logout();
+        }
+        return null;
+      })();
+
+      return activeRefreshPromiseRef.current;
+    });
+
+    return () => {
+      setTokenRefreshHandler(null);
+    };
+  }, [logout]);
+
   // ── Helper to save user & tokens locally ─────────────────────────────────
   const saveSession = useCallback(async (bUser: BackendUser, tokenData: AuthTokens) => {
+    isLoggingOutRef.current = false;
     currentTokensRef.current = tokenData;
     const authUser: AuthUser = {
       id: bUser.id,
@@ -204,27 +292,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return { ok: true };
   }, [saveSession]);
 
-  // ── logout ────────────────────────────────────────────────────────────────
-  const logout = useCallback(async () => {
-    const activeAccessToken = tokens?.accessToken || currentTokensRef.current?.accessToken;
-    if (activeAccessToken) {
-      try {
-        await authService.logout(activeAccessToken);
-      } catch {
-        /* ignore backend logout errors */
-      }
-    }
-    currentTokensRef.current = null;
-    await Promise.all([
-      Storage.removeItem(AUTH_USER_KEY),
-      Storage.removeItem(ACCESS_TOKEN_KEY),
-      Storage.removeItem(REFRESH_TOKEN_KEY),
-    ]);
-    setPendingPhone('');
-    setDevOtp(null);
-    setUser(null);
-    setTokens(null);
-  }, [tokens]);
+
 
   const value = useMemo(
     () => ({

@@ -57,6 +57,16 @@ function extractErrorMessage(data: any, status: number): string {
   return `Request failed with status ${status}`;
 }
 
+type OnTokenRefreshHandler = () => Promise<string | null>;
+let tokenRefreshHandler: OnTokenRefreshHandler | null = null;
+
+/**
+ * Register a global callback to automatically refresh access tokens when a 401 status is encountered.
+ */
+export function setTokenRefreshHandler(handler: OnTokenRefreshHandler | null) {
+  tokenRefreshHandler = handler;
+}
+
 export async function apiFetch<T = any>(
   endpoint: string,
   options: {
@@ -66,9 +76,10 @@ export async function apiFetch<T = any>(
     headers?: Record<string, string>;
     signal?: AbortSignal;
     timeoutMs?: number;
+    _isRetry?: boolean;
   } = {}
 ): Promise<ApiResponse<T>> {
-  const { method = 'GET', body, token, headers = {}, signal, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
+  const { method = 'GET', body, token, headers = {}, signal, timeoutMs = DEFAULT_TIMEOUT_MS, _isRetry = false } = options;
 
   const url = `${API_BASE_URL.replace(/\/$/, '')}/${endpoint.replace(/^\//, '')}`;
 
@@ -108,6 +119,19 @@ export async function apiFetch<T = any>(
     });
 
     if (timerId) clearTimeout(timerId);
+
+    // Attempt automatic token refresh on 401 Unauthorized before throwing an error
+    const isRefreshEndpoint = endpoint.includes('auth/refresh');
+    if (response.status === 401 && !_isRetry && !isRefreshEndpoint && tokenRefreshHandler) {
+      const refreshedAccessToken = await tokenRefreshHandler();
+      if (refreshedAccessToken) {
+        return apiFetch<T>(endpoint, {
+          ...options,
+          token: refreshedAccessToken,
+          _isRetry: true,
+        });
+      }
+    }
 
     const data = await response.json().catch(() => null);
 
