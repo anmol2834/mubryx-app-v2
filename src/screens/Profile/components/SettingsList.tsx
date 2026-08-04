@@ -2,7 +2,7 @@ import { Brand, Radius, Spacing, Typography } from '@/constants/brand';
 import { memo, useCallback } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import Svg, { Circle, Path, Polyline, Rect } from 'react-native-svg';
-import { type SettingsSection } from '../constants';
+import { type SettingsSection, type UserProfile } from '../constants';
 
 function SettingIcon({ type, color }: { type: string; color: string }) {
   const base = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none' as const, stroke: color, strokeWidth: '2', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
@@ -40,9 +40,10 @@ interface RowProps {
   biometricEnabled: boolean;
   onToggleBiometric: () => void;
   isLast: boolean;
+  user?: UserProfile;
 }
 
-const SettingsRow = memo(function SettingsRow({ row, onPress, biometricEnabled, onToggleBiometric, isLast }: RowProps) {
+const SettingsRow = memo(function SettingsRow({ row, onPress, biometricEnabled, onToggleBiometric, isLast, user }: RowProps) {
   const handlePress = useCallback(() => onPress(row.id), [row.id, onPress]);
 
   return (
@@ -56,7 +57,14 @@ const SettingsRow = memo(function SettingsRow({ row, onPress, biometricEnabled, 
         </View>
         <View style={styles.rowTexts}>
           <Text style={[styles.rowLabel, row.danger && styles.dangerText]}>{row.label}</Text>
-          {row.subtitle && <Text style={styles.rowSub} numberOfLines={1}>{row.subtitle}</Text>}
+          {(() => {
+            let subtitle = row.subtitle;
+            if (user) {
+              if (row.id === 'phone') subtitle = user.phone;
+              if (row.id === 'email') subtitle = user.email || 'Add email address';
+            }
+            return subtitle ? <Text style={styles.rowSub} numberOfLines={1}>{subtitle}</Text> : null;
+          })()}
         </View>
         {row.hasToggle && row.id === 'biometric' ? (
           <Switch
@@ -79,9 +87,10 @@ interface Props {
   onRowPress: (id: string) => void;
   biometricEnabled: boolean;
   onToggleBiometric: () => void;
+  user?: UserProfile;
 }
 
-export const SettingsList = memo(function SettingsList({ sections, onRowPress, biometricEnabled, onToggleBiometric }: Props) {
+export const SettingsList = memo(function SettingsList({ sections, onRowPress, biometricEnabled, onToggleBiometric, user }: Props) {
   return (
     <View style={styles.container}>
       {sections.map((section) => (
@@ -96,6 +105,7 @@ export const SettingsList = memo(function SettingsList({ sections, onRowPress, b
                 biometricEnabled={biometricEnabled}
                 onToggleBiometric={onToggleBiometric}
                 isLast={idx === section.rows.length - 1}
+                user={user}
               />
             ))}
           </View>

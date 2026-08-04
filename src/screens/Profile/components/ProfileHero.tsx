@@ -50,7 +50,7 @@ export const ProfileHero = memo(function ProfileHero({ user, onEditProfile, onNo
             <Text style={s.name} numberOfLines={1}>{user.name}</Text>
           </View>
           <Text style={s.phone}>{user.phone}</Text>
-          <Text style={s.email} numberOfLines={1}>{user.email}</Text>
+          <Text style={s.email} numberOfLines={1}>{user.email || 'Add email address'}</Text>
         </View>
       </View>
 

@@ -73,6 +73,7 @@ export const ProfileScreen = memo(function ProfileScreen({ onNavigateToTrack }: 
           onRowPress={profile.onSettingsRowPress}
           biometricEnabled={profile.biometricEnabled}
           onToggleBiometric={profile.onToggleBiometric}
+          user={profile.user}
         />
 
         <LogoutSection

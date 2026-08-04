@@ -136,7 +136,7 @@ export const MOCK_USER: UserProfile = {
   id: 'usr_001',
   name: 'Arjun Mehta',
   phone: '+91 98765 43210',
-  email: 'arjun.mehta@gmail.com',
+  email: '',
   avatarInitials: 'AM',
   avatarColor: '#1565C0',
   memberSince: 'March 2023',
@@ -252,8 +252,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     title: 'Account',
     rows: [
       { id: 'edit_profile', label: 'Edit Profile', subtitle: 'Name, photo, bio', iconType: 'user', iconColor: '#1565C0', iconBg: '#E3F2FD', hasChevron: true },
-      { id: 'phone', label: 'Phone Number', subtitle: '+91 98765 43210', iconType: 'phone', iconColor: '#2E7D32', iconBg: '#E8F5E9', hasChevron: false },
-      { id: 'email', label: 'Email Address', subtitle: 'arjun.mehta@gmail.com', iconType: 'mail', iconColor: '#6A1B9A', iconBg: '#F3E5F5', hasChevron: true },
+      { id: 'phone', label: 'Phone Number', iconType: 'phone', iconColor: '#2E7D32', iconBg: '#E8F5E9', hasChevron: false },
+      { id: 'email', label: 'Email Address', iconType: 'mail', iconColor: '#6A1B9A', iconBg: '#F3E5F5', hasChevron: true },
     ],
   },
   {
