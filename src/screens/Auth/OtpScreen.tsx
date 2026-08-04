@@ -152,8 +152,13 @@ const NameToaster = memo(function NameToaster({ visible, onSubmit }: NameToaster
     if (!isValid) { setError('Please enter your full name (at least 2 characters).'); return; }
     setError('');
     setLoading(true);
-    await onSubmit(name.trim());
-    setLoading(false);
+    try {
+      await onSubmit(name.trim());
+    } catch (err: any) {
+      setError(err?.message || 'Failed to save name. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   }, [name, isValid, onSubmit]);
 
   if (!visible) return null;
@@ -465,7 +470,10 @@ export const OtpScreen = memo(function OtpScreen() {
   }, [timer, pendingPhone, sendOtp, resetTimer]);
 
   const handleNameSubmit = useCallback(async (name: string) => {
-    await completeRegistration(name);
+    const res = await completeRegistration(name);
+    if (!res.ok) {
+      throw new Error(res.error || 'Failed to save full name.');
+    }
     router.replace('/');
   }, [completeRegistration, router]);
 

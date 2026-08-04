@@ -1,6 +1,8 @@
 import { Platform } from 'react-native';
+import { ApiError } from '@/utils/errors';
 
 const DEFAULT_API_URL = Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
+const DEFAULT_TIMEOUT_MS = 15000; // 15 seconds default API timeout
 
 export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || DEFAULT_API_URL;
 
@@ -8,6 +10,7 @@ export interface ApiResponse<T = any> {
   ok: boolean;
   data?: T;
   error?: string;
+  apiError?: ApiError;
   statusCode?: number;
 }
 
@@ -20,7 +23,6 @@ function extractErrorMessage(data: any, status: number): string {
     return data;
   }
 
-  // Check data.message
   if (typeof data.message === 'string') {
     return data.message;
   }
@@ -31,13 +33,10 @@ function extractErrorMessage(data: any, status: number): string {
       .join(', ');
   }
 
-  if (data.message && typeof data.message === 'object') {
-    if (typeof data.message.message === 'string') {
-      return data.message.message;
-    }
+  if (data.message && typeof data.message === 'object' && typeof data.message.message === 'string') {
+    return data.message.message;
   }
 
-  // Check data.error
   if (typeof data.error === 'string') {
     return data.error;
   }
@@ -51,11 +50,8 @@ function extractErrorMessage(data: any, status: number): string {
     }
   }
 
-  // If data itself is an error object e.g. { code, message, path, timestamp }
-  if (typeof data === 'object') {
-    if (typeof data.code === 'string') {
-      return `Error: ${data.code}`;
-    }
+  if (typeof data === 'object' && typeof data.code === 'string') {
+    return `Error: ${data.code}`;
   }
 
   return `Request failed with status ${status}`;
@@ -68,9 +64,11 @@ export async function apiFetch<T = any>(
     body?: any;
     token?: string | null;
     headers?: Record<string, string>;
+    signal?: AbortSignal;
+    timeoutMs?: number;
   } = {}
 ): Promise<ApiResponse<T>> {
-  const { method = 'GET', body, token, headers = {} } = options;
+  const { method = 'GET', body, token, headers = {}, signal, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
 
   const url = `${API_BASE_URL.replace(/\/$/, '')}/${endpoint.replace(/^\//, '')}`;
 
@@ -84,21 +82,43 @@ export async function apiFetch<T = any>(
     requestHeaders.Authorization = `Bearer ${token}`;
   }
 
+  const internalController = new AbortController();
+  let timerId: any = null;
+
+  if (timeoutMs > 0) {
+    timerId = setTimeout(() => {
+      internalController.abort('timeout');
+    }, timeoutMs);
+  }
+
+  if (signal) {
+    if (signal.aborted) {
+      internalController.abort(signal.reason);
+    } else {
+      signal.addEventListener('abort', () => internalController.abort(signal.reason), { once: true });
+    }
+  }
+
   try {
     const response = await fetch(url, {
       method,
       headers: requestHeaders,
       body: body ? JSON.stringify(body) : undefined,
+      signal: internalController.signal,
     });
+
+    if (timerId) clearTimeout(timerId);
 
     const data = await response.json().catch(() => null);
 
     if (!response.ok) {
       const errorMessage = extractErrorMessage(data, response.status);
+      const apiErr = new ApiError(errorMessage, response.status, data?.code);
 
       return {
         ok: false,
         error: errorMessage,
+        apiError: apiErr,
         statusCode: response.status,
       };
     }
@@ -115,9 +135,39 @@ export async function apiFetch<T = any>(
       statusCode: response.status,
     };
   } catch (err: any) {
+    if (timerId) clearTimeout(timerId);
+
+    const isTimeout = internalController.signal.reason === 'timeout' || err?.message?.includes('timeout');
+    const isAborted = internalController.signal.aborted || err?.name === 'AbortError';
+
+    if (isTimeout) {
+      const timeoutErr = new ApiError('Request timed out after 15 seconds', 408, 'TIMEOUT');
+      return {
+        ok: false,
+        error: timeoutErr.message,
+        apiError: timeoutErr,
+        statusCode: 408,
+      };
+    }
+
+    if (isAborted) {
+      return {
+        ok: false,
+        error: 'Request aborted',
+        apiError: new ApiError('Request aborted', 0, 'ABORTED'),
+      };
+    }
+
+    const netErr = new ApiError(
+      err?.message || 'Network request failed. Please check backend connection.',
+      0,
+      'NETWORK_ERROR'
+    );
+
     return {
       ok: false,
-      error: err?.message || 'Network request failed. Please check backend connection.',
+      error: netErr.message,
+      apiError: netErr,
     };
   }
 }
