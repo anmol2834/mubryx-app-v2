@@ -11,47 +11,7 @@ function getGreeting(): string {
   return 'Good Evening';
 }
 
-function BellIcon() {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-      <Path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"
-        stroke={Brand.textPrimary} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M13.73 21a2 2 0 0 1-3.46 0"
-        stroke={Brand.textPrimary} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
-
-function CameraIcon() {
-  return (
-    <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
-      <Path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"
-        stroke={Brand.white} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <Circle cx="12" cy="13" r="4" stroke={Brand.white} strokeWidth="2" />
-    </Svg>
-  );
-}
-
-function VerifiedIcon() {
-  return (
-    <Svg width={16} height={16} viewBox="0 0 24 24" fill={Brand.primary}>
-      <Path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" />
-      <Polyline points="9 12 11 14 15 10" stroke={Brand.white} strokeWidth="1.8"
-        strokeLinecap="round" strokeLinejoin="round" fill="none" />
-    </Svg>
-  );
-}
-
-function EditIcon() {
-  return (
-    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
-      <Path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"
-        stroke={Brand.primary} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"
-        stroke={Brand.primary} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
+// Icons removed
 
 interface Props {
   user: UserProfile;
@@ -71,14 +31,6 @@ export const ProfileHero = memo(function ProfileHero({ user, onEditProfile, onNo
           <Text style={s.greeting}>{greeting} 👋</Text>
           <Text style={s.greetingName}>{user.name.split(' ')[0]}</Text>
         </View>
-        <View style={s.iconRow}>
-          <Pressable style={s.iconBtn} onPress={onNotifications} hitSlop={8}
-            android_ripple={{ color: Brand.surface, borderless: true, radius: 20 }}>
-            <BellIcon />
-            {/* Notification dot */}
-            <View style={s.notifDot} />
-          </Pressable>
-        </View>
       </View>
 
       {/* User card */}
@@ -89,9 +41,6 @@ export const ProfileHero = memo(function ProfileHero({ user, onEditProfile, onNo
             <View style={[s.avatar, { backgroundColor: user.avatarColor }]}>
               <Text style={s.avatarText}>{user.avatarInitials}</Text>
             </View>
-            <Pressable style={s.cameraBtn} onPress={onEditProfile} hitSlop={8}>
-              <CameraIcon />
-            </Pressable>
           </View>
         </View>
 
@@ -99,18 +48,9 @@ export const ProfileHero = memo(function ProfileHero({ user, onEditProfile, onNo
         <View style={s.infoSection}>
           <View style={s.nameRow}>
             <Text style={s.name} numberOfLines={1}>{user.name}</Text>
-            {user.isVerified && <VerifiedIcon />}
           </View>
           <Text style={s.phone}>{user.phone}</Text>
           <Text style={s.email} numberOfLines={1}>{user.email}</Text>
-
-          {/* Tier + member since */}
-          <View style={s.metaRow}>
-            <View style={[s.tierBadge, { backgroundColor: tier.bg, borderColor: tier.border }]}>
-              <Text style={[s.tierText, { color: tier.text }]}>⭐ {user.loyaltyTier}</Text>
-            </View>
-            <Text style={s.memberSince}>Since {user.memberSince}</Text>
-          </View>
         </View>
       </View>
 
@@ -127,13 +67,6 @@ export const ProfileHero = memo(function ProfileHero({ user, onEditProfile, onNo
           <Text style={s.completionHint}>Add your email to complete your profile</Text>
         )}
       </View>
-
-      {/* Edit profile button */}
-      <Pressable style={s.editBtn} onPress={onEditProfile}
-        android_ripple={{ color: Brand.primarySoft, borderless: false }}>
-        <EditIcon />
-        <Text style={s.editBtnText}>Edit Profile</Text>
-      </Pressable>
     </View>
   );
 });
@@ -164,30 +97,6 @@ const s = StyleSheet.create({
     fontWeight: '700',
     color: Brand.textPrimary,
     letterSpacing: -0.4,
-  },
-  iconRow: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-    marginTop: 4,
-  },
-  iconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: Radius.sm,
-    backgroundColor: Brand.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  notifDot: {
-    position: 'absolute',
-    top: 7,
-    right: 7,
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: Brand.error,
-    borderWidth: 1.5,
-    borderColor: Brand.surface,
   },
   userCard: {
     flexDirection: 'row',

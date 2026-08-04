@@ -14,15 +14,7 @@ function CheckCircleIcon() {
   );
 }
 
-function LocationIcon() {
-  return (
-    <Svg width={11} height={11} viewBox="0 0 24 24" fill="none"
-      stroke={Brand.textMuted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-      <Path d="M12 10m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0" />
-    </Svg>
-  );
-}
+// LocationIcon removed
 
 function UserIcon() {
   return (
@@ -48,7 +40,7 @@ export const CompletedCard = memo(function CompletedCard({ item }: Props) {
           <View style={s.statusRow}>
             <View style={s.statusBadge}>
               <CheckCircleIcon />
-              <Text style={s.statusText}>Completed</Text>
+              <Text style={s.statusText}>Service Completed</Text>
             </View>
             <Text style={s.bookingId}>{item.bookingId}</Text>
           </View>
@@ -60,10 +52,6 @@ export const CompletedCard = memo(function CompletedCard({ item }: Props) {
       {/* Meta rows */}
       <View style={s.divider} />
       <View style={s.metaSection}>
-        <View style={s.metaRow}>
-          <LocationIcon />
-          <Text style={s.metaText} numberOfLines={1}>{item.location}</Text>
-        </View>
         <View style={s.metaRow}>
           <UserIcon />
           <Text style={s.metaText}>{item.technician}</Text>

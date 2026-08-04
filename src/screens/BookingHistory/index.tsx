@@ -10,7 +10,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BookingFilterBar } from './components/BookingFilterBar';
 import { BookingHeader } from './components/BookingHeader';
-import { BookingSearchBar } from './components/BookingSearchBar';
 import { BookingTabs, type TabKey } from './components/BookingTabs';
 import { CompletedCard } from './components/CompletedCard';
 import { EmptyState } from './components/EmptyState';
@@ -130,11 +129,7 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
     <View style={[s.root, { paddingTop: insets.top }]}>
       <StatusBar barStyle="dark-content" backgroundColor={Brand.white} translucent={false} />
 
-      {/* Sticky header block */}
-      <BookingHeader
-        completedCount={COMPLETED_BOOKINGS.length}
-        upcomingCount={UPCOMING_BOOKINGS.length}
-      />
+      <BookingHeader />
 
       <BookingTabs
         active={activeTab}
@@ -142,11 +137,6 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
         upcomingCount={UPCOMING_BOOKINGS.length}
         onChange={handleTabChange}
       />
-
-      {/* Search + filter row */}
-      <View style={s.searchWrap}>
-        <BookingSearchBar value={search} onChangeText={setSearch} />
-      </View>
 
       <BookingFilterBar
         filter={filter}
@@ -199,11 +189,6 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: Brand.offWhite },
-  searchWrap: {
-    backgroundColor: Brand.white,
-    paddingHorizontal: Spacing.screen,
-    paddingVertical: Spacing.sm,
-  },
   scroll: { flex: 1 },
   list: {
     padding: Spacing.screen,

@@ -8,9 +8,7 @@ import { LogoutSection } from './components/LogoutSection';
 import { ProfileHero } from './components/ProfileHero';
 //import { QuickActions } from './components/QuickActions';
 import { SettingsList } from './components/SettingsList';
-import { StatsGrid } from './components/StatsGrid';
 import { UpcomingBookingCard } from './components/UpcomingBookingCard';
-import { WalletRewardsSection } from './components/WalletRewardsSection';
 import { QUICK_ACTIONS, SETTINGS_SECTIONS, STAT_CARDS } from './constants';
 import { useProfile } from './hooks/useProfile';
 
@@ -44,10 +42,6 @@ export const ProfileScreen = memo(function ProfileScreen({ onNavigateToTrack }: 
 
         <Divider />
 
-        <StatsGrid stats={STAT_CARDS} />
-
-        <Divider />
-
         {/* <QuickActions actions={QUICK_ACTIONS} onPress={profile.onQuickAction} /> */}
 
         <Divider />
@@ -70,13 +64,6 @@ export const ProfileScreen = memo(function ProfileScreen({ onNavigateToTrack }: 
           addresses={profile.addresses}
           onAdd={profile.onAddAddress}
           onEdit={profile.onEditAddress}
-        />
-
-        <Divider />
-
-        <WalletRewardsSection
-          walletBalance={profile.walletBalance}
-          rewardPoints={profile.rewardPoints}
         />
 
         <Divider />

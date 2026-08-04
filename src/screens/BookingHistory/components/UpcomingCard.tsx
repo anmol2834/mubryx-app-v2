@@ -24,15 +24,7 @@ function ClockIcon() {
   );
 }
 
-function LocationIcon() {
-  return (
-    <Svg width={11} height={11} viewBox="0 0 24 24" fill="none"
-      stroke={Brand.textMuted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-      <Path d="M12 10m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0" />
-    </Svg>
-  );
-}
+// LocationIcon removed
 
 function UserIcon() {
   return (
@@ -80,10 +72,6 @@ export const UpcomingCard = memo(function UpcomingCard({ item }: Props) {
           <ClockIcon />
           <Text style={s.metaText}>{item.scheduledTime}</Text>
         </View>
-        <View style={[s.metaItem, s.metaFull]}>
-          <LocationIcon />
-          <Text style={s.metaText} numberOfLines={1}>{item.address}</Text>
-        </View>
         {item.technician && (
           <View style={[s.metaItem, s.metaFull]}>
             <UserIcon />
@@ -105,12 +93,6 @@ export const UpcomingCard = memo(function UpcomingCard({ item }: Props) {
             onPress={() => Alert.alert('View Details', `Booking: ${item.bookingId}`)}
             android_ripple={{ color: Brand.primarySoft }}>
             <Text style={s.btnOutlineText}>Details</Text>
-          </Pressable>
-          <Pressable
-            style={s.btnOutline}
-            onPress={() => Alert.alert('Reschedule', 'Reschedule feature coming soon.')}
-            android_ripple={{ color: Brand.primarySoft }}>
-            <Text style={s.btnOutlineText}>Reschedule</Text>
           </Pressable>
           <Pressable
             style={s.btnDanger}

@@ -14,9 +14,7 @@ import { HeroCarousel } from '@/components/home/HeroCarousel';
 import { SpecialOffers } from '@/components/home/Offers';
 import { PopularProblems } from '@/components/home/PopularProblems';
 import { QuickServices } from '@/components/home/QuickServices';
-import { CustomerReviews } from '@/components/home/Reviews';
 import { SearchBar } from '@/components/home/SearchBar';
-import { WhyMubryx } from '@/components/home/WhyMubryx';
 import { LocationMovedBanner } from '@/components/location/LocationMovedBanner';
 import { BottomNavigation, TabName } from '@/components/navigation/BottomNavigation';
 import { Brand } from '@/constants/brand';
@@ -111,10 +109,6 @@ export default function HomeScreen() {
           <PopularProblems />
           <SectionDivider />
           <SpecialOffers />
-          <SectionDivider />
-          <WhyMubryx />
-          <SectionDivider />
-          <CustomerReviews />
           <FooterPadding />
         </ScrollView>
         <LocationMovedBanner />
@@ -190,8 +184,8 @@ const styles = StyleSheet.create({
     backgroundColor: Brand.offWhite,
   },
   footerPad: {
-    height: 56,
-    backgroundColor: Brand.offWhite,
+    height: 120,
+    backgroundColor: Brand.white,
   },
   notifOverlay: {
     position: 'absolute' as const,

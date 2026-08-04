@@ -252,25 +252,15 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     title: 'Account',
     rows: [
       { id: 'edit_profile', label: 'Edit Profile', subtitle: 'Name, photo, bio', iconType: 'user', iconColor: '#1565C0', iconBg: '#E3F2FD', hasChevron: true },
-      { id: 'phone', label: 'Phone Number', subtitle: '+91 98765 43210', iconType: 'phone', iconColor: '#2E7D32', iconBg: '#E8F5E9', hasChevron: true },
+      { id: 'phone', label: 'Phone Number', subtitle: '+91 98765 43210', iconType: 'phone', iconColor: '#2E7D32', iconBg: '#E8F5E9', hasChevron: false },
       { id: 'email', label: 'Email Address', subtitle: 'arjun.mehta@gmail.com', iconType: 'mail', iconColor: '#6A1B9A', iconBg: '#F3E5F5', hasChevron: true },
-      { id: 'notifications', label: 'Notifications', subtitle: 'Manage alerts & reminders', iconType: 'bell', iconColor: '#E65100', iconBg: '#FFF3E0', hasChevron: true },
-    ],
-  },
-  {
-    title: 'Preferences',
-    rows: [
-      { id: 'language', label: 'Language', subtitle: 'English', iconType: 'globe', iconColor: '#0277BD', iconBg: '#E1F5FE', hasChevron: true },
-      { id: 'location', label: 'Location Preferences', subtitle: 'Manage saved locations', iconType: 'pin', iconColor: '#00695C', iconBg: '#E0F2F1', hasChevron: true },
-      { id: 'biometric', label: 'Biometric Login', subtitle: 'Fingerprint & Face ID', iconType: 'fingerprint', iconColor: '#1565C0', iconBg: '#E3F2FD', hasChevron: false, hasToggle: true },
     ],
   },
   {
     title: 'Support',
     rows: [
       { id: 'help', label: 'Help Center', subtitle: 'FAQs & guides', iconType: 'help', iconColor: '#1565C0', iconBg: '#E3F2FD', hasChevron: true },
-      { id: 'chat', label: 'Live Chat', subtitle: 'Chat with support', iconType: 'chat', iconColor: '#2E7D32', iconBg: '#E8F5E9', hasChevron: true },
-      { id: 'feedback', label: 'Send Feedback', subtitle: 'Help us improve', iconType: 'star', iconColor: '#F9A825', iconBg: '#FEFDE8', hasChevron: true },
+      { id: 'call', label: 'Call', subtitle: 'Call support', iconType: 'phone', iconColor: '#2E7D32', iconBg: '#E8F5E9', hasChevron: true },
     ],
   },
   {
@@ -280,6 +270,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
       { id: 'share', label: 'Share App', subtitle: 'Invite friends & earn', iconType: 'share', iconColor: '#6A1B9A', iconBg: '#F3E5F5', hasChevron: true },
       { id: 'terms', label: 'Terms & Conditions', iconType: 'doc', iconColor: '#546E7A', iconBg: '#ECEFF1', hasChevron: true },
       { id: 'privacy', label: 'Privacy Policy', iconType: 'shield', iconColor: '#546E7A', iconBg: '#ECEFF1', hasChevron: true },
+      { id: 'refund', label: 'Refund Policy', iconType: 'doc', iconColor: '#546E7A', iconBg: '#ECEFF1', hasChevron: true },
+      { id: 'technician', label: 'Become Technician', iconType: 'user', iconColor: '#1565C0', iconBg: '#E3F2FD', hasChevron: true },
       { id: 'version', label: 'App Version', subtitle: 'v1.0.0 (Build 100)', iconType: 'info', iconColor: '#90A4AE', iconBg: '#F5F5F5', hasChevron: false },
     ],
   },
