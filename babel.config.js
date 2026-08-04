@@ -1,5 +1,7 @@
 module.exports = function (api) {
   api.cache(true);
+  // Cache bust worklets v0.10.1
+
 
   return {
     presets: [['babel-preset-expo'], 'nativewind/babel'],
@@ -11,7 +13,8 @@ module.exports = function (api) {
           root: ['./'],
 
           alias: {
-            '@': ['./src', './'],
+            '@/assets': './assets',
+            '@': './src',
             'tailwind.config': './tailwind.config.js',
           },
         },

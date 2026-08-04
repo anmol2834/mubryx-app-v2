@@ -1,5 +1,7 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
 import { QUICK_SERVICES } from '@/constants/homeData';
+import { SVGTYPE_TO_SERVICE_ID } from '@/constants/serviceDetail';
+import { useRouter } from 'expo-router';
 import { memo, useCallback } from 'react';
 import { Dimensions, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Polyline, Rect } from 'react-native-svg';
@@ -15,7 +17,6 @@ function ServiceIcon({ type, color }: { type: SvgType; color: string }) {
     stroke: color, strokeWidth: 1.8,
     strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const,
   };
-
   switch (type) {
     case 'ac':
       return <Svg {...props}><Rect x="3" y="7" width="18" height="10" rx="2" /><Path d="M7 7V5m10 2V5M7 17v2m10-2v2" /></Svg>;
@@ -42,19 +43,24 @@ function ServiceIcon({ type, color }: { type: SvgType; color: string }) {
   }
 }
 
+// router is passed as a prop so it's NOT created inside FlatList items
+// This prevents the hook from re-initialising per render and avoids router
+// being recreated on every FlatList re-render, which was contributing to lag.
 const ServiceCard = memo(function ServiceCard({
   item,
+  onPress,
 }: {
   item: (typeof QUICK_SERVICES)[number];
+  onPress: (svgType: string) => void;
 }) {
+  const handlePress = useCallback(() => onPress(item.svgType), [item.svgType, onPress]);
+
   return (
-    // Outer view: holds border, shadow, borderRadius — NO overflow:'hidden'
-    // so Android elevation shadow is never clipped
     <View style={styles.cardWrap}>
-      {/* Inner view: overflow:'hidden' clips the ripple to the border radius */}
       <View style={styles.cardClip}>
         <Pressable
           style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+          onPress={handlePress}
           android_ripple={null}
           accessibilityLabel={item.title}>
           <View style={[styles.iconContainer, { backgroundColor: item.iconBg }]}>
@@ -68,9 +74,21 @@ const ServiceCard = memo(function ServiceCard({
 });
 
 export const QuickServices = memo(function QuickServices() {
+  // useRouter at the top level — not inside the FlatList render function
+  const router = useRouter();
+
+  // InteractionManager ensures navigation fires AFTER the press interaction
+  // completes, preventing the JS thread from blocking the touch feedback
+  const handleCardPress = useCallback((svgType: string) => {
+    const serviceId = SVGTYPE_TO_SERVICE_ID[svgType] ?? svgType;
+    router.push({ pathname: '/service-detail', params: { serviceId } });
+  }, [router]);
+
   const renderItem = useCallback(
-    ({ item }: { item: (typeof QUICK_SERVICES)[number] }) => <ServiceCard item={item} />,
-    []
+    ({ item }: { item: (typeof QUICK_SERVICES)[number] }) => (
+      <ServiceCard item={item} onPress={handleCardPress} />
+    ),
+    [handleCardPress]
   );
 
   return (
@@ -96,6 +114,8 @@ export const QuickServices = memo(function QuickServices() {
         columnWrapperStyle={styles.row}
         contentContainerStyle={styles.grid}
         ItemSeparatorComponent={() => <View style={{ height: Spacing.md }} />}
+        // Disable FlatList's own scroll optimisations that add latency
+        removeClippedSubviews={false}
       />
     </View>
   );

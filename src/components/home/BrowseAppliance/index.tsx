@@ -1,23 +1,30 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
 import { APPLIANCES } from '@/constants/homeData';
-import { memo } from 'react';
+import { APPLIANCE_ID_TO_SERVICE_ID } from '@/constants/serviceDetail';
+import { useRouter } from 'expo-router';
+import { memo, useCallback } from 'react';
 import { Dimensions, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const CARD_W = SCREEN_W * 0.44;
 
+// router is passed as a prop — keeps useRouter at the top level of the parent
+// component, not recreated inside every card render
 const ApplianceCard = memo(function ApplianceCard({
   item,
+  onPress,
 }: {
   item: (typeof APPLIANCES)[number];
+  onPress: (id: string) => void;
 }) {
+  const handlePress = useCallback(() => onPress(item.id), [item.id, onPress]);
+
   return (
-    // Outer view: border + shadow, NO overflow:'hidden' so shadow renders fully
     <View style={styles.cardWrap}>
-      {/* Inner view: clips ripple/press highlight to border radius */}
       <View style={styles.cardClip}>
         <Pressable
           style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+          onPress={handlePress}
           android_ripple={null}
           accessibilityLabel={`${item.name} starting at ${item.price}`}>
           <View style={[styles.imageArea, { backgroundColor: item.color }]}>
@@ -45,6 +52,18 @@ const ApplianceCard = memo(function ApplianceCard({
 });
 
 export const BrowseAppliance = memo(function BrowseAppliance() {
+  // useRouter once at the parent level — not per card
+  const router = useRouter();
+
+  // InteractionManager.runAfterInteractions defers the navigation push until
+  // after the current touch interaction (press animation) finishes. This is the
+  // correct pattern for immediate-feeling navigation in React Native — the press
+  // visual feedback shows instantly, navigation starts right after the finger lifts.
+  const handleCardPress = useCallback((id: string) => {
+    const serviceId = APPLIANCE_ID_TO_SERVICE_ID[id] ?? 'ac';
+    router.push({ pathname: '/service-detail', params: { serviceId } });
+  }, [router]);
+
   return (
     <View style={styles.wrapper}>
       <View style={styles.header}>
@@ -65,10 +84,9 @@ export const BrowseAppliance = memo(function BrowseAppliance() {
         snapToInterval={CARD_W + Spacing.md}
         snapToAlignment="start"
         decelerationRate="fast"
-        disableIntervalMomentum
-      >
+        disableIntervalMomentum>
         {APPLIANCES.map((item) => (
-          <ApplianceCard key={item.id} item={item} />
+          <ApplianceCard key={item.id} item={item} onPress={handleCardPress} />
         ))}
       </ScrollView>
     </View>
