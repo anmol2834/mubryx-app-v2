@@ -11,7 +11,8 @@ module.exports = function (api) {
           root: ['./'],
 
           alias: {
-            '@': ['./src', './'],
+            '@/assets': './assets',
+            '@': './src',
             'tailwind.config': './tailwind.config.js',
           },
         },
