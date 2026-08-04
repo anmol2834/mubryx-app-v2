@@ -1,26 +1,30 @@
 import { Storage } from '@/services/storage';
+import { authService, AuthTokens, BackendUser } from '@/services/authService';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
-const AUTH_KEY = 'mubryx_auth_user';
-const OTP_TTL_MS = 60_000;
+const AUTH_USER_KEY = 'mubryx_auth_user';
+const ACCESS_TOKEN_KEY = 'mubryx_access_token';
+const REFRESH_TOKEN_KEY = 'mubryx_refresh_token';
 
 export interface AuthUser {
+  id?: string;
   name: string;
-  phone: string; // stored as "XXXXXXXXXX" (10 digits, no prefix)
-}
-
-interface OtpSession {
-  phone: string;
-  expiresAt: number;
+  phone: string; // 10 digits, no prefix
+  email?: string | null;
+  avatar?: string | null;
 }
 
 interface AuthContextValue {
   user: AuthUser | null;
+  tokens: AuthTokens | null;
   isLoading: boolean;
-  pendingPhone: string; // 10-digit number, no prefix
-  sendOtp: (phone: string) => Promise<{ ok: boolean; error?: string }>;
-  verifyOtp: (otp: string) => Promise<{ ok: boolean; isNewUser?: boolean; error?: string }>;
-  completeRegistration: (name: string) => Promise<void>;
+  pendingPhone: string;
+  devOtp: string | null;
+  sendOtp: (phone: string) => Promise<{ ok: boolean; devOtp?: string; error?: string }>;
+  verifyOtp: (otp: string, fullName?: string) => Promise<{ ok: boolean; isNewUser?: boolean; error?: string }>;
+  completeRegistration: (name: string) => Promise<{ ok: boolean; error?: string }>;
+  googleLogin: (idToken: string) => Promise<{ ok: boolean; error?: string }>;
+  appleLogin: (identityToken: string, fullName?: string) => Promise<{ ok: boolean; error?: string }>;
   logout: () => Promise<void>;
 }
 
@@ -32,88 +36,199 @@ export function isValidIndianNumber(phone: string): boolean {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser]           = useState<AuthUser | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [user, setUser]                 = useState<AuthUser | null>(null);
+  const [tokens, setTokens]             = useState<AuthTokens | null>(null);
+  const [isLoading, setIsLoading]       = useState(true);
   const [pendingPhone, setPendingPhone] = useState('');
-  const otpSession = useRef<OtpSession | null>(null);
+  const [devOtp, setDevOtp]             = useState<string | null>(null);
+  const lastOtp = useRef<string>('');
 
+  // ── Load stored session on startup ─────────────────────────────────────────
   useEffect(() => {
-    Storage.getItem(AUTH_KEY).then((raw) => {
-      if (raw) {
-        try { setUser(JSON.parse(raw)); } catch { /* ignore */ }
+    async function loadSession() {
+      try {
+        const [rawUser, accessToken, refreshToken] = await Promise.all([
+          Storage.getItem(AUTH_USER_KEY),
+          Storage.getItem(ACCESS_TOKEN_KEY),
+          Storage.getItem(REFRESH_TOKEN_KEY),
+        ]);
+
+        if (rawUser && accessToken) {
+          const parsedUser: AuthUser = JSON.parse(rawUser);
+          setUser(parsedUser);
+          if (refreshToken) {
+            setTokens({ accessToken, refreshToken });
+          }
+        }
+      } catch {
+        /* ignore storage load errors */
+      } finally {
+        setIsLoading(false);
       }
-      setIsLoading(false);
-    });
+    }
+    loadSession();
+  }, []);
+
+  // ── Helper to save user & tokens locally ─────────────────────────────────
+  const saveSession = useCallback(async (bUser: BackendUser, tokenData: AuthTokens) => {
+    const authUser: AuthUser = {
+      id: bUser.id,
+      name: bUser.fullName || 'User',
+      phone: bUser.phone,
+      email: bUser.email,
+      avatar: bUser.avatar,
+    };
+    setUser(authUser);
+    setTokens(tokenData);
+
+    await Promise.all([
+      Storage.setItem(AUTH_USER_KEY, JSON.stringify(authUser)),
+      Storage.setItem(ACCESS_TOKEN_KEY, tokenData.accessToken),
+      Storage.setItem(REFRESH_TOKEN_KEY, tokenData.refreshToken),
+    ]);
   }, []);
 
   // ── sendOtp ───────────────────────────────────────────────────────────────
-  // No longer checks for existing account — any valid Indian number can request OTP.
-  // New users will be prompted for their name after OTP verification.
   const sendOtp = useCallback(async (
     phone: string,
-  ): Promise<{ ok: boolean; error?: string }> => {
-    if (!isValidIndianNumber(phone)) {
+  ): Promise<{ ok: boolean; devOtp?: string; error?: string }> => {
+    const cleanPhone = phone.trim();
+    if (!isValidIndianNumber(cleanPhone)) {
       return { ok: false, error: 'Enter a valid 10-digit Indian mobile number.' };
     }
-    // TODO: Integrate SMS gateway (MSG91 / Twilio / Firebase Auth) here.
-    otpSession.current = { phone, expiresAt: Date.now() + OTP_TTL_MS };
-    setPendingPhone(phone);
-    return { ok: true };
+
+    setPendingPhone(cleanPhone);
+    setDevOtp(null);
+
+    const res = await authService.sendOtp(cleanPhone);
+    if (!res.ok) {
+      return { ok: false, error: res.error || 'Failed to send OTP.' };
+    }
+
+    if (res.data?.devOtp) {
+      setDevOtp(res.data.devOtp);
+    }
+
+    return { ok: true, devOtp: res.data?.devOtp };
   }, []);
 
   // ── verifyOtp ─────────────────────────────────────────────────────────────
-  // Returns isNewUser = true when no account exists for this phone.
-  // The caller is responsible for showing the name-collection sheet in that case.
   const verifyOtp = useCallback(async (
     otp: string,
+    fullName?: string
   ): Promise<{ ok: boolean; isNewUser?: boolean; error?: string }> => {
-    const session = otpSession.current;
-    if (!session) return { ok: false, error: 'No active OTP session. Please request a new OTP.' };
-    if (Date.now() > session.expiresAt) {
-      otpSession.current = null;
-      return { ok: false, error: 'OTP has expired. Please request a new OTP.' };
+    if (!pendingPhone) {
+      return { ok: false, error: 'No active OTP session. Please enter your phone number again.' };
     }
-    if (!/^\d{6}$/.test(otp)) return { ok: false, error: 'Invalid OTP. Please try again.' };
-
-    // TODO: Send otp + session.phone to your SMS gateway verification endpoint.
-
-    const raw = await Storage.getItem(AUTH_KEY);
-    if (raw) {
-      // Returning user — log them in immediately
-      const stored: AuthUser = JSON.parse(raw);
-      if (stored.phone === session.phone) {
-        await Storage.setItem(AUTH_KEY, JSON.stringify(stored));
-        setUser(stored);
-        otpSession.current = null;
-        return { ok: true, isNewUser: false };
-      }
+    if (!/^\d{6}$/.test(otp)) {
+      return { ok: false, error: 'Invalid OTP format. Must be 6 digits.' };
     }
 
-    // New user — OTP verified but account not created yet.
-    // pendingPhone is already set; caller will call completeRegistration(name).
-    otpSession.current = null;
-    return { ok: true, isNewUser: true };
-  }, []);
+    lastOtp.current = otp;
+
+    const res = await authService.verifyOtp(pendingPhone, otp, fullName);
+    if (!res.ok) {
+      return { ok: false, error: res.error || 'OTP verification failed.' };
+    }
+
+    const { user: bUser, accessToken, refreshToken } = res.data!;
+
+    // Check if default placeholder user name was returned
+    const isNew = !bUser.fullName || bUser.fullName === 'User' || bUser.fullName.trim() === '';
+
+    await saveSession(bUser, { accessToken, refreshToken });
+
+    return { ok: true, isNewUser: isNew };
+  }, [pendingPhone, saveSession]);
 
   // ── completeRegistration ──────────────────────────────────────────────────
-  // Called after name is collected from the bottom sheet.
-  const completeRegistration = useCallback(async (name: string) => {
-    const newUser: AuthUser = { name: name.trim(), phone: pendingPhone };
-    await Storage.setItem(AUTH_KEY, JSON.stringify(newUser));
-    setUser(newUser);
-  }, [pendingPhone]);
+  const completeRegistration = useCallback(async (name: string): Promise<{ ok: boolean; error?: string }> => {
+    const trimmedName = name.trim();
+    if (!trimmedName) return { ok: false, error: 'Name cannot be empty.' };
+
+    if (!pendingPhone || !lastOtp.current) {
+      // Fallback: local update if token session active
+      if (user) {
+        const updated = { ...user, name: trimmedName };
+        setUser(updated);
+        await Storage.setItem(AUTH_USER_KEY, JSON.stringify(updated));
+        return { ok: true };
+      }
+      return { ok: false, error: 'Registration session expired.' };
+    }
+
+    // Re-verify/register with fullName supplied
+    const res = await authService.verifyOtp(pendingPhone, lastOtp.current, trimmedName);
+    if (!res.ok) {
+      // fallback to user state update
+      if (user) {
+        const updated = { ...user, name: trimmedName };
+        setUser(updated);
+        await Storage.setItem(AUTH_USER_KEY, JSON.stringify(updated));
+        return { ok: true };
+      }
+      return { ok: false, error: res.error || 'Failed to set full name.' };
+    }
+
+    await saveSession(res.data!.user, {
+      accessToken: res.data!.accessToken,
+      refreshToken: res.data!.refreshToken,
+    });
+
+    return { ok: true };
+  }, [pendingPhone, user, saveSession]);
+
+  // ── googleLogin ───────────────────────────────────────────────────────────
+  const googleLogin = useCallback(async (idToken: string): Promise<{ ok: boolean; error?: string }> => {
+    const res = await authService.googleLogin(idToken);
+    if (!res.ok) return { ok: false, error: res.error || 'Google login failed.' };
+    await saveSession(res.data!.user, { accessToken: res.data!.accessToken, refreshToken: res.data!.refreshToken });
+    return { ok: true };
+  }, [saveSession]);
+
+  // ── appleLogin ────────────────────────────────────────────────────────────
+  const appleLogin = useCallback(async (identityToken: string, fullName?: string): Promise<{ ok: boolean; error?: string }> => {
+    const res = await authService.appleLogin(identityToken, fullName);
+    if (!res.ok) return { ok: false, error: res.error || 'Apple login failed.' };
+    await saveSession(res.data!.user, { accessToken: res.data!.accessToken, refreshToken: res.data!.refreshToken });
+    return { ok: true };
+  }, [saveSession]);
 
   // ── logout ────────────────────────────────────────────────────────────────
   const logout = useCallback(async () => {
-    await Storage.removeItem(AUTH_KEY);
-    otpSession.current = null;
+    if (tokens?.accessToken) {
+      try {
+        await authService.logout(tokens.accessToken);
+      } catch {
+        /* ignore backend logout errors */
+      }
+    }
+    await Promise.all([
+      Storage.removeItem(AUTH_USER_KEY),
+      Storage.removeItem(ACCESS_TOKEN_KEY),
+      Storage.removeItem(REFRESH_TOKEN_KEY),
+    ]);
     setPendingPhone('');
+    setDevOtp(null);
     setUser(null);
-  }, []);
+    setTokens(null);
+  }, [tokens]);
 
   const value = useMemo(
-    () => ({ user, isLoading, pendingPhone, sendOtp, verifyOtp, completeRegistration, logout }),
-    [user, isLoading, pendingPhone, sendOtp, verifyOtp, completeRegistration, logout],
+    () => ({
+      user,
+      tokens,
+      isLoading,
+      pendingPhone,
+      devOtp,
+      sendOtp,
+      verifyOtp,
+      completeRegistration,
+      googleLogin,
+      appleLogin,
+      logout,
+    }),
+    [user, tokens, isLoading, pendingPhone, devOtp, sendOtp, verifyOtp, completeRegistration, googleLogin, appleLogin, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -124,3 +239,4 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
   return ctx;
 }
+

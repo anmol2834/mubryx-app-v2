@@ -35,9 +35,17 @@ const FooterPadding = memo(function FooterPadding() {
 });
 
 export default function HomeScreen() {
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
   const [activeTab, setActiveTab] = useState<TabName>('home');
   const [notifVisible, setNotifVisible] = useState(false);
+
+  if (isLoading) {
+    return <View style={{ flex: 1, backgroundColor: Brand.white }} />;
+  }
+
+  if (!user) {
+    return <Redirect href="/login" />;
+  }
 
   const handleTabChange = useCallback((tab: TabName) => {
     setActiveTab(tab);

@@ -324,7 +324,7 @@ export const WriteReviewSheet = memo(function WriteReviewSheet({
 });
 
 const sh = StyleSheet.create({
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(10,22,40,0.55)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(10,22,40,0.55)' },
   sheet: {
     position: 'absolute', bottom: 0, left: 0, right: 0,
     height: SHEET_HEIGHT, backgroundColor: Brand.white,

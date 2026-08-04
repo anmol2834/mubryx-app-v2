@@ -137,7 +137,7 @@ const ps = StyleSheet.create({
 // ─── LoginScreen ─────────────────────────────────────────────────────────────
 export const LoginScreen = memo(function LoginScreen() {
   const insets = useSafeAreaInsets();
-  const { sendOtp } = useAuth();
+  const { sendOtp, googleLogin, appleLogin } = useAuth();
   const router = useRouter();
 
   const [phone,   setPhone]   = useState('');
@@ -161,6 +161,26 @@ export const LoginScreen = memo(function LoginScreen() {
     if (!result.ok) { setError(result.error ?? 'Something went wrong.'); return; }
     router.push('/otp' as any);
   }, [phone, isValid, sendOtp, router]);
+
+  const handleGoogleLogin = useCallback(async () => {
+    setError('');
+    setLoading(true);
+    // In production, pass WebBrowser / ID Token. For demo/fallback, pass test Google ID Token
+    const result = await googleLogin('dev_google_id_token_mubryx');
+    setLoading(false);
+    if (!result.ok) { setError(result.error ?? 'Google sign-in failed.'); return; }
+    router.replace('/');
+  }, [googleLogin, router]);
+
+  const handleAppleLogin = useCallback(async () => {
+    setError('');
+    setLoading(true);
+    // In production, pass Apple identity token. For demo/fallback, pass test identity token
+    const result = await appleLogin('dev_apple_identity_token_mubryx', 'Apple User');
+    setLoading(false);
+    if (!result.ok) { setError(result.error ?? 'Apple sign-in failed.'); return; }
+    router.replace('/');
+  }, [appleLogin, router]);
 
   return (
     <View style={s.root}>
@@ -226,7 +246,7 @@ export const LoginScreen = memo(function LoginScreen() {
             {isValid && <GreenDot />}
           </View>
           {!!error
-            ? <Text style={s.errorText}>{error}</Text>
+            ? <Text style={s.errorText}>{typeof error === 'string' ? error : (error as any)?.message || String(error)}</Text>
             : <Text style={s.helperText}>We will send you a one-time password (OTP)</Text>}
 
           {/* Send OTP button */}
@@ -253,11 +273,11 @@ export const LoginScreen = memo(function LoginScreen() {
 
           {/* Social buttons */}
           <View style={s.socialRow}>
-            <Pressable style={({ pressed }) => [s.socialBtn, pressed && { opacity: 0.8 }]} onPress={() => {}}>
+            <Pressable style={({ pressed }) => [s.socialBtn, pressed && { opacity: 0.8 }]} onPress={handleGoogleLogin}>
               <GoogleIcon />
               <Text style={s.socialBtnText}>Continue with Google</Text>
             </Pressable>
-            <Pressable style={({ pressed }) => [s.socialBtn, pressed && { opacity: 0.8 }]} onPress={() => {}}>
+            <Pressable style={({ pressed }) => [s.socialBtn, pressed && { opacity: 0.8 }]} onPress={handleAppleLogin}>
               <AppleIcon />
               <Text style={s.socialBtnText}>Continue with Apple</Text>
             </Pressable>

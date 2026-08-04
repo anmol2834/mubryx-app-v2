@@ -47,3 +47,6 @@ example
 
 # IDE
 .vscode
+
+# Environmental Variables 
+.env

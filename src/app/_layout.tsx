@@ -12,11 +12,10 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 SplashScreen.preventAutoHideAsync();
 
-function AuthGate({ children }: { children: React.ReactNode }) {
-  const { user, isLoading } = useAuth();
-  if (isLoading) return <View style={{ flex: 1 }} />;
-  if (!user) return <Redirect href="/login" />;
-  return <>{children}</>;
+function AuthenticatedLocationModal() {
+  const { user } = useAuth();
+  if (!user) return null;
+  return <LocationSearchModal />;
 }
 
 export default function RootLayout() {
@@ -32,9 +31,7 @@ export default function RootLayout() {
                 <Stack.Screen name="otp" />
                 <Stack.Screen name="index" />
               </Stack>
-              <AuthGate>
-                <LocationSearchModal />
-              </AuthGate>
+              <AuthenticatedLocationModal />
             </CartProvider>
           </LocationProvider>
         </AuthProvider>

@@ -201,7 +201,7 @@ const NameToaster = memo(function NameToaster({ visible, onSubmit }: NameToaster
               onSubmitEditing={handleSubmit}
             />
             {!!error
-              ? <Text style={ns.errorText}>{error}</Text>
+              ? <Text style={ns.errorText}>{typeof error === 'string' ? error : (error as any)?.message || String(error)}</Text>
               : <Text style={ns.helperText}>This is how you'll appear in your profile.</Text>
             }
           </View>
@@ -339,12 +339,14 @@ const ns = StyleSheet.create({
 
 export const OtpScreen = memo(function OtpScreen() {
   const insets = useSafeAreaInsets();
-  const { pendingPhone, verifyOtp, sendOtp, completeRegistration } = useAuth();
+  const { pendingPhone, devOtp, verifyOtp, sendOtp, completeRegistration } = useAuth();
   const router = useRouter();
 
   const [showNameToaster, setShowNameToaster] = useState(false);
 
-  const [digits,       setDigits]       = useState<string[]>(Array(OTP_LENGTH).fill(''));
+  const [digits,       setDigits]       = useState<string[]>(
+    devOtp && devOtp.length === OTP_LENGTH ? devOtp.split('') : Array(OTP_LENGTH).fill('')
+  );
   const [focusedIndex, setFocusedIndex] = useState(0);
   const [loading,      setLoading]      = useState(false);
   const [error,        setError]        = useState('');
@@ -354,6 +356,13 @@ export const OtpScreen = memo(function OtpScreen() {
 
   const inputRefs = useRef<(TextInput | null)[]>([]);
   const timerRef  = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Auto-fill devOtp if available
+  useEffect(() => {
+    if (devOtp && devOtp.length === OTP_LENGTH) {
+      setDigits(devOtp.split(''));
+    }
+  }, [devOtp]);
 
   // Auto-focus first box
   useEffect(() => {
@@ -502,6 +511,12 @@ export const OtpScreen = memo(function OtpScreen() {
               <Text style={s.phoneHighlight}>+91 {maskPhone(pendingPhone)}</Text>
             </Text>
 
+            {!!devOtp && (
+              <View style={s.devOtpBanner}>
+                <Text style={s.devOtpText}>💡 Dev Mode OTP: <Text style={s.devOtpCode}>{devOtp}</Text></Text>
+              </View>
+            )}
+
             {/* OTP boxes */}
             <View style={s.otpContainer}>
               <View style={s.otpRow}>
@@ -539,7 +554,7 @@ export const OtpScreen = memo(function OtpScreen() {
             {/* Error */}
             {!!error && (
               <AnimatedRN.View entering={FadeInDown.duration(300)} style={s.errorWrap}>
-                <Text style={s.errorText}>{error}</Text>
+                <Text style={s.errorText}>{typeof error === 'string' ? error : (error as any)?.message || String(error)}</Text>
               </AnimatedRN.View>
             )}
 
@@ -674,4 +689,11 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: Brand.borderLight,
   },
   securityText: { ...Typography.caption, color: Brand.textSecondary, textAlign: 'center', lineHeight: 18 },
+  devOtpBanner: {
+    backgroundColor: '#FEF3C7', borderRadius: Radius.sm,
+    paddingVertical: 8, paddingHorizontal: 12, marginBottom: 16,
+    alignItems: 'center', borderWidth: 1, borderColor: '#FCD34D',
+  },
+  devOtpText: { fontSize: 13, color: '#92400E', fontWeight: '600' },
+  devOtpCode: { fontSize: 14, color: '#78350F', fontWeight: '800', letterSpacing: 2 },
 });

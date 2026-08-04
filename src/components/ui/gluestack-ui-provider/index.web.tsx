@@ -1,9 +1,7 @@
 import React, { useEffect, useLayoutEffect } from 'react';
-import { config } from './config';
 import { ViewProps } from 'react-native';
 import { OverlayProvider } from '@gluestack-ui/core/overlay/creator';
 import { ToastProvider } from '@gluestack-ui/core/toast/creator';
-import { setFlushStyles } from '@gluestack-ui/utils';
 
 export type ModeType = 'light' | 'dark' | 'system';
 
@@ -30,8 +28,6 @@ export function GluestackUIProvider({
   }, [mode]);
 
   return (
-    <OverlayProvider>
-      <ToastProvider>{props.children}</ToastProvider>
-    </OverlayProvider>
+    <OverlayProvider children={<ToastProvider children={props.children} />} />
   );
 }

@@ -1,6 +1,6 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
 import { LinearGradient } from 'expo-linear-gradient';
-import { memo } from 'react';
+import React, { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Polyline, Rect } from 'react-native-svg';
 import type { ActiveBooking } from '../../Profile/constants';
@@ -36,7 +36,7 @@ function RupeeIcon() {
 // Service type icon — rendered inside the gradient card top-left
 function ServiceTypeIcon({ serviceIcon }: { serviceIcon: string }) {
   // Map emoji serviceIcon string to a proper SVG
-  const iconMap: Record<string, JSX.Element> = {
+  const iconMap: Record<string, React.ReactElement> = {
     '❄️': (
       <Svg width={26} height={26} viewBox="0 0 24 24" fill="none">
         <Path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07" stroke="rgba(255,255,255,0.9)" strokeWidth="1.8" strokeLinecap="round" />

@@ -434,7 +434,7 @@ export const TechnicianAssignedSheet = memo(function TechnicianAssignedSheet({
 
 const s = StyleSheet.create({
   backdrop: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(10,22,40,0.6)',
   },
   sheet: {
