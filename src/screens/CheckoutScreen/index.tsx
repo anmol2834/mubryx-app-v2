@@ -16,6 +16,7 @@ import { OffersCoupons } from './components/OffersCoupons';
 import { PaymentMethods } from './components/PaymentMethods';
 import { ScheduleCard, ScheduleSheet } from './components/ScheduleSelector';
 import { ServiceList } from './components/ServiceList';
+import { useCart } from '@/context/CartContext';
 import { useCheckout } from './hooks/useCheckout';
 
 const SectionGap = () => <View style={styles.sectionGap} />;
@@ -40,19 +41,40 @@ export default function CheckoutScreen() {
     router.replace('/');
   }, [router]);
 
-  const handleConfirmBooking = useCallback(() => {
-    bookingFlow.confirmBooking({
-      userId: 'usr_001',
-      items: checkout.items.map(i => ({ id: i.id, name: i.name, price: i.price })),
-      address: checkout.address?.shortLabel ?? 'Home Address',
-      scheduleMode: checkout.scheduleMode,
-      scheduledDate: checkout.selectedDate?.toDateString() ?? null,
-      scheduledTime: checkout.selectedTime,
-      paymentMethod: checkout.paymentMethod,
+  const cartContext = useCart();
+
+  const handleConfirmBooking = useCallback(async () => {
+    const idempotencyKey = `idem-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+    const checkoutResult = await cartContext.checkout({
+      addressId: (checkout.address as any)?.id || undefined,
+      scheduleMode: checkout.scheduleMode === 'asap' ? 'NOW' : 'SCHEDULED',
+      scheduledDate: checkout.selectedDate
+        ? checkout.selectedDate.toISOString().split('T')[0]
+        : undefined,
+      scheduledTime: checkout.selectedTime || undefined,
+      paymentMethod: checkout.paymentMethod === 'cash' ? 'CASH' : 'ONLINE',
       notes: checkout.noteText,
-      grandTotal: checkout.grandTotal,
+      idempotencyKey,
     });
-  }, [bookingFlow, checkout]);
+
+    if (checkoutResult && checkoutResult.booking) {
+      bookingFlow.confirmBooking({
+        userId: checkoutResult.booking.userId,
+        items: checkoutResult.booking.items.map((i: any) => ({
+          id: i.id,
+          name: i.title,
+          price: i.price,
+        })),
+        address: checkout.address?.shortLabel ?? 'Home Address',
+        scheduleMode: checkout.scheduleMode,
+        scheduledDate: checkout.selectedDate?.toDateString() ?? null,
+        scheduledTime: checkout.selectedTime,
+        paymentMethod: checkout.paymentMethod,
+        notes: checkout.noteText,
+        grandTotal: checkoutResult.booking.total,
+      });
+    }
+  }, [bookingFlow, checkout, cartContext]);
 
   const handleTrackService = useCallback(() => {
     bookingFlow.closeAssignedSheet();
@@ -115,7 +137,7 @@ export default function CheckoutScreen() {
         <SectionLabel label="Your Services" />
         <ServiceList
           items={checkout.items}
-          onRemove={checkout.removeItem}
+          onRemove={(id) => cartContext.removeItem(id)}
           onBrowse={handleBrowse}
         />
 
@@ -127,7 +149,7 @@ export default function CheckoutScreen() {
           activeChips={checkout.activeChips}
           onNoteChange={checkout.handleNoteChange}
           onToggleChip={checkout.toggleChip}
-          maxChars={checkout.maxNoteChars}
+          maxChars={200}
         />
 
         <SectionGap />

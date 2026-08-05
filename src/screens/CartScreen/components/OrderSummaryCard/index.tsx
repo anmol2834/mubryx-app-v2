@@ -1,18 +1,18 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
-import type { CartItem } from '@/context/CartContext';
+import type { CartItem, CartSummary } from '@/types/cart';
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Polyline } from 'react-native-svg';
-
-// ─── Inline icons ─────────────────────────────────────────────────────────────
 
 function ShieldIcon() {
   return (
     <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
       <Path
         d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"
-        stroke="#00897B" strokeWidth={1.8}
-        strokeLinecap="round" strokeLinejoin="round"
+        stroke="#00897B"
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </Svg>
   );
@@ -23,8 +23,10 @@ function CheckIcon() {
     <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
       <Polyline
         points="20,6 9,17 4,12"
-        stroke="#2E7D32" strokeWidth={2}
-        strokeLinecap="round" strokeLinejoin="round"
+        stroke="#2E7D32"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </Svg>
   );
@@ -36,14 +38,14 @@ function ClockIcon() {
       <Circle cx="12" cy="12" r="9" stroke="#00897B" strokeWidth={1.8} />
       <Polyline
         points="12,7 12,12 15,15"
-        stroke="#00897B" strokeWidth={1.8}
-        strokeLinecap="round" strokeLinejoin="round"
+        stroke="#00897B"
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </Svg>
   );
 }
-
-// ─── Sub-components ───────────────────────────────────────────────────────────
 
 const ServiceCountBadge = memo(function ServiceCountBadge({ count }: { count: number }) {
   return (
@@ -75,13 +77,17 @@ const badge = StyleSheet.create({
 const ServiceRow = memo(function ServiceRow({
   name,
   price,
+  quantity,
 }: {
   name: string;
   price: number;
+  quantity: number;
 }) {
   return (
     <View style={serviceRow.row}>
-      <Text style={serviceRow.name} numberOfLines={1}>{name}</Text>
+      <Text style={serviceRow.name} numberOfLines={1}>
+        {name} {quantity > 1 ? `x${quantity}` : ''}
+      </Text>
       <Text style={serviceRow.price}>₹{price}</Text>
     </View>
   );
@@ -111,22 +117,26 @@ const serviceRow = StyleSheet.create({
 const PriceRow = memo(function PriceRow({
   label,
   value,
-  isFree,
+  isDiscount,
   isTotal,
 }: {
   label: string;
   value: number;
-  isFree?: boolean;
+  isDiscount?: boolean;
   isTotal?: boolean;
 }) {
   return (
     <View style={priceRow.row}>
       <Text style={[priceRow.label, isTotal && priceRow.totalLabel]}>{label}</Text>
-      {isFree ? (
-        <Text style={priceRow.freeText}>Free</Text>
-      ) : (
-        <Text style={[priceRow.value, isTotal && priceRow.totalValue]}>₹{value}</Text>
-      )}
+      <Text
+        style={[
+          priceRow.value,
+          isDiscount && priceRow.discountText,
+          isTotal && priceRow.totalValue,
+        ]}
+      >
+        {isDiscount ? `-₹${value}` : `₹${value}`}
+      </Text>
     </View>
   );
 });
@@ -153,16 +163,15 @@ const priceRow = StyleSheet.create({
     color: Brand.textPrimary,
     fontWeight: '500' as const,
   },
+  discountText: {
+    color: '#2E7D32',
+    fontWeight: '600' as const,
+  },
   totalValue: {
     fontSize: 18,
     color: Brand.textPrimary,
     fontWeight: '800' as const,
     letterSpacing: -0.4,
-  },
-  freeText: {
-    fontSize: 14,
-    color: '#2E7D32',
-    fontWeight: '600' as const,
   },
 });
 
@@ -195,50 +204,47 @@ const benefit = StyleSheet.create({
   },
 });
 
-// ─── Order Summary Card ───────────────────────────────────────────────────────
-
 interface OrderSummaryCardProps {
   items: CartItem[];
-  subtotal: number;
-  visitFee: number;
-  total: number;
+  summary: CartSummary;
 }
 
 export const OrderSummaryCard = memo(function OrderSummaryCard({
   items,
-  subtotal,
-  visitFee,
-  total,
+  summary,
 }: OrderSummaryCardProps) {
   return (
     <View style={styles.card}>
-      {/* Header row */}
       <View style={styles.headerRow}>
         <Text style={styles.heading}>Order Summary</Text>
         <ServiceCountBadge count={items.length} />
       </View>
 
-      {/* Selected services list */}
       <View style={styles.servicesList}>
         {items.map((item) => (
-          <ServiceRow key={item.id} name={item.name} price={item.price} />
+          <ServiceRow
+            key={item.id}
+            name={item.service.title}
+            price={item.pricing.lineTotal}
+            quantity={item.quantity}
+          />
         ))}
       </View>
 
-      {/* Divider */}
       <View style={styles.divider} />
 
-      {/* Price breakdown */}
       <View style={styles.priceSection}>
-        <PriceRow label="Subtotal" value={subtotal} />
-        <PriceRow label="Visit fee" value={visitFee} isFree={visitFee === 0} />
+        <PriceRow label="Subtotal" value={summary.subtotal} />
+        {summary.discount > 0 && (
+          <PriceRow label="Discount" value={summary.discount} isDiscount />
+        )}
+        <PriceRow label="Taxes (GST)" value={summary.tax} />
+        <PriceRow label="Platform Fee" value={summary.platformFee} />
       </View>
 
-      {/* Total */}
       <View style={styles.totalDivider} />
-      <PriceRow label="Total" value={total} isTotal />
+      <PriceRow label="Total" value={summary.total} isTotal />
 
-      {/* Benefits */}
       <View style={styles.benefitsSection}>
         <BenefitItem icon={<ShieldIcon />} text="30-day service warranty" />
         <BenefitItem icon={<CheckIcon />} text="Verified technicians" />
@@ -247,8 +253,6 @@ export const OrderSummaryCard = memo(function OrderSummaryCard({
     </View>
   );
 });
-
-// ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
   card: {

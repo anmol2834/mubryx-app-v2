@@ -1,13 +1,6 @@
-/**
- * useCheckout — all checkout state in one place.
- * Reads from CartContext + LocationContext.
- * Owns: scheduleMode, selectedDate, selectedTime, notes, noteChips,
- *       paymentMethod, couponCode, couponApplied, couponDiscount.
- */
-
 import { useCart } from '@/context/CartContext';
 import { useLocation } from '@/context/LocationContext';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 export type ScheduleMode = 'asap' | 'scheduled';
 export type PaymentMethod =
@@ -32,7 +25,7 @@ export type NoteChip = (typeof NOTE_CHIPS)[number];
 const MAX_NOTE_CHARS = 200;
 
 export function useCheckout() {
-  const cart = useCart();
+  const cartContext = useCart();
   const location = useLocation();
 
   // ── Schedule ──────────────────────────────────────────────────────────────
@@ -62,8 +55,6 @@ export function useCheckout() {
 
   // ── Coupon ────────────────────────────────────────────────────────────────
   const [couponInput, setCouponInput] = useState('');
-  const [couponApplied, setCouponApplied] = useState<string | null>(null);
-  const [couponDiscount, setCouponDiscount] = useState(0);
   const [couponError, setCouponError] = useState<string | null>(null);
   const [couponLoading, setCouponLoading] = useState(false);
 
@@ -71,43 +62,45 @@ export function useCheckout() {
     if (!couponInput.trim()) return;
     setCouponLoading(true);
     setCouponError(null);
-    // Future: replace with real API call
-    await new Promise((r) => setTimeout(r, 800));
-    const code = couponInput.trim().toUpperCase();
-    if (code === 'MUBRYX10') {
-      setCouponApplied(code);
-      setCouponDiscount(Math.round(cart.subtotal * 0.1));
-      setCouponError(null);
+    const success = await cartContext.applyCoupon(couponInput.trim());
+    if (!success) {
+      setCouponError(cartContext.error || 'Failed to apply coupon');
     } else {
-      setCouponError('Invalid coupon code. Try MUBRYX10.');
-      setCouponApplied(null);
-      setCouponDiscount(0);
+      setCouponInput('');
     }
     setCouponLoading(false);
-  }, [couponInput, cart.subtotal]);
+  }, [couponInput, cartContext]);
 
-  const removeCoupon = useCallback(() => {
-    setCouponApplied(null);
-    setCouponDiscount(0);
+  const removeCoupon = useCallback(async () => {
+    setCouponLoading(true);
+    await cartContext.removeCoupon();
     setCouponInput('');
     setCouponError(null);
-  }, []);
+    setCouponLoading(false);
+  }, [cartContext]);
 
-  // ── Totals ────────────────────────────────────────────────────────────────
-  const grandTotal = useMemo(
-    () => Math.max(0, cart.total - couponDiscount),
-    [cart.total, couponDiscount]
-  );
+  const cart = cartContext.cart;
+  const items = cart?.items || [];
+  const summary = cart?.summary || {
+    subtotal: 0,
+    discount: 0,
+    taxableAmount: 0,
+    tax: 0,
+    platformFee: 0,
+    total: 0,
+  };
 
   return {
-    // Cart
-    items: cart.items,
-    itemCount: cart.itemCount,
-    subtotal: cart.subtotal,
-    visitFee: cart.visitFee,
-    total: cart.total,
-    grandTotal,
-    removeItem: cart.removeItem,
+    // Cart snapshot & server totals
+    items,
+    itemCount: items.reduce((sum, i) => sum + i.quantity, 0),
+    subtotal: summary.subtotal,
+    discount: summary.discount,
+    tax: summary.tax,
+    platformFee: summary.platformFee,
+    total: summary.total,
+    grandTotal: summary.total,
+    appliedCoupon: cart?.appliedCoupon || null,
 
     // Location
     address: location.address,
@@ -126,7 +119,6 @@ export function useCheckout() {
     handleNoteChange,
     activeChips,
     toggleChip,
-    maxNoteChars: MAX_NOTE_CHARS,
 
     // Payment
     paymentMethod,
@@ -135,8 +127,8 @@ export function useCheckout() {
     // Coupon
     couponInput,
     setCouponInput,
-    couponApplied,
-    couponDiscount,
+    couponApplied: cart?.appliedCoupon?.code || null,
+    couponDiscount: summary.discount,
     couponError,
     couponLoading,
     applyCoupon,

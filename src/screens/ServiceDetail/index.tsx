@@ -1,6 +1,6 @@
 import { Brand } from '@/constants/brand';
 import { MICROWAVE_SERVICES, SERVICE_DETAIL_MAP, ServiceDetailData, ServiceItem } from '@/constants/serviceDetail';
-import type { CartItem } from '@/context/CartContext';
+import type { CartItem } from '@/types/cart';
 import { useCart } from '@/context/CartContext';
 import { useServiceDetail } from '@/hooks/useServiceDetail';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -77,15 +77,14 @@ export default function ServiceDetailScreen() {
     if (router.canGoBack()) router.back();
   }, [router]);
 
-  // Add selected services to the global cart and navigate to checkout
-  const handleContinue = useCallback(() => {
+  // Add selected services to the server cart and navigate to cart
+  const handleContinue = useCallback(async () => {
     const selectedServices = data.services.filter((s: any) => selectedIds.has(s.id));
-    selectedServices.forEach((service: any) => {
-      const cartItem: CartItem = { ...service, serviceDetailId: serviceId };
-      addItem(cartItem);
-    });
-    router.push('/checkout');
-  }, [data.services, selectedIds, serviceId, addItem, router]);
+    for (const service of selectedServices) {
+      await addItem({ serviceId: service.id, quantity: 1 });
+    }
+    router.push('/cart');
+  }, [data.services, selectedIds, addItem, router]);
 
   return (
     <View style={styles.root}>
