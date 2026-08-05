@@ -180,15 +180,15 @@ export const MOCK_BOOKINGS: BookingRecord[] = [
 
 export const MOCK_ADDRESSES: SavedAddress[] = [
   {
-    id: 'addr_001',
+    id: 'addr_home',
     label: 'Home',
-    address: 'B-204, Sunrise Apartments, Sector 18, Noida, UP 201301',
+    address: 'Add your home address for quicker bookings.',
     isDefault: true,
   },
   {
-    id: 'addr_002',
+    id: 'addr_office',
     label: 'Office',
-    address: 'Tower A, Cyber City, DLF Phase 2, Gurugram, HR 122002',
+    address: 'Add your office address for faster service delivery.',
     isDefault: false,
   },
 ];

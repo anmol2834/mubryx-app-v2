@@ -21,6 +21,7 @@ export interface ProfileState {
   isLoading: boolean;
   logoutSheetVisible: boolean;
   biometricEnabled: boolean;
+  editingAddressId: string | null;
 }
 
 export interface ProfileActions {
@@ -30,6 +31,9 @@ export interface ProfileActions {
   onSettingsRowPress: (id: string) => void;
   onAddAddress: () => void;
   onEditAddress: (id: string) => void;
+  onCloseEditAddress: () => void;
+  onSaveAddress: (address: SavedAddress) => void;
+  onSetDefaultAddress: (id: string) => void;
   onBookingPress: (b: BookingRecord) => void;
   onTrackService: () => void;
   onQuickAction: (id: string) => void;
@@ -37,18 +41,55 @@ export interface ProfileActions {
   onLogoutConfirm: () => void;
   onLogoutCancel: () => void;
   onToggleBiometric: () => void;
+  onUpdateName: (name: string) => void;
 }
 
 export function useProfile(onNavigateToTrack?: () => void): ProfileState & ProfileActions {
   const [logoutSheetVisible, setLogoutSheetVisible] = useState(false);
   const [biometricEnabled, setBiometricEnabled] = useState(true);
+  const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
+  const [localName, setLocalName] = useState<string | null>(null);
+  
+  // Create a local copy of addresses so we can update them in-memory
+  const [addresses, setAddresses] = useState<SavedAddress[]>(MOCK_ADDRESSES);
 
   const onEditProfile = useCallback(() => {}, []);
   const onNotifications = useCallback(() => {}, []);
   const onSettings = useCallback(() => {}, []);
   const onSettingsRowPress = useCallback((_id: string) => {}, []);
   const onAddAddress = useCallback(() => {}, []);
-  const onEditAddress = useCallback((_id: string) => {}, []);
+  
+  const onUpdateName = useCallback((name: string) => {
+    setLocalName(name);
+  }, []);
+
+  const onEditAddress = useCallback((id: string) => {
+    setEditingAddressId(id);
+  }, []);
+
+  const onCloseEditAddress = useCallback(() => {
+    setEditingAddressId(null);
+  }, []);
+
+  const onSaveAddress = useCallback((updatedAddress: SavedAddress) => {
+    setAddresses(prev => prev.map(addr => {
+      if (addr.id === updatedAddress.id) {
+        return updatedAddress;
+      }
+      if (updatedAddress.isDefault) {
+        return { ...addr, isDefault: false };
+      }
+      return addr;
+    }));
+  }, []);
+
+  const onSetDefaultAddress = useCallback((id: string) => {
+    setAddresses(prev => prev.map(addr => ({
+      ...addr,
+      isDefault: addr.id === id
+    })));
+  }, []);
+
   const onBookingPress = useCallback((_b: BookingRecord) => {}, []);
 
   const onTrackService = useCallback(() => {
@@ -69,31 +110,38 @@ export function useProfile(onNavigateToTrack?: () => void): ProfileState & Profi
   const onLogoutCancel = useCallback(() => setLogoutSheetVisible(false), []);
   const onToggleBiometric = useCallback(() => setBiometricEnabled((v) => !v), []);
 
-  const resolvedUser: UserProfile = useMemo(() => ({
-    ...MOCK_USER,
-    name: authUser?.name ?? MOCK_USER.name,
-    phone: authUser?.phone ?? MOCK_USER.phone,
-    avatarInitials: authUser?.name
-      ? authUser.name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
-      : MOCK_USER.avatarInitials,
-  }), [authUser]);
+  const resolvedUser: UserProfile = useMemo(() => {
+    const activeName = localName ?? authUser?.name ?? MOCK_USER.name;
+    return {
+      ...MOCK_USER,
+      name: activeName,
+      phone: authUser?.phone ?? MOCK_USER.phone,
+      avatarInitials: activeName
+        ? activeName.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase()
+        : MOCK_USER.avatarInitials,
+    };
+  }, [authUser, localName]);
 
   return useMemo(() => ({
     user: resolvedUser,
     bookings: MOCK_BOOKINGS,
-    addresses: MOCK_ADDRESSES,
+    addresses,
     activeBooking: MOCK_ACTIVE_BOOKING,
     walletBalance: 350,
     rewardPoints: 1240,
     isLoading: false,
     logoutSheetVisible,
     biometricEnabled,
+    editingAddressId,
     onEditProfile,
     onNotifications,
     onSettings,
     onSettingsRowPress,
     onAddAddress,
     onEditAddress,
+    onCloseEditAddress,
+    onSaveAddress,
+    onSetDefaultAddress,
     onBookingPress,
     onTrackService,
     onQuickAction,
@@ -101,6 +149,7 @@ export function useProfile(onNavigateToTrack?: () => void): ProfileState & Profi
     onLogoutConfirm,
     onLogoutCancel,
     onToggleBiometric,
+    onUpdateName,
   }), [
     resolvedUser,
     logoutSheetVisible,
@@ -111,6 +160,9 @@ export function useProfile(onNavigateToTrack?: () => void): ProfileState & Profi
     onSettingsRowPress,
     onAddAddress,
     onEditAddress,
+    onCloseEditAddress,
+    onSaveAddress,
+    onSetDefaultAddress,
     onBookingPress,
     onTrackService,
     onQuickAction,
@@ -118,5 +170,8 @@ export function useProfile(onNavigateToTrack?: () => void): ProfileState & Profi
     onLogoutConfirm,
     onLogoutCancel,
     onToggleBiometric,
+    editingAddressId,
+    addresses,
+    onUpdateName,
   ]);
 }

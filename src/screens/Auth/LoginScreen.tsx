@@ -1,6 +1,6 @@
 import React, { memo, useState, useCallback } from 'react';
 import {
-  View, Text, TextInput, Pressable, ActivityIndicator, ScrollView, StatusBar, StyleSheet, Image
+  View, Text, TextInput, Pressable, ActivityIndicator, StatusBar, StyleSheet, Image, KeyboardAvoidingView, Platform
 } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
@@ -85,55 +85,6 @@ function AppleIcon() {
   );
 }
 
-// ─── Service icons (SVG line icons, black) ────────────────────────────────────
-function SvcIcon({ type }: { type: string }) {
-  const base = { width: 26, height: 26, viewBox: '0 0 24 24', fill: 'none' as const,
-    stroke: INK, strokeWidth: '1.6', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
-  switch (type) {
-    case 'ac':  return <Svg {...base}><Path d="M2 12h20M12 2v20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07" /></Svg>;
-    case 'tv':  return <Svg {...base}><Rect x="2" y="7" width="20" height="13" rx="2" /><Path d="M8 7V4l4-2 4 2v3" /></Svg>;
-    case 'wm':  return <Svg {...base}><Rect x="2" y="2" width="20" height="20" rx="2" /><Circle cx="12" cy="12" r="4" /><Circle cx="16" cy="6" r="1" fill={INK} /></Svg>;
-    case 'fr':  return <Svg {...base}><Rect x="4" y="2" width="16" height="20" rx="2" /><Path d="M4 10h16" /></Svg>;
-    default:    return <Svg {...base}><Circle cx="12" cy="12" r="9" /><Path d="M12 8v4l2 2" /></Svg>;
-  }
-}
-
-// ─── Popular services strip ───────────────────────────────────────────────────
-const SERVICES = [
-  { key: 'ac', label: 'AC Repair' },
-  { key: 'tv', label: 'TV Repair' },
-  { key: 'wm', label: 'Washing\nMachine Repair' },
-  { key: 'fr', label: 'Refrigerator\nRepair' },
-  { key: 'more', label: '& More' },
-] as const;
-
-function PopularServices() {
-  return (
-    <View style={ps.wrap}>
-      <Text style={ps.title}>Popular Services</Text>
-      <View style={ps.row}>
-        {SERVICES.map(svc => (
-          <View key={svc.key} style={ps.item}>
-            <View style={ps.iconBox}>
-              <SvcIcon type={svc.key} />
-            </View>
-            <Text style={ps.label}>{svc.label}</Text>
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-const ps = StyleSheet.create({
-  wrap: { backgroundColor: Brand.white, paddingHorizontal: 12, paddingVertical: Spacing.base },
-  title: { ...Typography.smallMedium, color: Brand.textSecondary, textAlign: 'center', marginBottom: Spacing.md, fontWeight: '600' as const },
-  row: { flexDirection: 'row', justifyContent: 'space-between' },
-  item: { alignItems: 'center', flex: 1, gap: 6 },
-  iconBox: { width: 44, height: 44, borderRadius: Radius.md, backgroundColor: Brand.surface, alignItems: 'center', justifyContent: 'center' },
-  label: { fontSize: 10, color: Brand.textSecondary, textAlign: 'center', lineHeight: 14 },
-});
-
 // ─── LoginScreen ─────────────────────────────────────────────────────────────
 export const LoginScreen = memo(function LoginScreen() {
   const insets = useSafeAreaInsets();
@@ -186,13 +137,11 @@ export const LoginScreen = memo(function LoginScreen() {
     <View style={s.root}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
 
-      <ScrollView
-        style={s.scroll}
-        contentContainerStyle={{ flexGrow: 1 }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}>
+      <KeyboardAvoidingView
+        style={s.keyboardView}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
 
-        <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
+        <View style={s.inner}>
           {/* ── Background image (top ~42% of screen) ────────────────── */}
           <View style={s.bgWrap}>
           <Image
@@ -289,12 +238,9 @@ export const LoginScreen = memo(function LoginScreen() {
             <Text style={s.privacyText}>We never share your personal details</Text>
           </View>
         </View>
+      </View>
 
-          {/* ── Popular services ─────────────────────────────────────── */}
-          <PopularServices />
-        </View>
-
-        {/* ── Trust footer bar ─────────────────────────────────────── */}
+      {/* ── Trust footer bar ─────────────────────────────────────── */}
         <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>
           <View style={s.footerLeft}>
             <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
@@ -314,17 +260,18 @@ export const LoginScreen = memo(function LoginScreen() {
           </View>
         </View>
 
-      </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 });
 
 const s = StyleSheet.create({
   root:   { flex: 1, backgroundColor: INK },
-  scroll: { flex: 1 },
+  keyboardView: { flex: 1 },
+  inner: { flex: 1, backgroundColor: '#FFFFFF', display: 'flex', flexDirection: 'column' },
 
   // Background image
-  bgWrap:  { width: '100%', aspectRatio: 1672 / 941, position: 'relative' },
+  bgWrap:  { width: '100%', height: '35%', minHeight: 120, position: 'relative', overflow: 'hidden' },
   bgImage: { width: '100%', height: '100%' },
   helpBtn: {
     position: 'absolute', right: 16,
@@ -336,6 +283,7 @@ const s = StyleSheet.create({
 
   // White card
   card: {
+    flex: 1, // Take up remaining vertical space
     backgroundColor: Brand.white,
     borderTopLeftRadius: 24, borderTopRightRadius: 24,
     marginTop: -24,

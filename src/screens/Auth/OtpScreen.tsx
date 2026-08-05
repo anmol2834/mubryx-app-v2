@@ -7,11 +7,11 @@ import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     Animated,
+    Image,
     KeyboardAvoidingView,
     Modal,
     Platform,
     Pressable,
-    ScrollView,
     StatusBar,
     StyleSheet,
     Text,
@@ -61,8 +61,16 @@ function ArrowLeft() {
 function ArrowRight() {
   return (
     <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-      <Path d="M5 12h14M12 5l7 7-7 7"
-        stroke={Brand.white} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M5 12h14M12 5l7 7-7 7" stroke={Brand.white} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+function HeadphoneIcon() {
+  return (
+    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+      <Path d="M3 18v-6a9 9 0 0 1 18 0v6" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
@@ -399,41 +407,14 @@ export const OtpScreen = memo(function OtpScreen() {
     }, 1000);
   }, []);
 
-  const handleChange = useCallback((text: string, index: number) => {
+  const handleChange = useCallback((text: string) => {
     setError('');
     setIsSuccess(false);
-    if (text.length === OTP_LENGTH && /^\d+$/.test(text)) {
-      const newDigits = text.split('');
-      setDigits(newDigits);
-      inputRefs.current[OTP_LENGTH - 1]?.focus();
-      setFocusedIndex(OTP_LENGTH - 1);
-      return;
-    }
-    const digit = text.replace(/\D/g, '').slice(-1);
-    const newDigits = [...digits];
-    newDigits[index] = digit;
+    const cleaned = text.replace(/\D/g, '').slice(0, OTP_LENGTH);
+    const newDigits = cleaned.split('').concat(Array(OTP_LENGTH - cleaned.length).fill(''));
     setDigits(newDigits);
-    if (digit && index < OTP_LENGTH - 1) {
-      inputRefs.current[index + 1]?.focus();
-      setFocusedIndex(index + 1);
-    }
-  }, [digits]);
-
-  const handleKeyPress = useCallback((key: string, index: number) => {
-    if (key === 'Backspace') {
-      setError('');
-      const newDigits = [...digits];
-      if (newDigits[index]) {
-        newDigits[index] = '';
-        setDigits(newDigits);
-      } else if (index > 0) {
-        newDigits[index - 1] = '';
-        setDigits(newDigits);
-        inputRefs.current[index - 1]?.focus();
-        setFocusedIndex(index - 1);
-      }
-    }
-  }, [digits]);
+    setFocusedIndex(cleaned.length < OTP_LENGTH ? cleaned.length : OTP_LENGTH - 1);
+  }, []);
 
   const handleVerify = useCallback(async () => {
     const otp = digits.join('');
@@ -488,40 +469,34 @@ export const OtpScreen = memo(function OtpScreen() {
       <StatusBar barStyle="dark-content" backgroundColor={Brand.offWhite} />
 
       <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView
-          contentContainerStyle={[
-            s.scroll,
-            { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 40 },
-          ]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}>
+        style={s.keyboardView}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <View style={s.inner}>
+          
+          {/* ── Background image (top ~35% of screen) ────────────────── */}
+          <View style={s.bgWrap}>
+            <Image source={require('@/assets/images/login-bg image.png')} style={s.bgImage} resizeMode="cover" />
+            <Pressable style={[s.backBtnIcon, { top: insets.top + 10 }]} onPress={() => router.back()} hitSlop={12}>
+              <ArrowLeft />
+            </Pressable>
+            <View style={[s.helpBtn, { top: insets.top + 10 }]}>
+              <HeadphoneIcon />
+              <Text style={s.helpText}>Help</Text>
+            </View>
+          </View>
 
-          {/* Back */}
-          <Pressable style={s.backBtn} onPress={() => router.back()} hitSlop={12}>
-            <ArrowLeft />
-          </Pressable>
-
-          {/* Hero */}
-          <AnimatedRN.View entering={FadeInDown.duration(600).springify()} style={s.hero}>
-            <LinearGradient
-              colors={['#111111', '#333333']}
-              start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-              style={s.shieldBadge}>
-              <ShieldIcon />
-            </LinearGradient>
-            <Text style={s.brand}>Mubryx</Text>
-            <View style={s.decorLine} />
-          </AnimatedRN.View>
-
-          {/* Card */}
-          <AnimatedRN.View entering={FadeInUp.delay(200).duration(600).springify()} style={s.card}>
-            <Text style={s.heading}>Verify OTP</Text>
-            <Text style={s.subheading}>
-              Enter the 6-digit OTP sent to{'\n'}
-              <Text style={s.phoneHighlight}>+91 {maskPhone(pendingPhone)}</Text>
-            </Text>
+          {/* ── White card ───────────────────────────────────────────── */}
+          <View style={s.card}>
+            <View style={s.cardHeaderRow}>
+              <View>
+                <Text style={s.cardTitle}>Verify OTP</Text>
+                <Text style={s.cardSubtitle}>Enter the 6-digit OTP sent to{'\n'}<Text style={s.phoneHighlight}>+91 {maskPhone(pendingPhone)}</Text></Text>
+              </View>
+              <View style={s.secureBadge}>
+                <ShieldIcon />
+                <Text style={s.secureText}>Secure Login</Text>
+              </View>
+            </View>
 
             {!!devOtp && (
               <View style={s.devOtpBanner}>
@@ -533,66 +508,56 @@ export const OtpScreen = memo(function OtpScreen() {
             <View style={s.otpContainer}>
               <View style={s.otpRow}>
                 {digits.map((d, i) => (
-                  <OtpBox
-                    key={i}
-                    value={d}
-                    isFocused={focusedIndex === i}
-                    hasError={!!error}
-                    isSuccess={isSuccess}
-                  />
+                  <OtpBox key={i} value={d} isFocused={focusedIndex === i} hasError={!!error} isSuccess={isSuccess} />
                 ))}
               </View>
-              {/* Invisible inputs */}
-              <View style={[StyleSheet.absoluteFill, s.hiddenInputs]}>
-                {digits.map((_, i) => (
-                  <TextInput
-                    key={i}
-                    ref={(r) => { inputRefs.current[i] = r; }}
-                    style={s.hiddenInput}
-                    keyboardType="number-pad"
-                    maxLength={i === 0 ? OTP_LENGTH : 1}
-                    value={digits[i]}
-                    onChangeText={(t) => handleChange(t, i)}
-                    onKeyPress={({ nativeEvent }) => handleKeyPress(nativeEvent.key, i)}
-                    onFocus={() => setFocusedIndex(i)}
-                    caretHidden
-                    selectTextOnFocus
-                    textContentType="oneTimeCode"
-                  />
-                ))}
+              
+              {/* Single Invisible Input for perfect one-click keyboard opening */}
+              <View style={[StyleSheet.absoluteFill, { zIndex: 10 }]}>
+                <TextInput
+                  ref={(r) => { inputRefs.current[0] = r; }}
+                  style={s.hiddenSingleInput}
+                  keyboardType="number-pad"
+                  maxLength={OTP_LENGTH}
+                  value={digits.join('').replace(/ /g, '')}
+                  onChangeText={handleChange}
+                  onFocus={() => {
+                    const len = digits.join('').trim().length;
+                    setFocusedIndex(len < OTP_LENGTH ? len : OTP_LENGTH - 1);
+                  }}
+                  caretHidden
+                  autoFocus
+                  textContentType="oneTimeCode"
+                />
               </View>
             </View>
 
-            {/* Error */}
             {!!error && (
               <AnimatedRN.View entering={FadeInDown.duration(300)} style={s.errorWrap}>
                 <Text style={s.errorText}>{typeof error === 'string' ? error : (error as any)?.message || String(error)}</Text>
               </AnimatedRN.View>
             )}
 
-            {/* Success */}
             {isSuccess && (
               <AnimatedRN.View entering={FadeInDown.duration(300)} style={s.successWrap}>
                 <Text style={s.successText}>✓  OTP Verified!</Text>
               </AnimatedRN.View>
             )}
 
-            {/* Verify button */}
             <Pressable
               onPress={handleVerify}
               disabled={loading || isSuccess}
-              style={[s.btnWrap, (loading || isSuccess) && { opacity: 0.8 }]}>
-              <LinearGradient
-                colors={isSuccess ? [Brand.success, Brand.success] : ['#111111', '#333333']}
-                start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-                style={s.btn}>
-                {loading
-                  ? <ActivityIndicator color={Brand.white} />
-                  : <Text style={s.btnText}>{isSuccess ? '✓  Verified' : 'Verify OTP'}</Text>}
-              </LinearGradient>
+              style={[s.otpBtn, (loading || isSuccess) && { opacity: 0.8 }]}>
+              {loading
+                ? <ActivityIndicator color="#fff" />
+                : (
+                  <>
+                    <Text style={s.otpBtnText}>{isSuccess ? '✓  Verified' : 'Verify OTP'}</Text>
+                    {!isSuccess && <View style={s.otpBtnArrow}><ArrowRight /></View>}
+                  </>
+                )}
             </Pressable>
 
-            {/* Resend */}
             <View style={s.resendRow}>
               {timer > 0 ? (
                 <View style={s.timerWrap}>
@@ -607,15 +572,28 @@ export const OtpScreen = memo(function OtpScreen() {
                 </Pressable>
               )}
             </View>
+          </View>
+        </View>
 
-            {/* Security note */}
-            <View style={s.securityNote}>
-              <Text style={s.securityText}>
-                🔒  Your OTP is sent via SMS to your registered mobile number.
-              </Text>
+        {/* ── Trust footer bar ─────────────────────────────────────── */}
+        <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>
+          <View style={s.footerLeft}>
+            <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+              <Path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" fill="rgba(255,255,255,0.15)" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" />
+              <Path d="M9 12l2 2 4-4" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+            </Svg>
+            <View>
+              <Text style={s.footerTitle}>Trusted by thousands of homes</Text>
+              <Text style={s.footerSub}>Quick · Reliable · Professional</Text>
             </View>
-          </AnimatedRN.View>
-        </ScrollView>
+          </View>
+          <View style={s.footerRight}>
+            <View style={s.customerBadge}>
+              <Text style={s.customerCount}>5K+</Text>
+            </View>
+            <Text style={s.customerLabel}>Happy{'\n'}Customers</Text>
+          </View>
+        </View>
       </KeyboardAvoidingView>
 
       {/* Name toaster — slides from top, shown only for new users */}
@@ -627,51 +605,63 @@ export const OtpScreen = memo(function OtpScreen() {
 const BOX_SIZE = 46;
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Brand.offWhite },
-  scroll: { flexGrow: 1, paddingHorizontal: Spacing.screen },
+  root:   { flex: 1, backgroundColor: INK },
+  keyboardView: { flex: 1 },
+  inner: { flex: 1, backgroundColor: '#FFFFFF', display: 'flex', flexDirection: 'column' },
 
-  backBtn: {
-    width: 40, height: 40, borderRadius: Radius.sm,
+  // Background image
+  bgWrap:  { width: '100%', height: '35%', minHeight: 120, position: 'relative', overflow: 'hidden' },
+  bgImage: { width: '100%', height: '100%' },
+  helpBtn: {
+    position: 'absolute', right: 16,
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: INK, paddingHorizontal: 14, paddingVertical: 8,
+    borderRadius: Radius.full,
+  },
+  helpText: { color: '#fff', fontSize: 13, fontWeight: '600' as const },
+  backBtnIcon: {
+    position: 'absolute', left: 16,
+    width: 36, height: 36, borderRadius: 18,
     backgroundColor: Brand.white, alignItems: 'center', justifyContent: 'center',
-    marginBottom: 16, ...Shadow.sm,
+    ...Shadow.sm,
   },
 
-  hero: { alignItems: 'center', marginBottom: 28 },
-  shieldBadge: {
-    width: 76, height: 76, borderRadius: 24,
-    alignItems: 'center', justifyContent: 'center',
-    marginBottom: 14, ...Shadow.lg,
-  },
-  brand: { fontSize: 30, fontWeight: '800', color: Brand.textPrimary, letterSpacing: -0.5 },
-  decorLine: { marginTop: 12, width: 40, height: 3, borderRadius: Radius.full, backgroundColor: '#111111' },
-
+  // White card
   card: {
-    backgroundColor: Brand.white, borderRadius: Radius.xl,
-    padding: Spacing.xl, ...Shadow.card,
+    flex: 1, 
+    backgroundColor: Brand.white,
+    borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    marginTop: -24,
+    paddingHorizontal: Spacing.screen,
+    paddingTop: Spacing.xl,
+    paddingBottom: Spacing.base,
+    ...Shadow.card,
   },
-  heading: { ...Typography.h1, color: Brand.textPrimary, marginBottom: 8 },
-  subheading: { ...Typography.body, color: Brand.textSecondary, marginBottom: 28, lineHeight: 24 },
-  phoneHighlight: { color: Brand.textPrimary, fontWeight: '700' },
+  cardHeaderRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: Spacing.lg },
+  cardTitle:    { fontSize: 20, fontWeight: '800' as const, color: INK, letterSpacing: -0.3 },
+  cardSubtitle: { ...Typography.small, color: Brand.textSecondary, marginTop: 3 },
+  secureBadge:  { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 2 },
+  secureText:   { fontSize: 11, fontWeight: '600' as const, color: INK },
+  phoneHighlight: { color: INK, fontWeight: '700' },
 
-  otpContainer: { position: 'relative', marginBottom: 16 },
+  otpContainer: { position: 'relative', marginBottom: 16, marginTop: 10 },
   otpRow: { flexDirection: 'row', justifyContent: 'space-between' },
   otpBox: {
     width: BOX_SIZE, height: BOX_SIZE + 10,
     borderRadius: Radius.md, borderWidth: 1.5,
-    borderColor: Brand.border, backgroundColor: Brand.offWhite,
+    borderColor: '#E5E5E5', backgroundColor: Brand.white,
     alignItems: 'center', justifyContent: 'center',
   },
-  otpBoxFocused:  { borderColor: '#111111', backgroundColor: Brand.white, ...Shadow.sm },
-  otpBoxFilled:   { borderColor: '#111111', backgroundColor: Brand.white },
+  otpBoxFocused:  { borderColor: INK, ...Shadow.sm },
+  otpBoxFilled:   { borderColor: INK },
   otpBoxError:    { borderColor: Brand.error, backgroundColor: Brand.errorSoft },
   otpBoxSuccess:  { borderColor: Brand.success, backgroundColor: Brand.successSoft },
-  otpDigit:       { fontSize: 22, fontWeight: '700', color: Brand.textPrimary },
+  otpDigit:       { fontSize: 22, fontWeight: '700', color: INK },
   otpDigitError:  { color: Brand.error },
   otpDigitSuccess:{ color: Brand.success },
-  otpDot:         { width: 6, height: 6, borderRadius: 3, backgroundColor: Brand.border },
+  otpDot:         { width: 6, height: 6, borderRadius: 3, backgroundColor: '#E5E5E5' },
 
-  hiddenInputs: { flexDirection: 'row', justifyContent: 'space-between' },
-  hiddenInput:  { width: BOX_SIZE, height: BOX_SIZE + 10, opacity: 0 },
+  hiddenSingleInput:  { flex: 1, opacity: 0, color: 'transparent', width: '100%', height: '100%' },
 
   errorWrap: {
     backgroundColor: Brand.errorSoft, borderRadius: Radius.sm,
@@ -685,22 +675,22 @@ const s = StyleSheet.create({
   },
   successText: { ...Typography.smallMedium, color: Brand.success, textAlign: 'center', fontWeight: '600' },
 
-  btnWrap: { borderRadius: Radius.full, overflow: 'hidden', ...Shadow.md },
-  btn:     { paddingVertical: 16, alignItems: 'center', borderRadius: Radius.full },
-  btnText: { color: Brand.white, fontSize: 16, fontWeight: '700', letterSpacing: 0.3 },
+  // OTP button — black
+  otpBtn: {
+    marginTop: 20, backgroundColor: INK,
+    borderRadius: Radius.full, paddingVertical: 16,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+    ...Shadow.md,
+  },
+  otpBtnText:  { color: '#fff', fontSize: 16, fontWeight: '700' as const, letterSpacing: 0.3 },
+  otpBtnArrow: { width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
 
-  resendRow:   { alignItems: 'center', marginTop: 20 },
+  resendRow:   { alignItems: 'center', marginTop: 24 },
   timerWrap:   { flexDirection: 'row', alignItems: 'center' },
   timerLabel:  { ...Typography.small, color: Brand.textMuted },
-  timerCount:  { ...Typography.smallMedium, color: '#111111', fontWeight: '700' },
-  resendLink:  { ...Typography.bodyMedium, color: '#111111', fontWeight: '700' },
+  timerCount:  { ...Typography.smallMedium, color: INK, fontWeight: '700' },
+  resendLink:  { ...Typography.bodyMedium, color: INK, fontWeight: '700' },
 
-  securityNote: {
-    marginTop: 20, paddingVertical: 10, paddingHorizontal: 14,
-    backgroundColor: Brand.surface, borderRadius: Radius.sm,
-    borderWidth: 1, borderColor: Brand.borderLight,
-  },
-  securityText: { ...Typography.caption, color: Brand.textSecondary, textAlign: 'center', lineHeight: 18 },
   devOtpBanner: {
     backgroundColor: '#FEF3C7', borderRadius: Radius.sm,
     paddingVertical: 8, paddingHorizontal: 12, marginBottom: 16,
@@ -708,4 +698,14 @@ const s = StyleSheet.create({
   },
   devOtpText: { fontSize: 13, color: '#92400E', fontWeight: '600' },
   devOtpCode: { fontSize: 14, color: '#78350F', fontWeight: '800', letterSpacing: 2 },
+
+  // Trust footer
+  footer: { backgroundColor: INK, paddingHorizontal: Spacing.screen, paddingTop: Spacing.base, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  footerLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, flex: 1 },
+  footerTitle: { color: '#fff', fontSize: 13, fontWeight: '700' as const },
+  footerSub:   { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 2 },
+  footerRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  customerBadge: { backgroundColor: '#FBBF24', paddingHorizontal: 6, paddingVertical: 2, borderRadius: Radius.full },
+  customerCount: { fontSize: 10, fontWeight: '800' as const, color: INK },
+  customerLabel: { fontSize: 10, color: 'rgba(255,255,255,0.8)', lineHeight: 14 },
 });

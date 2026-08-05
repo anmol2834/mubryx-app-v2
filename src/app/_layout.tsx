@@ -10,6 +10,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
+
 SplashScreen.preventAutoHideAsync();
 
 function AuthenticatedLocationModal() {
@@ -21,21 +23,23 @@ function AuthenticatedLocationModal() {
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <GluestackUIProvider mode="light">
-        <AuthProvider>
-          <LocationProvider>
-            <CartProvider>
-              <AnimatedSplashOverlay />
-              <Stack screenOptions={{ headerShown: false }}>
-                <Stack.Screen name="login" />
-                <Stack.Screen name="otp" />
-                <Stack.Screen name="index" />
-              </Stack>
-              <AuthenticatedLocationModal />
-            </CartProvider>
-          </LocationProvider>
-        </AuthProvider>
-      </GluestackUIProvider>
+      <BottomSheetModalProvider>
+        <GluestackUIProvider mode="light">
+          <AuthProvider>
+            <LocationProvider>
+              <CartProvider>
+                <AnimatedSplashOverlay />
+                <Stack screenOptions={{ headerShown: false }}>
+                  <Stack.Screen name="login" />
+                  <Stack.Screen name="otp" />
+                  <Stack.Screen name="index" />
+                </Stack>
+                <AuthenticatedLocationModal />
+              </CartProvider>
+            </LocationProvider>
+          </AuthProvider>
+        </GluestackUIProvider>
+      </BottomSheetModalProvider>
     </GestureHandlerRootView>
   );
 }

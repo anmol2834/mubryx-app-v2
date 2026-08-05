@@ -2,7 +2,10 @@ import { Brand } from '@/constants/brand';
 import { memo } from 'react';
 import { ScrollView, StatusBar, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { BottomSheetModal } from '@gorhom/bottom-sheet';
+import { useEffect, useRef, useCallback } from 'react';
 import { AddressesSection } from './components/AddressesSection';
+import { AddressEditModal } from './components/AddressEditModal';
 //import { BookingsSection } from './components/BookingsSection';
 import { LogoutSection } from './components/LogoutSection';
 import { ProfileHero } from './components/ProfileHero';
@@ -23,6 +26,22 @@ interface Props {
 export const ProfileScreen = memo(function ProfileScreen({ onNavigateToTrack }: Props) {
   const insets = useSafeAreaInsets();
   const profile = useProfile(onNavigateToTrack);
+  const bottomSheetRef = useRef<BottomSheetModal>(null);
+
+  const handleEditAddress = useCallback((id: string) => {
+    profile.onEditAddress(id);
+    // Give React a tiny tick to update the editingAddress state before opening
+    setTimeout(() => {
+      bottomSheetRef.current?.present();
+    }, 50);
+  }, [profile.onEditAddress]);
+
+  const handleSaveAddress = useCallback((updatedAddress: any) => {
+    bottomSheetRef.current?.dismiss();
+    profile.onSaveAddress(updatedAddress);
+  }, [profile.onSaveAddress]);
+
+  const editingAddress = profile.addresses.find(a => a.id === profile.editingAddressId) || null;
 
   return (
     <View style={[s.root, { paddingTop: insets.top }]}>
@@ -62,8 +81,7 @@ export const ProfileScreen = memo(function ProfileScreen({ onNavigateToTrack }: 
 
         <AddressesSection
           addresses={profile.addresses}
-          onAdd={profile.onAddAddress}
-          onEdit={profile.onEditAddress}
+          onEdit={handleEditAddress}
         />
 
         <Divider />
@@ -74,6 +92,7 @@ export const ProfileScreen = memo(function ProfileScreen({ onNavigateToTrack }: 
           biometricEnabled={profile.biometricEnabled}
           onToggleBiometric={profile.onToggleBiometric}
           user={profile.user}
+          onUpdateName={profile.onUpdateName}
         />
 
         <LogoutSection
@@ -84,6 +103,13 @@ export const ProfileScreen = memo(function ProfileScreen({ onNavigateToTrack }: 
         />
 
       </ScrollView>
+
+      <AddressEditModal
+        ref={bottomSheetRef}
+        address={editingAddress}
+        onSave={handleSaveAddress}
+        onClose={profile.onCloseEditAddress}
+      />
     </View>
   );
 });

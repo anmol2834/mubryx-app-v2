@@ -1,6 +1,6 @@
-import { Brand, Radius, Spacing, Typography } from '@/constants/brand';
-import { memo, useCallback } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
+import { memo, useCallback, useState, useRef, useEffect } from 'react';
+import { Animated, Easing, Keyboard, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Path, Polyline, Rect } from 'react-native-svg';
 import { type SettingsSection, type UserProfile } from '../constants';
 
@@ -41,10 +41,119 @@ interface RowProps {
   onToggleBiometric: () => void;
   isLast: boolean;
   user?: UserProfile;
+  onUpdateName?: (name: string) => void;
 }
 
-const SettingsRow = memo(function SettingsRow({ row, onPress, biometricEnabled, onToggleBiometric, isLast, user }: RowProps) {
-  const handlePress = useCallback(() => onPress(row.id), [row.id, onPress]);
+const SettingsRow = memo(function SettingsRow({ row, onPress, biometricEnabled, onToggleBiometric, isLast, user, onUpdateName }: RowProps) {
+  const handlePress = useCallback(() => {
+    if (row.id === 'edit_profile') {
+      startEditing();
+    } else {
+      onPress(row.id);
+    }
+  }, [row.id, onPress]);
+
+  // Animation State
+  const [isEditing, setIsEditing] = useState(false);
+  const [tempName, setTempName] = useState(user?.name || '');
+  
+  const animValue = useRef(new Animated.Value(0)).current;
+
+  // Sync tempName when user changes
+  useEffect(() => {
+    if (user?.name) setTempName(user.name);
+  }, [user?.name]);
+
+  const inputRef = useRef<TextInput>(null);
+
+  const startEditing = () => {
+    setIsEditing(true);
+    Animated.timing(animValue, {
+      toValue: 1,
+      duration: 300,
+      easing: Easing.bezier(0.25, 0.1, 0.25, 1),
+      useNativeDriver: true,
+    }).start();
+    
+    // Focus keyboard smoothly after animation begins
+    setTimeout(() => {
+      inputRef.current?.focus();
+    }, 100);
+  };
+
+  const closeEditing = () => {
+    Keyboard.dismiss();
+    Animated.timing(animValue, {
+      toValue: 0,
+      duration: 300,
+      easing: Easing.bezier(0.25, 0.1, 0.25, 1),
+      useNativeDriver: true,
+    }).start(() => setIsEditing(false));
+  };
+
+  const handleSave = () => {
+    if (tempName.trim()) {
+      onUpdateName?.(tempName.trim());
+    } else {
+      // Revert if empty
+      setTempName(user?.name || '');
+    }
+    closeEditing();
+  };
+
+  // Interpolations
+  const normalTranslateX = animValue.interpolate({ inputRange: [0, 1], outputRange: [0, 50] });
+  const normalOpacity = animValue.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
+  const editTranslateX = animValue.interpolate({ inputRange: [0, 1], outputRange: [-50, 0] });
+  const editOpacity = animValue.interpolate({ inputRange: [0, 1], outputRange: [0, 1] });
+
+  // If this is the edit profile row, we render a custom container
+  if (row.id === 'edit_profile') {
+    return (
+      <View style={styles.editRowWrapper}>
+        <Animated.View 
+          pointerEvents={isEditing ? 'auto' : 'none'}
+          style={[StyleSheet.absoluteFill, styles.row, styles.editInputContainer, { opacity: editOpacity, transform: [{ translateX: editTranslateX }] }]}
+        >
+          <View style={[styles.rowIcon, { backgroundColor: row.iconBg }]}>
+            <SettingIcon type={row.iconType} color={row.iconColor} />
+          </View>
+          <TextInput
+            ref={inputRef}
+            style={styles.editInput}
+            value={tempName}
+            onChangeText={setTempName}
+            placeholder="Enter your name"
+            placeholderTextColor={Brand.textMuted}
+            onSubmitEditing={handleSave}
+            returnKeyType="done"
+          />
+          <Pressable style={styles.editSaveBtn} onPress={handleSave}>
+            <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+              <Path d="M5 12h14M12 5l7 7-7 7" stroke={Brand.white} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+            </Svg>
+          </Pressable>
+        </Animated.View>
+
+        <Animated.View style={{ opacity: normalOpacity, transform: [{ translateX: normalTranslateX }] }} pointerEvents={isEditing ? 'none' : 'auto'}>
+          <Pressable
+            style={styles.row}
+            onPress={handlePress}
+            android_ripple={{ color: Brand.surface, borderless: false }}>
+            <View style={[styles.rowIcon, { backgroundColor: row.iconBg }]}>
+              <SettingIcon type={row.iconType} color={row.iconColor} />
+            </View>
+            <View style={styles.rowTexts}>
+              <Text style={[styles.rowLabel, row.danger && styles.dangerText]}>{row.label}</Text>
+              <Text style={styles.rowSub} numberOfLines={1}>{user?.name || 'Name, photo, bio'}</Text>
+            </View>
+            <ChevronRight />
+          </Pressable>
+        </Animated.View>
+        {!isLast && <View style={styles.rowDivider} />}
+      </View>
+    );
+  }
 
   return (
     <>
@@ -88,9 +197,10 @@ interface Props {
   biometricEnabled: boolean;
   onToggleBiometric: () => void;
   user?: UserProfile;
+  onUpdateName?: (name: string) => void;
 }
 
-export const SettingsList = memo(function SettingsList({ sections, onRowPress, biometricEnabled, onToggleBiometric, user }: Props) {
+export const SettingsList = memo(function SettingsList({ sections, onRowPress, biometricEnabled, onToggleBiometric, user, onUpdateName }: Props) {
   return (
     <View style={styles.container}>
       {sections.map((section) => (
@@ -106,6 +216,7 @@ export const SettingsList = memo(function SettingsList({ sections, onRowPress, b
                 onToggleBiometric={onToggleBiometric}
                 isLast={idx === section.rows.length - 1}
                 user={user}
+                onUpdateName={onUpdateName}
               />
             ))}
           </View>
@@ -169,4 +280,33 @@ const styles = StyleSheet.create({
     backgroundColor: Brand.borderLight,
     marginLeft: Spacing.base + 36 + Spacing.md,
   },
+  editRowWrapper: {
+    position: 'relative',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  editInputContainer: {
+    backgroundColor: Brand.white,
+    zIndex: 10,
+  },
+  editInput: {
+    flex: 1,
+    ...Typography.bodyMedium,
+    color: Brand.textPrimary,
+    backgroundColor: Brand.offWhite,
+    height: 40,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Brand.border,
+  },
+  editSaveBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: Radius.md,
+    backgroundColor: Brand.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Shadow.sm,
+  }
 });
