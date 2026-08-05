@@ -1,5 +1,6 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
 import { useAuth } from '@/context/AuthContext';
+import { useLocation } from '@/context/LocationContext';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
@@ -345,6 +346,7 @@ const ns = StyleSheet.create({
 export const OtpScreen = memo(function OtpScreen() {
   const insets = useSafeAreaInsets();
   const { pendingPhone, devOtp, verifyOtp, sendOtp, completeRegistration } = useAuth();
+  const { openSearchModal, address } = useLocation();
   const router = useRouter();
 
   const [showNameToaster, setShowNameToaster] = useState(false);
@@ -454,8 +456,9 @@ export const OtpScreen = memo(function OtpScreen() {
       setTimeout(() => setShowNameToaster(true), 300);
     } else {
       router.replace('/');
+      setTimeout(() => openSearchModal(), 400);
     }
-  }, [digits, verifyOtp]);
+  }, [digits, verifyOtp, router, openSearchModal]);
 
   const handleResend = useCallback(async () => {
     if (timer > 0 || !pendingPhone) return;
@@ -475,7 +478,8 @@ export const OtpScreen = memo(function OtpScreen() {
       throw new Error(res.error || 'Failed to save full name.');
     }
     router.replace('/');
-  }, [completeRegistration, router]);
+    setTimeout(() => openSearchModal(), 400);
+  }, [completeRegistration, router, openSearchModal]);
 
   const timerLabel = `${String(Math.floor(timer / 60)).padStart(2, '0')}:${String(timer % 60).padStart(2, '0')}`;
 

@@ -224,14 +224,12 @@ export const LocationSearchModal = memo(function LocationSearchModal() {
     await setLocationFromSearch(item.coordinates, item.address);
   }, [setLocationFromSearch]);
 
-  if (!showSearchModal) return null;
-
   const showPredictions = query.trim().length > 0;
   const showRecents = !query.trim() && recentLocations.length > 0;
 
   return (
     <Modal
-      visible
+      visible={showSearchModal}
       transparent={false}
       animationType="slide"
       statusBarTranslucent

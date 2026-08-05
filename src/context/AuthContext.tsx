@@ -95,6 +95,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       Storage.removeItem(AUTH_USER_KEY),
       Storage.removeItem(ACCESS_TOKEN_KEY),
       Storage.removeItem(REFRESH_TOKEN_KEY),
+      Storage.removeItem('mubryx_saved_location'),
     ]);
     setPendingPhone('');
     setDevOtp(null);
@@ -232,8 +233,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return { ok: false, error: 'User profile missing from verification response.' };
     }
 
-    // Check if default placeholder user name was returned
-    const isNew = !bUser.fullName || bUser.fullName === 'User' || bUser.fullName.trim() === '';
+    // Check if backend returned isNewUser flag, fallback to name check
+    const isNew = authPayload?.isNewUser ?? (!bUser.fullName || bUser.fullName === 'User' || bUser.fullName.trim() === '');
 
     await saveSession(bUser, { accessToken, refreshToken });
 

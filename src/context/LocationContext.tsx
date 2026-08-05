@@ -12,6 +12,7 @@ import {
     type PermissionStatus,
     type RecentLocation,
 } from '@/services/locationService';
+import { useAuth } from './AuthContext';
 import React, {
     createContext,
     memo,
@@ -48,7 +49,8 @@ type LocationAction =
   | { type: 'RECENTS_UPDATED'; recents: RecentLocation[] }
   | { type: 'ACCEPT_MOVED'; coordinates: Coordinates; address: LocationAddress; recents: RecentLocation[] }
   | { type: 'DISMISS_MOVED' }
-  | { type: 'FETCHING_GPS' };
+  | { type: 'FETCHING_GPS' }
+  | { type: 'CLEAR_LOCATION' };
 
 const INITIAL: LocationState = {
   permissionStatus: 'undetermined',
@@ -124,6 +126,8 @@ function reducer(state: LocationState, action: LocationAction): LocationState {
       };
     case 'DISMISS_MOVED':
       return { ...state, showMovedBanner: false, pendingCoordinates: null, pendingAddress: null };
+    case 'CLEAR_LOCATION':
+      return { ...state, coordinates: null, address: null, recentLocations: [] };
     default:
       return state;
   }
@@ -151,12 +155,20 @@ export const LocationProvider = memo(function LocationProvider({
 }) {
   const [state, dispatch] = useReducer(reducer, INITIAL);
   const mountedRef = useRef(true);
+  const { user, isLoading } = useAuth();
 
   useEffect(() => {
     // Ensure mountedRef is true on mount and false on unmount
     mountedRef.current = true;
     return () => { mountedRef.current = false; };
   }, []);
+
+  useEffect(() => {
+    // If the user logs out, clear the location session data in memory.
+    if (!isLoading && !user && !state.isInitializing) {
+      dispatch({ type: 'CLEAR_LOCATION' });
+    }
+  }, [user, isLoading, state.isInitializing]);
 
   // ── Boot sequence ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -176,7 +188,7 @@ export const LocationProvider = memo(function LocationProvider({
         coordinates: persisted?.coordinates ?? null,
         address: persisted?.address ?? null,
         recents,
-        showSearchModal: !persisted,
+        showSearchModal: false,
       });
 
       // Silent background GPS — only when permission already granted

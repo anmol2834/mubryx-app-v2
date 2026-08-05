@@ -3,9 +3,9 @@ export const GPS_TIMEOUT_MS = 10000;
 export const GPS_MAX_AGE_MS = 5 * 60 * 1000; // 5 minutes — last-known cache window
 
 export const STORAGE_KEYS = {
-  SAVED_LOCATION: '@mubryx/saved_location',
-  RECENT_LOCATIONS: '@mubryx/recent_locations',
-  LOCATION_PERMISSION_ASKED: '@mubryx/location_permission_asked',
+  SAVED_LOCATION: 'mubryx_saved_location',
+  RECENT_LOCATIONS: 'mubryx_recent_locations',
+  LOCATION_PERMISSION_ASKED: 'mubryx_location_permission_asked',
 } as const;
 
 export const MAX_RECENT_LOCATIONS = 5;
