@@ -25,15 +25,15 @@ export interface ServiceDetailData {
 }
 
 export const MICROWAVE_SERVICES: ServiceDetailData = {
-  id: 'microwave',
-  title: 'Microwave Repair',
+  id: '8061ec11-b6df-471c-b63b-34cf191ac756',
+  title: 'Microwave Repair & Service',
   category: 'Kitchen Appliances',
   description: 'Expert microwave repair by certified technicians. All brands covered with genuine parts and 30-day service warranty.',
   image: require('@/assets/images/microwave-service.webp') as ImageSourcePropType,
   bgColor: '#FFF7EE',
   services: [
     {
-      id: 'mw-1',
+      id: '8061ec11-b6df-471c-b63b-34cf191ac756',
       name: 'Microwave Not Heating',
       description: 'Complete diagnosis of magnetron, capacitor, diode and high-voltage transformer. Restore full heating performance.',
       rating: '4.9', reviewCount: '3.2k', duration: '60–90 min',
@@ -43,7 +43,7 @@ export const MICROWAVE_SERVICES: ServiceDetailData = {
       image: require('@/assets/images/microwave-service.webp') as ImageSourcePropType,
     },
     {
-      id: 'mw-2',
+      id: 'c78d0dcb-36e7-4ba3-bdf0-fa4d7a4c2e04',
       name: 'Turntable Not Rotating',
       description: 'Inspection and replacement of turntable motor, coupling and glass plate. Ensures even cooking.',
       rating: '4.8', reviewCount: '1.8k', duration: '30–45 min',
@@ -52,7 +52,7 @@ export const MICROWAVE_SERVICES: ServiceDetailData = {
       image: require('@/assets/images/microwave-service.webp') as ImageSourcePropType,
     },
     {
-      id: 'mw-3',
+      id: 'e96c9004-f7dd-4713-99fe-caae70571bf5',
       name: 'Door Not Closing / Latch Issue',
       description: 'Door latch, hinge and interlock switch repair. Safety-first approach with genuine replacement parts.',
       rating: '4.7', reviewCount: '2.1k', duration: '45–60 min',
@@ -60,29 +60,11 @@ export const MICROWAVE_SERVICES: ServiceDetailData = {
       successHighlight: 'Safe door operation',
       image: require('@/assets/images/microwave-service.webp') as ImageSourcePropType,
     },
-    {
-      id: 'mw-4',
-      name: 'Display / Control Panel Issue',
-      description: 'Control board, membrane keypad and display module diagnosis and replacement for all brands.',
-      rating: '4.8', reviewCount: '1.4k', duration: '60–75 min',
-      price: 349, originalPrice: 499,
-      successHighlight: 'Full control restored',
-      image: require('@/assets/images/microwave-service.webp') as ImageSourcePropType,
-    },
-    {
-      id: 'mw-5',
-      name: 'Sparking / Burning Smell',
-      description: 'Thorough inspection for arcing, burnt waveguide cover, and faulty components. Safe to use after service.',
-      rating: '4.9', reviewCount: '980', duration: '45–60 min',
-      price: 279,
-      successHighlight: 'Safe & spark-free operation',
-      image: require('@/assets/images/microwave-service.webp') as ImageSourcePropType,
-    },
   ],
 };
 
 export const AC_SERVICES: ServiceDetailData = {
-  id: 'ac',
+  id: '6806ff24-4423-4b74-9ad6-d1789f6230c2',
   title: 'AC Service & Repair',
   category: 'Air Conditioning',
   description: 'Professional AC service by certified technicians. All brands, all types — split, window, cassette. 30-day warranty included.',
@@ -90,27 +72,27 @@ export const AC_SERVICES: ServiceDetailData = {
   bgColor: '#EEF6FF',
   services: [
     {
-      id: 'ac-1',
-      name: 'AC Not Cooling',
+      id: 'f87fd813-d00e-4010-8819-13d9df32ae16',
+      name: 'AC Gas Refill / Top Up',
       description: 'Gas refill, filter cleaning, coil inspection and full system checkup to restore optimal cooling.',
       rating: '4.9', reviewCount: '12.4k', duration: '60–90 min',
-      price: 499, originalPrice: 799,
+      price: 2499, originalPrice: 2799,
       successHighlight: 'Restore full cooling capacity',
       popular: true,
       image: require('@/assets/images/ac-service.webp') as ImageSourcePropType,
     },
     {
-      id: 'ac-2',
-      name: 'AC Service & Cleaning',
+      id: '6806ff24-4423-4b74-9ad6-d1789f6230c2',
+      name: 'Split AC Deep Foam Jet Service',
       description: 'Deep cleaning of filters, coils, drain pan and blower. Improves efficiency and air quality.',
       rating: '4.8', reviewCount: '8.7k', duration: '45–60 min',
-      price: 299,
+      price: 599, originalPrice: 799,
       successHighlight: 'Improved air quality & efficiency',
       image: require('@/assets/images/ac-service.webp') as ImageSourcePropType,
     },
     {
-      id: 'ac-3',
-      name: 'AC Installation',
+      id: 'b2aa28d7-1a16-4eca-ad06-759746e96241',
+      name: 'AC Installation & Repair',
       description: 'Professional installation of split or window AC with proper mounting, piping and electrical connections.',
       rating: '4.9', reviewCount: '5.2k', duration: '90–120 min',
       price: 699,
@@ -121,7 +103,7 @@ export const AC_SERVICES: ServiceDetailData = {
 };
 
 export const FRIDGE_SERVICES: ServiceDetailData = {
-  id: 'fridge',
+  id: 'e8c45a65-b5ab-439a-bda6-05b8b3a73575',
   title: 'Refrigerator Repair',
   category: 'Kitchen Appliances',
   description: 'Expert refrigerator repair for all brands. Cooling issues, compressor faults, ice maker problems — all fixed with genuine parts.',
@@ -129,7 +111,7 @@ export const FRIDGE_SERVICES: ServiceDetailData = {
   bgColor: '#E0F7FA',
   services: [
     {
-      id: 'fr-1',
+      id: 'e8c45a65-b5ab-439a-bda6-05b8b3a73575',
       name: 'Fridge Not Cooling',
       description: 'Compressor check, gas recharge, thermostat and condenser coil inspection to restore full cooling.',
       rating: '4.9', reviewCount: '9.2k', duration: '60–90 min',
@@ -139,7 +121,7 @@ export const FRIDGE_SERVICES: ServiceDetailData = {
       image: require('@/assets/images/fridge-service.webp') as ImageSourcePropType,
     },
     {
-      id: 'fr-2',
+      id: '2252aa15-2e85-4c3f-a74e-93366752e671',
       name: 'Water Leaking Inside',
       description: 'Drain pan, defrost drain and door seal inspection. Stops water pooling inside the fridge.',
       rating: '4.8', reviewCount: '4.1k', duration: '45–60 min',
@@ -147,20 +129,11 @@ export const FRIDGE_SERVICES: ServiceDetailData = {
       successHighlight: 'No more water leakage',
       image: require('@/assets/images/fridge-service.webp') as ImageSourcePropType,
     },
-    {
-      id: 'fr-3',
-      name: 'Ice Maker Not Working',
-      description: 'Ice maker module, water inlet valve and ice tray motor diagnosis and repair.',
-      rating: '4.7', reviewCount: '2.3k', duration: '45–75 min',
-      price: 399,
-      successHighlight: 'Ice maker fully functional',
-      image: require('@/assets/images/fridge-service.webp') as ImageSourcePropType,
-    },
   ],
 };
 
 export const WASHING_SERVICES: ServiceDetailData = {
-  id: 'washing',
+  id: '31125b21-c3d0-45a6-91a0-e6850e2c7472',
   title: 'Washing Machine Repair',
   category: 'Home Appliances',
   description: 'Professional washing machine repair for all brands and types. Front load, top load — all covered with 30-day warranty.',
@@ -168,7 +141,7 @@ export const WASHING_SERVICES: ServiceDetailData = {
   bgColor: '#E8F5E9',
   services: [
     {
-      id: 'wm-1',
+      id: '31125b21-c3d0-45a6-91a0-e6850e2c7472',
       name: 'Machine Not Spinning',
       description: 'Belt, motor, lid switch and control board inspection. Restores full spin cycle performance.',
       rating: '4.9', reviewCount: '8.7k', duration: '60–90 min',
@@ -178,7 +151,7 @@ export const WASHING_SERVICES: ServiceDetailData = {
       image: require('@/assets/images/washing-machine-service.webp') as ImageSourcePropType,
     },
     {
-      id: 'wm-2',
+      id: 'a63aca3d-a8c1-4960-aef2-c7ee6d20e450',
       name: 'Water Leaking',
       description: 'Door seal, pump and hose inspection. Stops leaks and prevents floor damage.',
       rating: '4.8', reviewCount: '5.4k', duration: '45–60 min',
@@ -186,20 +159,11 @@ export const WASHING_SERVICES: ServiceDetailData = {
       successHighlight: 'Leak-free operation',
       image: require('@/assets/images/washing-machine-service.webp') as ImageSourcePropType,
     },
-    {
-      id: 'wm-3',
-      name: 'Not Draining Water',
-      description: 'Drain pump, filter and hose blockage clearance. Ensures complete water drainage after each cycle.',
-      rating: '4.8', reviewCount: '3.9k', duration: '30–45 min',
-      price: 249,
-      successHighlight: 'Drains completely every cycle',
-      image: require('@/assets/images/washing-machine-service.webp') as ImageSourcePropType,
-    },
   ],
 };
 
 export const TV_SERVICES: ServiceDetailData = {
-  id: 'tv',
+  id: '31125b21-c3d0-45a6-91a0-e6850e2c7472',
   title: 'Television Repair',
   category: 'Entertainment',
   description: 'Expert TV repair for all brands — LED, OLED, Smart TV. Screen issues, no display, sound problems — all fixed at your doorstep.',
@@ -207,7 +171,7 @@ export const TV_SERVICES: ServiceDetailData = {
   bgColor: '#FCE4EC',
   services: [
     {
-      id: 'tv-1',
+      id: '31125b21-c3d0-45a6-91a0-e6850e2c7472',
       name: 'No Display / Black Screen',
       description: 'Backlight, T-Con board and panel diagnosis. Restores full picture quality.',
       rating: '4.8', reviewCount: '4.8k', duration: '60–90 min',
@@ -217,7 +181,7 @@ export const TV_SERVICES: ServiceDetailData = {
       image: require('@/assets/images/tv-service.webp') as ImageSourcePropType,
     },
     {
-      id: 'tv-2',
+      id: 'a63aca3d-a8c1-4960-aef2-c7ee6d20e450',
       name: 'No Sound / Audio Issue',
       description: 'Speaker, audio board and HDMI port inspection and repair for all TV brands.',
       rating: '4.7', reviewCount: '2.6k', duration: '45–60 min',
@@ -225,20 +189,11 @@ export const TV_SERVICES: ServiceDetailData = {
       successHighlight: 'Clear audio restored',
       image: require('@/assets/images/tv-service.webp') as ImageSourcePropType,
     },
-    {
-      id: 'tv-3',
-      name: 'Smart TV / Software Issue',
-      description: 'Firmware update, app reset, Wi-Fi and smart features troubleshooting for all smart TV platforms.',
-      rating: '4.7', reviewCount: '1.9k', duration: '30–45 min',
-      price: 199,
-      successHighlight: 'Smart features fully working',
-      image: require('@/assets/images/tv-service.webp') as ImageSourcePropType,
-    },
   ],
 };
 
 export const WATER_PURIFIER_SERVICES: ServiceDetailData = {
-  id: 'water',
+  id: 'e8c45a65-b5ab-439a-bda6-05b8b3a73575',
   title: 'Water Purifier Service',
   category: 'Water Solutions',
   description: 'Complete RO and water purifier service by certified technicians. Filter replacement, membrane cleaning, and full system checkup.',
@@ -246,7 +201,7 @@ export const WATER_PURIFIER_SERVICES: ServiceDetailData = {
   bgColor: '#E8EAF6',
   services: [
     {
-      id: 'wp-1',
+      id: 'e8c45a65-b5ab-439a-bda6-05b8b3a73575',
       name: 'Annual Maintenance Service',
       description: 'Complete filter replacement, membrane cleaning, UV lamp check and full system sanitization.',
       rating: '4.9', reviewCount: '6.3k', duration: '60–90 min',
@@ -256,7 +211,7 @@ export const WATER_PURIFIER_SERVICES: ServiceDetailData = {
       image: require('@/assets/images/water-purifier-service.webp') as ImageSourcePropType,
     },
     {
-      id: 'wp-2',
+      id: '2252aa15-2e85-4c3f-a74e-93366752e671',
       name: 'Low Water Flow / No Water',
       description: 'Pre-filter, membrane and pump inspection. Restores normal water flow and pressure.',
       rating: '4.8', reviewCount: '3.1k', duration: '45–60 min',
@@ -279,6 +234,9 @@ export const SVGTYPE_TO_SERVICE_ID: Record<string, string> = {
   wrench: 'ac',
   dispenser: 'water',
   fan: 'ac',
+  wind: 'ac',
+  sparkles: 'microwave',
+  shield: 'ac',
 };
 
 export const APPLIANCE_ID_TO_SERVICE_ID: Record<string, string> = {
@@ -297,6 +255,10 @@ export const SERVICE_DETAIL_MAP: Record<string, ServiceDetailData> = {
   washing: WASHING_SERVICES,
   tv: TV_SERVICES,
   water: WATER_PURIFIER_SERVICES,
+  '8061ec11-b6df-471c-b63b-34cf191ac756': MICROWAVE_SERVICES,
+  '6806ff24-4423-4b74-9ad6-d1789f6230c2': AC_SERVICES,
+  'e8c45a65-b5ab-439a-bda6-05b8b3a73575': FRIDGE_SERVICES,
+  '31125b21-c3d0-45a6-91a0-e6850e2c7472': WASHING_SERVICES,
 };
 
 export const TRUST_INDICATORS = [

@@ -13,7 +13,8 @@ export function useServiceDetail(serviceId?: string) {
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const fetchServiceDetail = useCallback(async () => {
-    if (!serviceId) {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(serviceId || '');
+    if (!serviceId || !isUuid) {
       setService(null);
       setIsLoading(false);
       return;

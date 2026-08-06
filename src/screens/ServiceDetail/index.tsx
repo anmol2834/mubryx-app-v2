@@ -1,5 +1,5 @@
 import { Brand } from '@/constants/brand';
-import { MICROWAVE_SERVICES, SERVICE_DETAIL_MAP, ServiceDetailData, ServiceItem } from '@/constants/serviceDetail';
+import { MICROWAVE_SERVICES, SERVICE_DETAIL_MAP, SVGTYPE_TO_SERVICE_ID, ServiceDetailData, ServiceItem } from '@/constants/serviceDetail';
 import type { CartItem } from '@/types/cart';
 import { useCart } from '@/context/CartContext';
 import { useServiceDetail } from '@/hooks/useServiceDetail';
@@ -18,13 +18,14 @@ export default function ServiceDetailScreen() {
   const { addItem } = useCart();
 
   const params = useLocalSearchParams<{ serviceId?: string }>();
-  const serviceId = params.serviceId ?? 'microwave';
+  const rawServiceId = params.serviceId ?? 'microwave';
+  const mappedServiceId = SVGTYPE_TO_SERVICE_ID[rawServiceId] ?? rawServiceId;
 
-  const { service: apiService } = useServiceDetail(serviceId);
+  const { service: apiService } = useServiceDetail(mappedServiceId);
 
   // Derive page data from API if present, otherwise fallback to local static configuration
   const data: ServiceDetailData = useMemo(() => {
-    const fallback = SERVICE_DETAIL_MAP[serviceId] ?? MICROWAVE_SERVICES;
+    const fallback = SERVICE_DETAIL_MAP[mappedServiceId] ?? SERVICE_DETAIL_MAP[rawServiceId] ?? MICROWAVE_SERVICES;
     if (!apiService) return fallback;
 
     const mainServiceItem: ServiceItem = {
@@ -52,7 +53,7 @@ export default function ServiceDetailScreen() {
         ...fallback.services.filter((s) => s.id !== apiService.id),
       ],
     };
-  }, [apiService, serviceId]);
+  }, [apiService, mappedServiceId, rawServiceId]);
 
 
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -77,11 +78,14 @@ export default function ServiceDetailScreen() {
     if (router.canGoBack()) router.back();
   }, [router]);
 
-  // Add selected services to the server cart and navigate to cart
+  // Add selected services to the cart and navigate to cart
   const handleContinue = useCallback(async () => {
     const selectedServices = data.services.filter((s: any) => selectedIds.has(s.id));
+    console.log('[ServiceDetail] handleContinue selectedServices:', selectedServices);
     for (const service of selectedServices) {
-      await addItem({ serviceId: service.id, quantity: 1 });
+      console.log('[ServiceDetail] Adding item to cart via addItem:', service.id);
+      const success = await addItem({ serviceId: service.id, quantity: 1 });
+      console.log('[ServiceDetail] addItem result for', service.id, ':', success);
     }
     router.push('/cart');
   }, [data.services, selectedIds, addItem, router]);

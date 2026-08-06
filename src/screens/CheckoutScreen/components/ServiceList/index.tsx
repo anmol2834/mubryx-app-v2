@@ -1,5 +1,5 @@
 import { Brand, Radius, Spacing, Typography } from '@/constants/brand';
-import type { CartItem } from '@/context/CartContext';
+import type { CartItem } from '@/types/cart';
 import { memo, useCallback } from 'react';
 import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Polyline } from 'react-native-svg';
@@ -86,21 +86,27 @@ interface ServiceRowProps {
 
 const ServiceRow = memo(function ServiceRow({ item, onRemove }: ServiceRowProps) {
   const handleRemove = useCallback(() => onRemove(item.id), [item.id, onRemove]);
+  const title = item.service?.title || 'Service';
+  const price = item.pricing?.unitPrice ?? item.pricing?.lineTotal ?? 0;
+  const duration = item.service?.duration || '45–60 min';
+  const imageProp = item.service?.image
+    ? { uri: item.service.image }
+    : require('@/assets/images/service-placeholder.png');
 
   return (
     <View style={rowStyles.card}>
       <View style={rowStyles.imageWrap}>
-        <Image source={item.image} style={rowStyles.image} resizeMode="cover" />
+        <Image source={imageProp} style={rowStyles.image} resizeMode="cover" />
       </View>
       <View style={rowStyles.content}>
         <View style={rowStyles.topRow}>
-          <Text style={rowStyles.name} numberOfLines={2}>{item.name}</Text>
-          <Text style={rowStyles.price}>₹{item.price}</Text>
+          <Text style={rowStyles.name} numberOfLines={2}>{title}</Text>
+          <Text style={rowStyles.price}>₹{price}</Text>
         </View>
         <View style={rowStyles.metaRow}>
           <View style={rowStyles.chip}>
             <ClockIcon />
-            <Text style={rowStyles.chipText}>{item.duration}</Text>
+            <Text style={rowStyles.chipText}>{duration}</Text>
           </View>
           <View style={rowStyles.chip}>
             <ShieldIcon />
@@ -109,13 +115,13 @@ const ServiceRow = memo(function ServiceRow({ item, onRemove }: ServiceRowProps)
         </View>
         <View style={rowStyles.highlightRow}>
           <CheckMark />
-          <Text style={rowStyles.highlight}>{item.successHighlight}</Text>
+          <Text style={rowStyles.highlight}>30-Day Service Warranty</Text>
         </View>
         <Pressable
           style={({ pressed }) => [rowStyles.removeBtn, pressed && rowStyles.removeBtnPressed]}
           onPress={handleRemove}
           hitSlop={8}
-          accessibilityLabel={`Remove ${item.name}`}
+          accessibilityLabel={`Remove ${title}`}
           accessibilityRole="button">
           <TrashIcon />
           <Text style={rowStyles.removeText}>Remove</Text>

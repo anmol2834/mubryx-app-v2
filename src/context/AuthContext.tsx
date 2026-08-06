@@ -171,14 +171,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email: bUser.email,
       avatar: bUser.avatar,
     };
-    setUser(authUser);
-    setTokens(tokenData);
 
+    // 1. Persist session into SecureStore/Storage first
     await Promise.all([
       Storage.setItem(AUTH_USER_KEY, JSON.stringify(authUser)),
       Storage.setItem(ACCESS_TOKEN_KEY, tokenData.accessToken),
       Storage.setItem(REFRESH_TOKEN_KEY, tokenData.refreshToken),
     ]);
+
+    // 2. Set in-memory auth state after successful storage write (tokens first to avoid race conditions)
+    setTokens(tokenData);
+    setUser(authUser);
   }, []);
 
   // ── sendOtp ───────────────────────────────────────────────────────────────

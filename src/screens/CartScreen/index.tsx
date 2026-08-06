@@ -11,6 +11,7 @@ import {
   View,
   Text,
   ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CartHeader } from './components/CartHeader';
@@ -26,7 +27,7 @@ const ItemSeparator = memo(function ItemSeparator() {
 export default function CartScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { cart, isLoading, isMutating, removeItem, updateQuantity } = useCart();
+  const { cart, isLoading, isMutating, refreshCart, removeItem, updateQuantity } = useCart();
 
   const handleBack = useCallback(() => {
     if (router.canGoBack()) router.back();
@@ -59,6 +60,8 @@ export default function CartScreen() {
   const items = cart?.items || [];
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
   const total = cart?.summary.total || 0;
+
+  console.log('[CartScreen] rendering - cart state:', cart, '| itemCount:', itemCount);
 
   if (isLoading && !cart) {
     return (
@@ -94,6 +97,14 @@ export default function CartScreen() {
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={isLoading}
+            onRefresh={refreshCart}
+            colors={[Brand.primary]}
+            tintColor={Brand.primary}
+          />
+        }
       >
         <OrderSummaryCard items={cart.items} summary={cart.summary} />
 
