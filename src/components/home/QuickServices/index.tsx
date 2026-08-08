@@ -1,17 +1,12 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
-import { QUICK_SERVICES } from '@/constants/homeData';
-import { SVGTYPE_TO_SERVICE_ID } from '@/constants/serviceDetail';
 import { useCategories } from '@/hooks/useCategories';
 import { useRouter } from 'expo-router';
 import { memo, useCallback, useMemo } from 'react';
 import { Dimensions, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Polyline, Rect } from 'react-native-svg';
-
 const { width: SCREEN_W } = Dimensions.get('window');
 const CARD_W = (SCREEN_W - Spacing.screen * 2 - Spacing.md * 2) / 3;
-
-type SvgType = (typeof QUICK_SERVICES)[number]['svgType'];
-
+type SvgType = string;
 function ServiceIcon({ type, color }: { type: SvgType; color: string }) {
   const props = {
     width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none',
@@ -43,7 +38,6 @@ function ServiceIcon({ type, color }: { type: SvgType; color: string }) {
       return <Svg {...props}><Circle cx="12" cy="12" r="9" /><Path d="M12 8v4l3 3" /></Svg>;
   }
 }
-
 // router is passed as a prop so it's NOT created inside FlatList items
 // This prevents the hook from re-initialising per render and avoids router
 // being recreated on every FlatList re-render, which was contributing to lag.
@@ -51,11 +45,10 @@ const ServiceCard = memo(function ServiceCard({
   item,
   onPress,
 }: {
-  item: (typeof QUICK_SERVICES)[number];
-  onPress: (svgType: string) => void;
+  item: any;
+  onPress: (item: any) => void;
 }) {
-  const handlePress = useCallback(() => onPress(item.svgType), [item.svgType, onPress]);
-
+  const handlePress = useCallback(() => onPress(item), [item, onPress]);
   return (
     <View style={styles.cardWrap}>
       <View style={styles.cardClip}>
@@ -73,42 +66,33 @@ const ServiceCard = memo(function ServiceCard({
     </View>
   );
 });
-
 export const QuickServices = memo(function QuickServices() {
   const router = useRouter();
   const { categories: apiCategories } = useCategories();
-
-  // Merge API categories with fallback quick service icons/styles if loaded from server
   const displayServices = useMemo(() => {
     if (!apiCategories || apiCategories.length === 0) {
-      return QUICK_SERVICES as unknown as (typeof QUICK_SERVICES)[number][];
+      return [];
     }
-
-    return apiCategories.map((cat, index) => {
-      const fallback = QUICK_SERVICES[index % QUICK_SERVICES.length];
-      return {
+    return apiCategories
+      .filter((cat) => cat.placement === 'QUICK_SERVICE') // If placement is QUICK_SERVICE
+      .map((cat) => ({
         id: cat.id,
         title: cat.name,
-        svgType: (cat.icon as any) || fallback.svgType,
-        iconBg: fallback.iconBg,
-        iconColor: fallback.iconColor,
+        svgType: cat.icon,
+        iconBg: cat.iconBg,
+        iconColor: cat.iconColor,
         slug: cat.slug,
-      };
-    });
+      }));
   }, [apiCategories]);
-
-  const handleCardPress = useCallback((svgType: string) => {
-    const serviceId = SVGTYPE_TO_SERVICE_ID[svgType] ?? svgType;
-    router.push({ pathname: '/service-detail', params: { serviceId } });
+  const handleCardPress = useCallback((item: any) => {
+    router.push({ pathname: '/service-detail', params: { categoryId: item.id, slug: item.slug } });
   }, [router]);
-
   const renderItem = useCallback(
     ({ item }: { item: any }) => (
       <ServiceCard item={item} onPress={handleCardPress} />
     ),
     [handleCardPress]
   );
-
   return (
     <View style={styles.wrapper}>
       <View style={styles.header}>
@@ -137,7 +121,6 @@ export const QuickServices = memo(function QuickServices() {
     </View>
   );
 });
-
 const styles = StyleSheet.create({
   wrapper: {
     paddingHorizontal: Spacing.screen,

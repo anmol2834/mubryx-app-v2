@@ -1,14 +1,10 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
-import { POPULAR_PROBLEMS } from '@/constants/homeData';
 import { memo } from 'react';
 import { Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
-
 const { width: SCREEN_W } = Dimensions.get('window');
 const CARD_W = SCREEN_W * 0.72;
-
-type ProblemSvgType = (typeof POPULAR_PROBLEMS)[number]['svgType'];
-
+type ProblemSvgType = string;
 function ProblemIcon({ type, color }: { type: ProblemSvgType; color: string }) {
   const p = {
     width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none' as const,
@@ -28,7 +24,6 @@ function ProblemIcon({ type, color }: { type: ProblemSvgType; color: string }) {
       return <Svg {...p}><Circle cx="12" cy="12" r="9" /></Svg>;
   }
 }
-
 function StarIcon() {
   return (
     <Svg width={12} height={12} viewBox="0 0 24 24" fill="#F9A825" stroke="#F9A825" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
@@ -36,11 +31,10 @@ function StarIcon() {
     </Svg>
   );
 }
-
 const ProblemCard = memo(function ProblemCard({
   item,
 }: {
-  item: (typeof POPULAR_PROBLEMS)[number];
+  item: any;
 }) {
   return (
     // Outer: border + shadow, no overflow so shadow isn't clipped
@@ -60,14 +54,14 @@ const ProblemCard = memo(function ProblemCard({
             </View>
           </View>
           <Text style={styles.title}>{item.title}</Text>
-          <Text style={styles.desc} numberOfLines={2}>{item.desc}</Text>
+          <Text style={styles.desc} numberOfLines={2}>{item.description}</Text>
           <View style={styles.bottomRow}>
             <View style={styles.ratingPriceCol}>
               <View style={styles.ratingRow}>
                 <StarIcon />
                 <Text style={styles.rating}>{item.rating}</Text>
               </View>
-              <Text style={styles.price}>{item.price}</Text>
+              <Text style={styles.price}>₹{item.price}</Text>
             </View>
             {/* Book Now button — outer for shadow, inner clips press effect */}
             <View style={styles.bookBtnWrap}>
@@ -86,8 +80,12 @@ const ProblemCard = memo(function ProblemCard({
     </View>
   );
 });
-
+import { useServices } from '@/hooks/useServices';
 export const PopularProblems = memo(function PopularProblems() {
+  const { services: popularServices } = useServices({ isPopular: true });
+  if (!popularServices || popularServices.length === 0) {
+    return null; // Do not render if there are no popular services
+  }
   return (
     <View style={styles.wrapper}>
       <View style={styles.header}>
@@ -110,14 +108,13 @@ export const PopularProblems = memo(function PopularProblems() {
         decelerationRate="fast"
         disableIntervalMomentum
       >
-        {POPULAR_PROBLEMS.map((item) => (
+        {popularServices.map((item) => (
           <ProblemCard key={item.id} item={item} />
         ))}
       </ScrollView>
     </View>
   );
 });
-
 const styles = StyleSheet.create({
   wrapper: {
     paddingTop: Spacing.xl,

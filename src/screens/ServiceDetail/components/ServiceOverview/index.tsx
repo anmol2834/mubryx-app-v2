@@ -17,7 +17,11 @@ export const ServiceOverview = memo(function ServiceOverview({ data }: ServiceOv
         <Text style={styles.description} numberOfLines={3}>{data.description}</Text>
       </View>
       <View style={[styles.imageBox, { backgroundColor: data.bgColor }]}>
-        <Image source={data.image} style={styles.image} resizeMode="contain" />
+        <Image 
+          source={typeof data.image === 'string' ? { uri: data.image } : data.image} 
+          style={styles.image} 
+          resizeMode="cover" 
+        />
       </View>
     </View>
   );

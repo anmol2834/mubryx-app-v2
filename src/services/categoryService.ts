@@ -10,4 +10,10 @@ export const categoryService = {
       method: 'GET',
     });
   },
+
+  async getCategoryById(id: string): Promise<ApiResponse<CategoryApiDto>> {
+    return apiFetch<CategoryApiDto>(`categories/${id}`, {
+      method: 'GET',
+    });
+  },
 };

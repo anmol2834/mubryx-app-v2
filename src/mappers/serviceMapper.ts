@@ -41,6 +41,13 @@ export function mapService(dto: ServiceApiDto): ServiceModel {
       duration: '45 mins',
       image: getImageUrl(null),
       features: [],
+      isPopular: false,
+      tag: '',
+      tagColor: '#000000',
+      tagBg: '#FFFFFF',
+      iconColor: '#000000',
+      iconBg: '#FFFFFF',
+      svgType: 'thermometer',
     };
   }
 
@@ -62,8 +69,15 @@ export function mapService(dto: ServiceApiDto): ServiceModel {
     rating: parsedRating,
     reviewCount: parsedReviewCount,
     duration: String(dto.duration || '45 mins'),
-    image: getImageUrl(dto.image),
+    image: dto.image && dto.image.includes('http') ? dto.image : getImageUrl(dto.image),
     features: Array.isArray(dto.features) ? dto.features.map(String) : [],
+    isPopular: Boolean(dto.isPopular),
+    tag: String(dto.tag || ''),
+    tagColor: String(dto.tagColor || '#000000'),
+    tagBg: String(dto.tagBg || '#FFFFFF'),
+    iconColor: String(dto.iconColor || '#000000'),
+    iconBg: String(dto.iconBg || '#FFFFFF'),
+    svgType: String(dto.svgType || 'thermometer'),
     category: dto.category ? mapCategory(dto.category) : undefined,
     reviews: Array.isArray(dto.reviews) ? dto.reviews.filter(Boolean).map(mapReview) : [],
   };

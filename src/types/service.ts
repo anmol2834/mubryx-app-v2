@@ -13,6 +13,13 @@ export interface ServiceApiDto {
   duration: string;
   image: string;
   features?: string[];
+  isPopular?: boolean;
+  tag?: string;
+  tagColor?: string;
+  tagBg?: string;
+  iconColor?: string;
+  iconBg?: string;
+  svgType?: string;
   category?: CategoryApiDto;
   reviews?: ServiceReviewApiDto[];
 }
@@ -29,6 +36,13 @@ export interface ServiceModel {
   duration: string;
   image: string;
   features: string[];
+  isPopular: boolean;
+  tag: string;
+  tagColor: string;
+  tagBg: string;
+  iconColor: string;
+  iconBg: string;
+  svgType: string;
   category?: CategoryModel;
   reviews?: ServiceReviewModel[];
 }

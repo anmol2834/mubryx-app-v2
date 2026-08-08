@@ -61,8 +61,6 @@ export default function CartScreen() {
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
   const total = cart?.summary.total || 0;
 
-  console.log('[CartScreen] rendering - cart state:', cart, '| itemCount:', itemCount);
-
   if (isLoading && !cart) {
     return (
       <View style={[styles.root, styles.centerContent]}>

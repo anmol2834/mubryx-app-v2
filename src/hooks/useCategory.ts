@@ -1,21 +1,19 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { ServiceModel } from '@/types/service';
-import { serviceService } from '@/services/serviceService';
-import { mapService } from '@/mappers/serviceMapper';
+import { CategoryModel } from '@/types/category';
+import { categoryService } from '@/services/categoryService';
+import { mapCategory } from '@/mappers/categoryMapper';
 import { ApiError } from '@/utils/errors';
 
-export function useServiceDetail(serviceId?: string) {
-  const [service, setService] = useState<ServiceModel | null>(null);
+export function useCategory(id?: string) {
+  const [category, setCategory] = useState<CategoryModel | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<ApiError | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  const fetchServiceDetail = useCallback(async () => {
-    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(serviceId || '');
-    if (!serviceId || !isUuid) {
-      setService(null);
+  const fetchCategory = useCallback(async () => {
+    if (!id) {
       setIsLoading(false);
       return;
     }
@@ -31,34 +29,34 @@ export function useServiceDetail(serviceId?: string) {
     setError(null);
     setApiError(null);
 
-    const res = await serviceService.getServiceById(serviceId, controller.signal);
-
+    const res = await categoryService.getCategoryById(id);
+    
     if (controller.signal.aborted) return;
 
     if (res.ok && res.data) {
-      setService(mapService(res.data));
+      setCategory(mapCategory(res.data));
     } else if (res.error !== 'Request aborted') {
-      setError(res.error || 'Failed to load service detail');
+      setError(res.error || 'Failed to load category');
       setApiError(res.apiError || null);
     }
 
     setIsLoading(false);
-  }, [serviceId]);
+  }, [id]);
 
   useEffect(() => {
-    fetchServiceDetail();
+    fetchCategory();
     return () => {
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
       }
     };
-  }, [fetchServiceDetail]);
+  }, [fetchCategory]);
 
   return {
-    service,
+    category,
     isLoading,
     error,
     apiError,
-    refetch: fetchServiceDetail,
+    refetch: fetchCategory,
   };
 }

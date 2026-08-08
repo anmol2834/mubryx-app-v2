@@ -17,11 +17,11 @@ interface CartContextValue {
   isMutating: boolean;
   error: string | null;
   refreshCart: () => Promise<void>;
-  addItem: (payload: AddCartItemPayload) => Promise<boolean>;
-  updateQuantity: (itemId: string, quantity: number) => Promise<boolean>;
-  removeItem: (itemId: string) => Promise<boolean>;
-  applyCoupon: (code: string) => Promise<boolean>;
-  removeCoupon: () => Promise<boolean>;
+  addItem: (payload: AddCartItemPayload) => Promise<{ success: boolean; statusCode?: number }>;
+  updateQuantity: (itemId: string, quantity: number) => Promise<{ success: boolean; statusCode?: number }>;
+  removeItem: (itemId: string) => Promise<{ success: boolean; statusCode?: number }>;
+  applyCoupon: (code: string) => Promise<{ success: boolean; statusCode?: number }>;
+  removeCoupon: () => Promise<{ success: boolean; statusCode?: number }>;
   checkout: (payload: CheckoutPayload) => Promise<CheckoutResponse | null>;
 }
 
@@ -46,7 +46,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         console.warn(`[CartContext:${sourceTag}] Out-of-order response ignored (incoming v${freshCart.version} < current v${prevCart.version})`);
         return prevCart;
       }
-      console.log(`[CartContext:${sourceTag}] Replacing cart state with server snapshot (v${freshCart.version}):`, freshCart);
+
       return freshCart;
     });
     lastFetchedAtRef.current = Date.now();
@@ -54,11 +54,11 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const refreshCart = useCallback(async () => {
     try {
-      console.log('[CartContext] refreshCart() -> Calling GET /cart');
+
       setIsLoading(true);
       setError(null);
       const res = await cartService.getCart();
-      console.log('[CartContext] refreshCart() response:', res);
+
       if (res.ok && res.data) {
         processServerCartResponse(res.data, 'refreshCart');
       } else {
@@ -78,12 +78,12 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     if (isAuthLoading) {
-      console.log('[CartContext] Auth session is still restoring from Storage -> Waiting...');
+
       return;
     }
 
     if (!user) {
-      console.log('[CartContext] No authenticated user session -> Clearing cart state and skipping fetch');
+
       setCart(null);
       setIsLoading(false);
       return;
@@ -94,15 +94,15 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const subscription = AppState.addEventListener('change', (nextAppState) => {
       if (nextAppState === 'active') {
         if (isMutatingRef.current) {
-          console.log('[CartContext] In-flight mutation active on resume -> Skipping foreground GET /cart to prevent race condition');
+
           return;
         }
         const timeSinceLastFetch = Date.now() - lastFetchedAtRef.current;
         if (timeSinceLastFetch < CART_REFRESH_WINDOW_MS) {
-          console.log(`[CartContext] Foreground resume within freshness window (${Math.round(timeSinceLastFetch / 1000)}s < 30s) -> Skipping GET /cart`);
+
           return;
         }
-        console.log('[CartContext] Foreground resume outside freshness window -> Refreshing cart...');
+
         refreshCart();
       }
     });
@@ -112,43 +112,43 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [isAuthLoading, user, refreshCart]);
 
-  const handleMutationResult = async (actionName: string, res: any): Promise<boolean> => {
-    console.log(`[CartContext] ${actionName} response:`, res);
+  const handleMutationResult = async (actionName: string, res: any): Promise<{ success: boolean; statusCode?: number }> => {
+
     if (res.ok && res.data) {
       processServerCartResponse(res.data, actionName);
       setError(null);
-      return true;
+      return { success: true, statusCode: res.statusCode };
     } else if (res.statusCode === 409) {
       console.warn(`[CartContext] ${actionName} got 409 conflict, refreshing cart...`);
       setError('Cart was updated in another session. Refreshed latest state.');
       await refreshCart();
-      return false;
+      return { success: false, statusCode: 409 };
     } else {
       console.error(`[CartContext] ${actionName} failed:`, res.error || res);
       setError(res.error || `${actionName} failed`);
-      return false;
+      return { success: false, statusCode: res.statusCode };
     }
   };
 
-  const addItem = async (payload: AddCartItemPayload): Promise<boolean> => {
+  const addItem = async (payload: AddCartItemPayload): Promise<{ success: boolean; statusCode?: number }> => {
     try {
-      console.log('[CartContext] addItem() called with payload:', JSON.stringify(payload, null, 2));
+
       setIsMutating(true);
       const res = await cartService.addItem(payload);
-      console.log('[CartContext] addItem() response:', JSON.stringify(res, null, 2));
+
       return await handleMutationResult('addItem', res);
     } catch (err: any) {
       console.error('[CartContext] addItem() exception:', err);
       setError(err?.message || 'Error adding item to cart');
-      return false;
+      return { success: false };
     } finally {
       setIsMutating(false);
     }
   };
 
-  const updateQuantity = async (itemId: string, quantity: number): Promise<boolean> => {
+  const updateQuantity = async (itemId: string, quantity: number): Promise<{ success: boolean; statusCode?: number }> => {
     try {
-      console.log(`[CartContext] updateQuantity() called for itemId ${itemId}, qty: ${quantity}`);
+
       setIsMutating(true);
       const res = await cartService.updateQuantity(itemId, {
         quantity,
@@ -158,52 +158,52 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (err: any) {
       console.error('[CartContext] updateQuantity() exception:', err);
       setError(err?.message || 'Error updating quantity');
-      return false;
+      return { success: false };
     } finally {
       setIsMutating(false);
     }
   };
 
-  const removeItem = async (itemId: string): Promise<boolean> => {
+  const removeItem = async (itemId: string): Promise<{ success: boolean; statusCode?: number }> => {
     try {
-      console.log(`[CartContext] removeItem() called for itemId ${itemId}`);
+
       setIsMutating(true);
       const res = await cartService.removeItem(itemId, cart?.version);
       return await handleMutationResult('removeItem', res);
     } catch (err: any) {
       console.error('[CartContext] removeItem() exception:', err);
       setError(err?.message || 'Error removing item');
-      return false;
+      return { success: false };
     } finally {
       setIsMutating(false);
     }
   };
 
-  const applyCoupon = async (code: string): Promise<boolean> => {
+  const applyCoupon = async (code: string): Promise<{ success: boolean; statusCode?: number }> => {
     try {
-      console.log(`[CartContext] applyCoupon() called with code: ${code}`);
+
       setIsMutating(true);
       const res = await cartService.applyCoupon(code);
       return await handleMutationResult('applyCoupon', res);
     } catch (err: any) {
       console.error('[CartContext] applyCoupon() exception:', err);
       setError(err?.message || 'Error applying coupon');
-      return false;
+      return { success: false };
     } finally {
       setIsMutating(false);
     }
   };
 
-  const removeCoupon = async (): Promise<boolean> => {
+  const removeCoupon = async (): Promise<{ success: boolean; statusCode?: number }> => {
     try {
-      console.log('[CartContext] removeCoupon() called');
+
       setIsMutating(true);
       const res = await cartService.removeCoupon();
       return await handleMutationResult('removeCoupon', res);
     } catch (err: any) {
       console.error('[CartContext] removeCoupon() exception:', err);
       setError(err?.message || 'Error removing coupon');
-      return false;
+      return { success: false };
     } finally {
       setIsMutating(false);
     }
@@ -211,14 +211,14 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const checkout = async (payload: CheckoutPayload): Promise<CheckoutResponse | null> => {
     try {
-      console.log('[CartContext] checkout() called with payload:', payload);
+
       setIsMutating(true);
       const res = await cartService.checkout({
         ...payload,
         expectedCartVersion: cart?.version,
       });
       if (res.ok && res.data) {
-        console.log('[CartContext] checkout() succeeded, clearing server cart state:', res.data);
+
         setCart(null);
         await refreshCart();
         return res.data;
