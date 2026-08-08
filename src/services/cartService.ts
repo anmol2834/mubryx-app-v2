@@ -13,9 +13,16 @@ export const cartService = {
   },
 
   async addItem(payload: AddCartItemPayload): Promise<ApiResponse<CartResponse>> {
+    const body: Record<string, any> = {
+      serviceId: payload.serviceId,
+      quantity: payload.quantity ?? 1,
+    };
+    if (payload.specialNotes) body.specialNotes = payload.specialNotes;
+    if (payload.options && payload.options.length > 0) body.options = payload.options;
+
     return apiFetch<CartResponse>('cart/items', {
       method: 'POST',
-      body: payload,
+      body,
     });
   },
 

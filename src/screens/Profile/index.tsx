@@ -1,8 +1,9 @@
 import { Brand } from '@/constants/brand';
 import { memo } from 'react';
-import { ScrollView, StatusBar, StyleSheet, View } from 'react-native';
+import { ScrollView, StatusBar, StyleSheet, View, Linking } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
+import { useRouter } from 'expo-router';
 import { useEffect, useRef, useCallback } from 'react';
 import { AddressesSection } from './components/AddressesSection';
 import { AddressEditModal } from './components/AddressEditModal';
@@ -40,6 +41,18 @@ export const ProfileScreen = memo(function ProfileScreen({ onNavigateToTrack }: 
     bottomSheetRef.current?.dismiss();
     profile.onSaveAddress(updatedAddress);
   }, [profile.onSaveAddress]);
+
+  const router = useRouter();
+
+  const handleSettingsRowPress = useCallback((id: string) => {
+    if (id === 'help') {
+      router.push('/help-center');
+    } else if (id === 'call') {
+      Linking.openURL('tel:+919875134775');
+    } else {
+      profile.onSettingsRowPress(id);
+    }
+  }, [profile.onSettingsRowPress, router]);
 
   const editingAddress = profile.addresses.find(a => a.id === profile.editingAddressId) || null;
 
@@ -88,7 +101,7 @@ export const ProfileScreen = memo(function ProfileScreen({ onNavigateToTrack }: 
 
         <SettingsList
           sections={SETTINGS_SECTIONS}
-          onRowPress={profile.onSettingsRowPress}
+          onRowPress={handleSettingsRowPress}
           biometricEnabled={profile.biometricEnabled}
           onToggleBiometric={profile.onToggleBiometric}
           user={profile.user}

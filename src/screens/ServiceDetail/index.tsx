@@ -1,33 +1,34 @@
 import { Brand } from '@/constants/brand';
-import { MICROWAVE_SERVICES, SERVICE_DETAIL_MAP, ServiceDetailData, ServiceItem } from '@/constants/serviceDetail';
-import type { CartItem } from '@/types/cart';
+import { ServiceDetailData, ServiceItem } from '@/constants/serviceDetail';
 import { useCart } from '@/context/CartContext';
-import { useServiceDetail } from '@/hooks/useServiceDetail';
+import { useServices } from '@/hooks/useServices';
+import { useCategory } from '@/hooks/useCategory';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ScrollView, StatusBar, StyleSheet, View } from 'react-native';
+import { ScrollView, StatusBar, StyleSheet, View, Alert } from 'react-native';
 import { BottomBookingBar } from './components/BottomBookingBar';
 import { ServiceCard } from './components/ServiceCard';
 import { ServiceHeader } from './components/ServiceHeader';
 import { ServiceOverview } from './components/ServiceOverview';
 import { ServiceSelectionHeader } from './components/ServiceSelectionHeader';
 import { TrustIndicators } from './components/TrustIndicators';
-
 export default function ServiceDetailScreen() {
   const router = useRouter();
   const { addItem } = useCart();
-
-  const params = useLocalSearchParams<{ serviceId?: string }>();
-  const serviceId = params.serviceId ?? 'microwave';
-
-  const { service: apiService } = useServiceDetail(serviceId);
-
-  // Derive page data from API if present, otherwise fallback to local static configuration
+  const params = useLocalSearchParams<{ categoryId?: string, slug?: string }>();
+  const categoryId = params.categoryId;
+  const slug = params.slug ?? 'microwave';
+  if (!categoryId) {
+  }
+  const { services: apiServices, refetch } = useServices({ categoryId });
+  const { category: apiCategory } = useCategory(categoryId);
   const data: ServiceDetailData = useMemo(() => {
-    const fallback = SERVICE_DETAIL_MAP[serviceId] ?? MICROWAVE_SERVICES;
-    if (!apiService) return fallback;
-
-    const mainServiceItem: ServiceItem = {
+    const fallbackTitle = slug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+    const title = apiCategory?.name ?? fallbackTitle;
+    const description = apiCategory?.description ?? `Professional ${fallbackTitle} services by certified technicians.`;
+    const image = apiCategory?.image;
+    const bgColor = apiCategory?.bgColor ?? '#EEF6FF';
+    const mappedServices: ServiceItem[] = apiServices.map(apiService => ({
       id: apiService.id,
       name: apiService.title,
       description: apiService.description,
@@ -37,26 +38,20 @@ export default function ServiceDetailScreen() {
       price: apiService.discountPrice ?? apiService.price,
       originalPrice: apiService.discountPrice ? apiService.price : undefined,
       successHighlight: '30-Day Warranty Included',
-      image: fallback.image,
+      image: apiService.image,
+    }));
+    const finalData = {
+      id: categoryId ?? slug,
+      title,
+      category: title,
+      description,
+      image,
+      bgColor,
+      services: mappedServices,
     };
-
-    return {
-      id: apiService.id,
-      title: apiService.title,
-      category: apiService.category?.name ?? fallback.category,
-      description: apiService.description,
-      image: fallback.image,
-      bgColor: fallback.bgColor,
-      services: [
-        mainServiceItem,
-        ...fallback.services.filter((s) => s.id !== apiService.id),
-      ],
-    };
-  }, [apiService, serviceId]);
-
-
+    return finalData;
+  }, [apiServices, slug, categoryId, apiCategory]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-
   const handleToggle = useCallback((id: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -65,46 +60,53 @@ export default function ServiceDetailScreen() {
       return next;
     });
   }, []);
-
   const totalPrice = useMemo(() =>
     data.services
       .filter((s: any) => selectedIds.has(s.id))
       .reduce((sum: number, s: any) => sum + s.price, 0),
     [selectedIds, data.services]
   );
-
   const handleBack = useCallback(() => {
     if (router.canGoBack()) router.back();
   }, [router]);
-
-  // Add selected services to the server cart and navigate to cart
+  // Add selected services to the cart and navigate to cart
   const handleContinue = useCallback(async () => {
     const selectedServices = data.services.filter((s: any) => selectedIds.has(s.id));
+    let has404Error = false;
     for (const service of selectedServices) {
-      await addItem({ serviceId: service.id, quantity: 1 });
+      const res = await addItem({ serviceId: service.id, quantity: 1 });
+      if (!res.success && res.statusCode === 404) {
+        has404Error = true;
+        break; // Stop adding more if we know the catalog is stale
+      }
+    }
+    if (has404Error) {
+      Alert.alert(
+        'Service Catalog Updated',
+        'Some of the services you selected are no longer available. We have refreshed the catalog, please select your services again.',
+        [{ text: 'OK' }]
+      );
+      setSelectedIds(new Set());
+      refetch();
+      return;
     }
     router.push('/cart');
-  }, [data.services, selectedIds, addItem, router]);
-
+  }, [data.services, selectedIds, addItem, router, refetch]);
   return (
     <View style={styles.root}>
       <StatusBar barStyle="dark-content" backgroundColor={Brand.white} translucent={false} />
-
       <ServiceHeader onBack={handleBack} />
-
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled">
-
         <ServiceOverview data={data} />
         <TrustIndicators />
         <ServiceSelectionHeader
           serviceTitle={data.title}
           selectedCount={selectedIds.size}
         />
-
         <View style={styles.cardList}>
           {data.services.map((item: any, index: number) => (
             <ServiceCard
@@ -116,10 +118,8 @@ export default function ServiceDetailScreen() {
             />
           ))}
         </View>
-
         <View style={styles.bottomPad} />
       </ScrollView>
-
       <BottomBookingBar
         selectedCount={selectedIds.size}
         totalPrice={totalPrice}
@@ -128,7 +128,6 @@ export default function ServiceDetailScreen() {
     </View>
   );
 }
-
 const styles = StyleSheet.create({
   root: {
     flex: 1,

@@ -1,25 +1,20 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
-import { APPLIANCES } from '@/constants/homeData';
-import { APPLIANCE_ID_TO_SERVICE_ID } from '@/constants/serviceDetail';
 import { useCategories } from '@/hooks/useCategories';
 import { useRouter } from 'expo-router';
 import { memo, useCallback, useMemo } from 'react';
 import { Dimensions, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-
 const { width: SCREEN_W } = Dimensions.get('window');
 const CARD_W = SCREEN_W * 0.44;
-
 // router is passed as a prop — keeps useRouter at the top level of the parent
 // component, not recreated inside every card render
 const ApplianceCard = memo(function ApplianceCard({
   item,
   onPress,
 }: {
-  item: (typeof APPLIANCES)[number];
-  onPress: (id: string) => void;
+  item: any;
+  onPress: (item: any) => void;
 }) {
-  const handlePress = useCallback(() => onPress(item.id), [item.id, onPress]);
-
+  const handlePress = useCallback(() => onPress(item), [item, onPress]);
   return (
     <View style={styles.cardWrap}>
       <View style={styles.cardClip}>
@@ -28,20 +23,11 @@ const ApplianceCard = memo(function ApplianceCard({
           onPress={handlePress}
           android_ripple={null}
           accessibilityLabel={`${item.name} starting at ${item.price}`}>
-          <View style={[styles.imageArea, { backgroundColor: item.color }]}>
-            <Image source={item.image} style={styles.image} resizeMode="cover" />
+          <View style={[styles.imageArea, { backgroundColor: item.bgColor }]}>
+            <Image source={{ uri: item.image }} style={styles.image} resizeMode="cover" />
           </View>
           <View style={styles.info}>
             <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
-            <View style={styles.ratingRow}>
-              <Text style={styles.star}>⭐</Text>
-              <Text style={styles.rating}>{item.rating}</Text>
-              <Text style={styles.reviews}>({item.reviews})</Text>
-            </View>
-            <View style={styles.priceRow}>
-              <Text style={styles.priceLabel}>Starts at </Text>
-              <Text style={styles.price}>{item.price}</Text>
-            </View>
           </View>
           <View style={styles.arrowBtn}>
             <Text style={styles.arrow}>›</Text>
@@ -51,35 +37,26 @@ const ApplianceCard = memo(function ApplianceCard({
     </View>
   );
 });
-
 export const BrowseAppliance = memo(function BrowseAppliance() {
   const router = useRouter();
   const { categories: apiCategories } = useCategories();
-
   const appliancesList = useMemo(() => {
     if (!apiCategories || apiCategories.length === 0) {
-      return APPLIANCES as unknown as (typeof APPLIANCES)[number][];
+      return [];
     }
-
-    return apiCategories.map((cat, idx) => {
-      const fallback = APPLIANCES[idx % APPLIANCES.length];
-      return {
+    return apiCategories
+      .filter((cat) => cat.placement === 'APPLIANCE') // If placement is APPLIANCE
+      .map((cat) => ({
         id: cat.id,
         name: cat.name,
-        price: fallback.price,
-        rating: fallback.rating,
-        reviews: fallback.reviews,
-        color: fallback.color,
-        image: fallback.image,
-      };
-    });
+        bgColor: cat.bgColor,
+        image: cat.image,
+        slug: cat.slug,
+      }));
   }, [apiCategories]);
-
-  const handleCardPress = useCallback((id: string) => {
-    const serviceId = APPLIANCE_ID_TO_SERVICE_ID[id] ?? 'ac';
-    router.push({ pathname: '/service-detail', params: { serviceId } });
+  const handleCardPress = useCallback((item: any) => {
+    router.push({ pathname: '/service-detail', params: { categoryId: item.id, slug: item.slug } });
   }, [router]);
-
   return (
     <View style={styles.wrapper}>
       <View style={styles.header}>
@@ -102,13 +79,12 @@ export const BrowseAppliance = memo(function BrowseAppliance() {
         decelerationRate="fast"
         disableIntervalMomentum>
         {appliancesList.map((item) => (
-          <ApplianceCard key={item.id} item={item as any} onPress={handleCardPress} />
+          <ApplianceCard key={item.id} item={item} onPress={handleCardPress} />
         ))}
       </ScrollView>
     </View>
   );
 });
-
 const styles = StyleSheet.create({
   wrapper: {
     paddingTop: Spacing.xl,

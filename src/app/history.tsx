@@ -1,11 +1,13 @@
-import React from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, StyleSheet,
   StatusBar, Pressable, Image,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Circle, Polyline } from 'react-native-svg';
+import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { Brand, Typography, Spacing, Radius, Shadow } from '@/constants/brand';
+import { BookingDetailModal, type BookingData } from '@/screens/BookingHistory/components/BookingDetailModal';
 
 // ─── Mock history data ────────────────────────────────────────────────────────
 const HISTORY = [
@@ -112,6 +114,18 @@ function StarFilled() {
 
 export default function HistoryScreen() {
   const insets = useSafeAreaInsets();
+  
+  const bottomSheetRef = useRef<BottomSheetModal>(null);
+  const [selectedBooking, setSelectedBooking] = useState<BookingData | null>(null);
+
+  const handleOpenDetail = useCallback((booking: BookingData) => {
+    setSelectedBooking(booking);
+    bottomSheetRef.current?.present();
+  }, []);
+
+  const handleCloseDetail = useCallback(() => {
+    bottomSheetRef.current?.dismiss();
+  }, []);
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
@@ -152,6 +166,7 @@ export default function HistoryScreen() {
         {HISTORY.map((item) => (
           <Pressable
             key={item.id}
+            onPress={() => handleOpenDetail(item)}
             style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}
           >
             {/* Top row */}
@@ -194,6 +209,12 @@ export default function HistoryScreen() {
 
         <View style={{ height: 100 }} />
       </ScrollView>
+
+      <BookingDetailModal 
+        ref={bottomSheetRef} 
+        booking={selectedBooking} 
+        onClose={handleCloseDetail} 
+      />
     </View>
   );
 }

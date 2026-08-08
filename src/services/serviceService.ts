@@ -6,6 +6,7 @@ export interface GetServicesParams {
   search?: string;
   page?: number;
   limit?: number;
+  isPopular?: boolean;
   signal?: AbortSignal;
 }
 
@@ -14,7 +15,7 @@ export const serviceService = {
    * Fetch services with optional categoryId filter, search query, and pagination parameters
    */
   async getServices(params: GetServicesParams = {}): Promise<ApiResponse<ServiceApiDto[]>> {
-    const { categoryId, search, page, limit, signal } = params;
+    const { categoryId, search, page, limit, isPopular, signal } = params;
     const searchParams = new URLSearchParams();
 
     if (categoryId) {
@@ -28,6 +29,9 @@ export const serviceService = {
     }
     if (limit) {
       searchParams.append('limit', String(limit));
+    }
+    if (isPopular) {
+      searchParams.append('isPopular', 'true');
     }
 
     const queryString = searchParams.toString();

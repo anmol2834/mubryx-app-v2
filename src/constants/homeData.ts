@@ -1,16 +1,3 @@
-export const QUICK_SERVICES = [
-  { id: '1', title: 'AC Service', svgType: 'ac', iconBg: '#EEF6FF', iconColor: '#1565C0' },
-  { id: '2', title: 'Washing Machine', svgType: 'washing', iconBg: '#F0FAF0', iconColor: '#2E7D32' },
-  { id: '3', title: 'Refrigerator', svgType: 'fridge', iconBg: '#EDFAFA', iconColor: '#00838F' },
-  { id: '4', title: 'Microwave', svgType: 'microwave', iconBg: '#FFF7EE', iconColor: '#E65100' },
-  { id: '5', title: 'Water Purifier', svgType: 'water', iconBg: '#F0F1FB', iconColor: '#3949AB' },
-  { id: '6', title: 'Television', svgType: 'tv', iconBg: '#FEF0F5', iconColor: '#C2185B' },
-  { id: '7', title: 'Electrician', svgType: 'zap', iconBg: '#FEFDE8', iconColor: '#F9A825' },
-  { id: '8', title: 'Plumbing', svgType: 'wrench', iconBg: '#F8F0FC', iconColor: '#7B1FA2' },
-  { id: '9', title: 'Water Dispenser', svgType: 'dispenser', iconBg: '#EDFAF7', iconColor: '#00695C' },
-  { id: '10', title: 'Air Cooler', svgType: 'fan', iconBg: '#EDF7FF', iconColor: '#0277BD' },
-] as const;
-
 export const HERO_BANNERS = [
   { id: '1', image: require('@/assets/images/ac-new.png') },
   { id: '2', image: require('@/assets/images/electrician-new.png') },
@@ -19,70 +6,6 @@ export const HERO_BANNERS = [
   { id: '5', image: require('@/assets/images/refragirator-new.png') },
   { id: '6', image: require('@/assets/images/tv-new.png') },
   { id: '7', image: require('@/assets/images/whashing-new.png') },
-] as const;
-
-export const APPLIANCES = [
-  { id: '1', name: 'AC Repair', price: '₹299', rating: '4.9', reviews: '12.4k', color: '#E3F2FD', image: require('@/assets/images/ac-service.webp') },
-  { id: '2', name: 'Refrigerator', price: '₹349', rating: '4.8', reviews: '9.2k', color: '#E0F7FA', image: require('@/assets/images/fridge-service.webp') },
-  { id: '3', name: 'Washing Machine', price: '₹399', rating: '4.9', reviews: '8.7k', color: '#E8F5E9', image: require('@/assets/images/washing-machine-service.webp') },
-  { id: '4', name: 'Microwave', price: '₹249', rating: '4.7', reviews: '5.1k', color: '#FFF3E0', image: require('@/assets/images/microwave-service.webp') },
-  { id: '5', name: 'Water Purifier', price: '₹199', rating: '4.8', reviews: '6.3k', color: '#E8EAF6', image: require('@/assets/images/water-purifier-service.webp') },
-  { id: '6', name: 'Television', price: '₹449', rating: '4.7', reviews: '4.8k', color: '#FCE4EC', image: require('@/assets/images/tv-service.webp') },
-] as const;
-
-export const POPULAR_PROBLEMS = [
-  {
-    id: '1',
-    svgType: 'thermometer',
-    iconColor: '#1565C0',
-    iconBg: '#EEF6FF',
-    title: 'AC Not Cooling',
-    desc: 'Gas refill, filter clean & full checkup',
-    rating: '4.9',
-    price: '₹499',
-    tag: 'Most Booked',
-    tagColor: '#1565C0',
-    tagBg: '#E3F2FD',
-  },
-  {
-    id: '2',
-    svgType: 'droplets',
-    iconColor: '#00695C',
-    iconBg: '#EDFAF7',
-    title: 'Washing Machine Leak',
-    desc: 'Seal replacement & drum inspection',
-    rating: '4.8',
-    price: '₹399',
-    tag: 'Quick Fix',
-    tagColor: '#00695C',
-    tagBg: '#E0F2F1',
-  },
-  {
-    id: '3',
-    svgType: 'snowflake',
-    iconColor: '#6A1B9A',
-    iconBg: '#F8F0FC',
-    title: 'Fridge Not Cooling',
-    desc: 'Compressor check & gas recharge',
-    rating: '4.9',
-    price: '₹549',
-    tag: 'Expert Care',
-    tagColor: '#6A1B9A',
-    tagBg: '#F3E5F5',
-  },
-  {
-    id: '4',
-    svgType: 'flame',
-    iconColor: '#E65100',
-    iconBg: '#FFF7EE',
-    title: 'Microwave Not Heating',
-    desc: 'Magnetron & capacitor inspection',
-    rating: '4.7',
-    price: '₹299',
-    tag: 'Same Day',
-    tagColor: '#E65100',
-    tagBg: '#FFF3E0',
-  },
 ] as const;
 
 export const SPECIAL_OFFERS = [
