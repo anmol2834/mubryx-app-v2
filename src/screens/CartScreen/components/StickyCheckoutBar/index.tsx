@@ -22,15 +22,17 @@ interface StickyCheckoutBarProps {
   total: number;
   itemCount: number;
   onCheckout: () => void;
+  disabled?: boolean;
 }
 
 export const StickyCheckoutBar = memo(function StickyCheckoutBar({
   total,
   itemCount,
   onCheckout,
+  disabled,
 }: StickyCheckoutBarProps) {
   const insets = useSafeAreaInsets();
-  const hasItems = itemCount > 0;
+  const hasItems = itemCount > 0 && !disabled;
 
   return (
     <View style={[styles.wrapper, { paddingBottom: insets.bottom + 8 }]}>

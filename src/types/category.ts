@@ -4,6 +4,11 @@ export interface CategoryApiDto {
   slug: string;
   icon?: string;
   image?: string;
+  iconBg?: string;
+  iconColor?: string;
+  bgColor?: string;
+  displayOrder?: number;
+  placement?: 'QUICK_SERVICE' | 'APPLIANCE' | 'NONE';
   description?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -18,6 +23,11 @@ export interface CategoryModel {
   slug: string;
   icon: string;
   image: string;
+  iconBg: string;
+  iconColor: string;
+  bgColor: string;
+  displayOrder: number;
+  placement: 'QUICK_SERVICE' | 'APPLIANCE' | 'NONE';
   description: string;
   serviceCount: number;
 }

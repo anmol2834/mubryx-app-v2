@@ -1,10 +1,14 @@
 import { Platform } from 'react-native';
 import { ApiError } from '@/utils/errors';
+import { Storage } from '@/services/storage';
 
-const DEFAULT_API_URL = Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
+const DEFAULT_API_URL = Platform.OS === 'android' ? 'http://10.0.2.2:3000/v1' : 'http://localhost:3000/v1';
 const DEFAULT_TIMEOUT_MS = 15000; // 15 seconds default API timeout
 
-export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || DEFAULT_API_URL;
+const RAW_API_URL = process.env.EXPO_PUBLIC_API_URL || DEFAULT_API_URL;
+export const API_BASE_URL = RAW_API_URL.endsWith('/v1')
+  ? RAW_API_URL
+  : `${RAW_API_URL.replace(/\/$/, '')}/v1`;
 
 export interface ApiResponse<T = any> {
   ok: boolean;
@@ -23,31 +27,26 @@ function extractErrorMessage(data: any, status: number): string {
     return data;
   }
 
-  if (typeof data.message === 'string') {
-    return data.message;
-  }
+  // Check nested NestJS error object { success: false, error: { message: [...] | "..." } }
+  const errObj = data.error && typeof data.error === 'object' ? data.error : data;
 
-  if (Array.isArray(data.message)) {
-    return data.message
-      .map((msg: any) => (typeof msg === 'string' ? msg : msg?.message || JSON.stringify(msg)))
+  const msg = errObj.message ?? data.message;
+  if (Array.isArray(msg)) {
+    return msg
+      .map((m: any) => (typeof m === 'string' ? m : m?.message || JSON.stringify(m)))
       .join(', ');
   }
 
-  if (data.message && typeof data.message === 'object' && typeof data.message.message === 'string') {
-    return data.message.message;
+  if (typeof msg === 'string') {
+    return msg;
   }
 
   if (typeof data.error === 'string') {
     return data.error;
   }
 
-  if (data.error && typeof data.error === 'object') {
-    if (typeof data.error.message === 'string') {
-      return data.error.message;
-    }
-    if (typeof data.error.code === 'string') {
-      return `Error: ${data.error.code}`;
-    }
+  if (data.error && typeof data.error.code === 'string') {
+    return `Error: ${data.error.code}`;
   }
 
   if (typeof data === 'object' && typeof data.code === 'string') {
@@ -76,10 +75,11 @@ export async function apiFetch<T = any>(
     headers?: Record<string, string>;
     signal?: AbortSignal;
     timeoutMs?: number;
+    silent?: boolean;
     _isRetry?: boolean;
   } = {}
 ): Promise<ApiResponse<T>> {
-  const { method = 'GET', body, token, headers = {}, signal, timeoutMs = DEFAULT_TIMEOUT_MS, _isRetry = false } = options;
+  const { method = 'GET', body, token, headers = {}, signal, timeoutMs = DEFAULT_TIMEOUT_MS, silent = false, _isRetry = false } = options;
 
   const url = `${API_BASE_URL.replace(/\/$/, '')}/${endpoint.replace(/^\//, '')}`;
 
@@ -89,8 +89,13 @@ export async function apiFetch<T = any>(
     ...headers,
   };
 
-  if (token) {
-    requestHeaders.Authorization = `Bearer ${token}`;
+  let authToken = token;
+  if (!authToken) {
+    authToken = await Storage.getItem('mubryx_access_token');
+  }
+
+  if (authToken) {
+    requestHeaders.Authorization = `Bearer ${authToken}`;
   }
 
   const internalController = new AbortController();
@@ -133,9 +138,21 @@ export async function apiFetch<T = any>(
       }
     }
 
-    const data = await response.json().catch(() => null);
+    const rawText = await response.text().catch(() => '');
+    let data: any = null;
+    try {
+      data = rawText ? JSON.parse(rawText) : null;
+    } catch {
+      data = rawText;
+    }
 
     if (!response.ok) {
+      if (!silent) {
+        console.warn(`[apiClient] HTTP ${response.status} Error on ${method} ${url}`);
+        console.warn(`[apiClient] Request Payload:`, JSON.stringify(body, null, 2));
+        console.warn(`[apiClient] Raw Response Text:`, rawText);
+        console.warn(`[apiClient] Parsed Response Data:`, JSON.stringify(data, null, 2));
+      }
       const errorMessage = extractErrorMessage(data, response.status);
       const apiErr = new ApiError(errorMessage, response.status, data?.code);
 

@@ -1,14 +1,17 @@
 import { Brand, Spacing } from '@/constants/brand';
-import type { CartItem } from '@/context/CartContext';
+import type { CartItem } from '@/types/cart';
 import { useCart } from '@/context/CartContext';
 import { useRouter } from 'expo-router';
 import { memo, useCallback } from 'react';
 import {
-    FlatList,
-    ScrollView,
-    StatusBar,
-    StyleSheet,
-    View,
+  FlatList,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  View,
+  Text,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CartHeader } from './components/CartHeader';
@@ -17,17 +20,14 @@ import { EmptyCart } from './components/EmptyCart';
 import { OrderSummaryCard } from './components/OrderSummaryCard';
 import { StickyCheckoutBar } from './components/StickyCheckoutBar';
 
-// ─── Separator between cart item cards ───────────────────────────────────────
 const ItemSeparator = memo(function ItemSeparator() {
   return <View style={{ height: Spacing.sm }} />;
 });
 
-// ─── Cart Screen ──────────────────────────────────────────────────────────────
-
 export default function CartScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { items, itemCount, subtotal, visitFee, total, removeItem } = useCart();
+  const { cart, isLoading, isMutating, refreshCart, removeItem, updateQuantity } = useCart();
 
   const handleBack = useCallback(() => {
     if (router.canGoBack()) router.back();
@@ -44,23 +44,39 @@ export default function CartScreen() {
 
   const renderItem = useCallback(
     ({ item }: { item: CartItem }) => (
-      <CartItemCard item={item} onRemove={removeItem} />
+      <CartItemCard
+        item={item}
+        onRemove={(id) => removeItem(id)}
+        onUpdateQuantity={(id, qty) => updateQuantity(id, qty)}
+        disabled={isMutating}
+      />
     ),
-    [removeItem]
+    [isMutating, removeItem, updateQuantity]
   );
 
   const keyExtractor = useCallback((item: CartItem) => item.id, []);
 
-  // Bottom padding so last item isn't hidden behind the checkout bar
   const CHECKOUT_BAR_HEIGHT = 88 + insets.bottom;
+  const items = cart?.items || [];
+  const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
+  const total = cart?.summary.total || 0;
 
-  if (itemCount === 0) {
+  if (isLoading && !cart) {
+    return (
+      <View style={[styles.root, styles.centerContent]}>
+        <ActivityIndicator size="large" color={Brand.primary} />
+        <Text style={styles.loadingText}>Fetching cart...</Text>
+      </View>
+    );
+  }
+
+  if (itemCount === 0 || !cart) {
     return (
       <View style={styles.root}>
         <StatusBar barStyle="dark-content" backgroundColor={Brand.white} translucent={false} />
         <CartHeader onBack={handleBack} itemCount={0} />
         <EmptyCart onExplore={handleExplore} />
-        <StickyCheckoutBar total={total} itemCount={itemCount} onCheckout={handleCheckout} />
+        <StickyCheckoutBar total={0} itemCount={0} onCheckout={handleCheckout} />
       </View>
     );
   }
@@ -78,32 +94,35 @@ export default function CartScreen() {
           { paddingBottom: CHECKOUT_BAR_HEIGHT + Spacing.base },
         ]}
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled">
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={isLoading}
+            onRefresh={refreshCart}
+            colors={[Brand.primary]}
+            tintColor={Brand.primary}
+          />
+        }
+      >
+        <OrderSummaryCard items={cart.items} summary={cart.summary} />
 
-        {/* Order summary is always first */}
-        <OrderSummaryCard
-          items={items}
-          subtotal={subtotal}
-          visitFee={visitFee}
-          total={total}
-        />
-
-        {/* Section gap */}
         <View style={styles.sectionGap} />
 
-        {/* Cart items list */}
         <FlatList
-          data={items}
+          data={cart.items}
           renderItem={renderItem}
           keyExtractor={keyExtractor}
           ItemSeparatorComponent={ItemSeparator}
           scrollEnabled={false}
-          removeClippedSubviews={false}
-          style={styles.list}
         />
       </ScrollView>
 
-      <StickyCheckoutBar total={total} itemCount={itemCount} onCheckout={handleCheckout} />
+      <StickyCheckoutBar
+        total={total}
+        itemCount={itemCount}
+        onCheckout={handleCheckout}
+        disabled={isMutating}
+      />
     </View>
   );
 }
@@ -113,6 +132,15 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Brand.offWhite,
   },
+  centerContent: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    marginTop: Spacing.md,
+    color: Brand.textSecondary,
+    fontSize: 14,
+  },
   scroll: {
     flex: 1,
   },
@@ -121,8 +149,5 @@ const styles = StyleSheet.create({
   },
   sectionGap: {
     height: Spacing.base,
-  },
-  list: {
-    flexGrow: 0,
   },
 });

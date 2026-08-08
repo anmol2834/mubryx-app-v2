@@ -155,7 +155,11 @@ export const ServiceCard = memo(function ServiceCard({
 
           {/* Left: thumbnail */}
           <View style={styles.thumbWrap}>
-            <Image source={item.image} style={styles.thumb} resizeMode="cover" />
+            <Image 
+              source={typeof item.image === 'string' ? { uri: item.image } : item.image} 
+              style={styles.thumb} 
+              resizeMode="cover" 
+            />
           </View>
 
           {/* Center: text content */}
