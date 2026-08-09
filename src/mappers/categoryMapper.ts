@@ -1,21 +1,6 @@
 import { CategoryApiDto, CategoryModel } from '@/types/category';
 import { getImageUrl } from '@/utils/image';
 import { safeNumber } from '@/utils/number';
-const QUICK_SERVICE_SLUGS = [
-  'ac-repair',
-  'electrical',
-  'home-cleaning',
-  'plumbing',
-];
-const APPLIANCE_SLUGS = [
-  'air-cooler',
-  'microwave',
-  'refrigerator',
-  'television',
-  'washing-machine',
-  'water-dispenser',
-  'water-purifier',
-];
 export function mapCategory(dto: CategoryApiDto): CategoryModel {
   if (!dto) {
     return {
@@ -33,14 +18,7 @@ export function mapCategory(dto: CategoryApiDto): CategoryModel {
       serviceCount: 0,
     };
   }
-  let placement = dto.placement || 'NONE';
-  if (placement === 'NONE') {
-    if (QUICK_SERVICE_SLUGS.includes(dto.slug || '')) {
-      placement = 'QUICK_SERVICE';
-    } else if (APPLIANCE_SLUGS.includes(dto.slug || '')) {
-      placement = 'APPLIANCE';
-    }
-  }
+  const placement = dto.placement || 'NONE';
   const mappedCategory: CategoryModel = {
     id: String(dto.id || ''),
     name: String(dto.name || 'Category'),

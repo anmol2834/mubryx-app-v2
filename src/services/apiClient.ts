@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import { ApiError } from '@/utils/errors';
 import { Storage } from '@/services/storage';
 
-const DEFAULT_API_URL = Platform.OS === 'android' ? 'http://10.0.2.2:3000/v1' : 'http://localhost:3000/v1';
+const DEFAULT_API_URL = Platform.OS === 'android' ? 'http://10.0.2.2:3000/api/v1' : 'http://localhost:3000/api/v1';
 const DEFAULT_TIMEOUT_MS = 15000; // 15 seconds default API timeout
 
 const RAW_API_URL = process.env.EXPO_PUBLIC_API_URL || DEFAULT_API_URL;
@@ -84,10 +84,13 @@ export async function apiFetch<T = any>(
   const url = `${API_BASE_URL.replace(/\/$/, '')}/${endpoint.replace(/^\//, '')}`;
 
   const requestHeaders: Record<string, string> = {
-    'Content-Type': 'application/json',
     Accept: 'application/json',
     ...headers,
   };
+
+  if (body !== undefined && body !== null && !requestHeaders['Content-Type']) {
+    requestHeaders['Content-Type'] = 'application/json';
+  }
 
   let authToken = token;
   if (!authToken) {

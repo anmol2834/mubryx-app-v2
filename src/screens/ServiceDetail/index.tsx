@@ -1,7 +1,7 @@
 import { Brand } from '@/constants/brand';
 import { ServiceDetailData, ServiceItem } from '@/constants/serviceDetail';
-import { useCart } from '@/context/CartContext';
-import { useServices } from '@/hooks/useServices';
+import { useCartMutations } from '@/hooks/mutations/useCartMutations';
+import { useServicesQuery } from '@/hooks/queries/useServicesQuery';
 import { useCategory } from '@/hooks/useCategory';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
@@ -14,13 +14,13 @@ import { ServiceSelectionHeader } from './components/ServiceSelectionHeader';
 import { TrustIndicators } from './components/TrustIndicators';
 export default function ServiceDetailScreen() {
   const router = useRouter();
-  const { addItem } = useCart();
+  const { addItem } = useCartMutations();
   const params = useLocalSearchParams<{ categoryId?: string, slug?: string }>();
   const categoryId = params.categoryId;
   const slug = params.slug ?? 'microwave';
   if (!categoryId) {
   }
-  const { services: apiServices, refetch } = useServices({ categoryId });
+  const { data: apiServices = [], refetch } = useServicesQuery({ categoryId });
   const { category: apiCategory } = useCategory(categoryId);
   const data: ServiceDetailData = useMemo(() => {
     const fallbackTitle = slug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
@@ -74,10 +74,13 @@ export default function ServiceDetailScreen() {
     const selectedServices = data.services.filter((s: any) => selectedIds.has(s.id));
     let has404Error = false;
     for (const service of selectedServices) {
-      const res = await addItem({ serviceId: service.id, quantity: 1 });
-      if (!res.success && res.statusCode === 404) {
-        has404Error = true;
-        break; // Stop adding more if we know the catalog is stale
+      try {
+        await addItem.mutateAsync({ serviceId: service.id, quantity: 1 });
+      } catch (err: any) {
+        if (err?.statusCode === 404 || err?.apiError?.statusCode === 404) {
+          has404Error = true;
+          break; // Stop adding more if we know the catalog is stale
+        }
       }
     }
     if (has404Error) {

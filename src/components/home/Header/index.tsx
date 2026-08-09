@@ -1,5 +1,5 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
-import { useCart } from '@/context/CartContext';
+import { useCartQuery } from '@/hooks/queries/useCartQuery';
 import { useLocation } from '@/context/LocationContext';
 import { useRouter } from 'expo-router';
 import { memo, useCallback } from 'react';
@@ -72,7 +72,8 @@ function CartIcon() {
 export const HomeHeader = memo(function HomeHeader({ onNotifPress }: { onNotifPress?: () => void }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { itemCount } = useCart();
+  const { data: cart } = useCartQuery();
+  const itemCount = cart?.items?.reduce((sum, item) => sum + item.quantity, 0) || 0;
   const { address, openLocationSelector } = useLocation();
 
   const handleCartPress = useCallback(() => {

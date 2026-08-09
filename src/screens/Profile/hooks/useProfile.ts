@@ -1,4 +1,4 @@
-import { useAuth } from '@/context/AuthContext';
+import { useAuthStore } from '@/store/authStore';
 import { useCallback, useMemo, useState } from 'react';
 import {
     MOCK_ACTIVE_BOOKING,
@@ -100,7 +100,8 @@ export function useProfile(onNavigateToTrack?: () => void): ProfileState & Profi
     if (id === 'qa2') onNavigateToTrack?.();
   }, [onNavigateToTrack]);
 
-  const { user: authUser, logout } = useAuth();
+  const authUser = useAuthStore((s) => s.user);
+  const logout = useAuthStore((s) => s.logout);
 
   const onLogoutPress = useCallback(() => setLogoutSheetVisible(true), []);
   const onLogoutConfirm = useCallback(async () => {

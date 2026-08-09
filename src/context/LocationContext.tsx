@@ -12,7 +12,7 @@ import {
     type PermissionStatus,
     type RecentLocation,
 } from '@/services/locationService';
-import { useAuth } from './AuthContext';
+import { useAuthStore } from '@/store/authStore';
 import React, {
     createContext,
     memo,
@@ -155,7 +155,8 @@ export const LocationProvider = memo(function LocationProvider({
 }) {
   const [state, dispatch] = useReducer(reducer, INITIAL);
   const mountedRef = useRef(true);
-  const { user, isLoading } = useAuth();
+  const user = useAuthStore(s => s.user);
+  const isLoading = useAuthStore(s => s.isLoading);
 
   useEffect(() => {
     // Ensure mountedRef is true on mount and false on unmount

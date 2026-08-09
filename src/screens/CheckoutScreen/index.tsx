@@ -16,7 +16,8 @@ import { OffersCoupons } from './components/OffersCoupons';
 import { PaymentMethods } from './components/PaymentMethods';
 import { ScheduleCard, ScheduleSheet } from './components/ScheduleSelector';
 import { ServiceList } from './components/ServiceList';
-import { useCart } from '@/context/CartContext';
+import { useCartQuery } from '@/hooks/queries/useCartQuery';
+import { useCartMutations } from '@/hooks/mutations/useCartMutations';
 import { useCheckout } from './hooks/useCheckout';
 
 const SectionGap = () => <View style={styles.sectionGap} />;
@@ -28,6 +29,8 @@ export default function CheckoutScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const checkout = useCheckout();
+  const { data: cart } = useCartQuery();
+  const { removeItem, checkout: checkoutMutation } = useCartMutations();
 
   const [sheetVisible, setSheetVisible] = useState(false);
   const bookingFlow = useBookingFlow();
@@ -41,40 +44,44 @@ export default function CheckoutScreen() {
     router.replace('/');
   }, [router]);
 
-  const cartContext = useCart();
-
   const handleConfirmBooking = useCallback(async () => {
     const idempotencyKey = `idem-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-    const checkoutResult = await cartContext.checkout({
-      addressId: (checkout.address as any)?.id || undefined,
-      scheduleMode: checkout.scheduleMode === 'asap' ? 'NOW' : 'SCHEDULED',
-      scheduledDate: checkout.selectedDate
-        ? checkout.selectedDate.toISOString().split('T')[0]
-        : undefined,
-      scheduledTime: checkout.selectedTime || undefined,
-      paymentMethod: checkout.paymentMethod === 'cash' ? 'CASH' : 'ONLINE',
-      notes: checkout.noteText,
-      idempotencyKey,
-    });
-
-    if (checkoutResult && checkoutResult.booking) {
-      bookingFlow.confirmBooking({
-        userId: checkoutResult.booking.userId,
-        items: checkoutResult.booking.items.map((i: any) => ({
-          id: i.id,
-          name: i.title,
-          price: i.price,
-        })),
-        address: checkout.address?.shortLabel ?? 'Home Address',
-        scheduleMode: checkout.scheduleMode,
-        scheduledDate: checkout.selectedDate?.toDateString() ?? null,
-        scheduledTime: checkout.selectedTime,
-        paymentMethod: checkout.paymentMethod,
+    
+    try {
+      const checkoutResult = await checkoutMutation.mutateAsync({
+        addressId: (checkout.address as any)?.id || undefined,
+        scheduleMode: checkout.scheduleMode === 'asap' ? 'NOW' : 'SCHEDULED',
+        scheduledDate: checkout.selectedDate
+          ? checkout.selectedDate.toISOString().split('T')[0]
+          : undefined,
+        scheduledTime: checkout.selectedTime || undefined,
+        paymentMethod: checkout.paymentMethod === 'cash' ? 'CASH' : 'ONLINE',
         notes: checkout.noteText,
-        grandTotal: checkoutResult.booking.total,
+        idempotencyKey,
+        expectedCartVersion: cart?.version,
       });
+
+      if (checkoutResult && checkoutResult.booking) {
+        bookingFlow.confirmBooking({
+          userId: checkoutResult.booking.userId,
+          items: checkoutResult.booking.items.map((i: any) => ({
+            id: i.id,
+            name: i.title,
+            price: i.price,
+          })),
+          address: checkout.address?.shortLabel ?? 'Home Address',
+          scheduleMode: checkout.scheduleMode,
+          scheduledDate: checkout.selectedDate?.toDateString() ?? null,
+          scheduledTime: checkout.selectedTime,
+          paymentMethod: checkout.paymentMethod,
+          notes: checkout.noteText,
+          grandTotal: checkoutResult.booking.total,
+        });
+      }
+    } catch (err) {
+      console.error('Checkout failed', err);
     }
-  }, [bookingFlow, checkout, cartContext]);
+  }, [bookingFlow, checkout, checkoutMutation, cart?.version]);
 
   const handleTrackService = useCallback(() => {
     bookingFlow.closeAssignedSheet();
@@ -137,7 +144,7 @@ export default function CheckoutScreen() {
         <SectionLabel label="Your Services" />
         <ServiceList
           items={checkout.items}
-          onRemove={(id) => cartContext.removeItem(id)}
+          onRemove={(id) => removeItem.mutate({ itemId: id, expectedVersion: cart?.version })}
           onBrowse={handleBrowse}
         />
 

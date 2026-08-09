@@ -1,4 +1,4 @@
-import { useAuth } from '@/context/AuthContext';
+import { useAuthStore } from '@/store/authStore';
 import { Redirect } from 'expo-router';
 import { memo, useCallback, useState } from 'react';
 import {
@@ -33,7 +33,8 @@ const FooterPadding = memo(function FooterPadding() {
 });
 
 export default function HomeScreen() {
-  const { user, isLoading } = useAuth();
+  const user = useAuthStore(s => s.user);
+  const isLoading = useAuthStore(s => s.isLoading);
   const [activeTab, setActiveTab] = useState<TabName>('home');
   const [notifVisible, setNotifVisible] = useState(false);
 

@@ -1,5 +1,5 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
-import { useAuth } from '@/context/AuthContext';
+import { useAuthStore } from '@/store/authStore';
 import { useLocation } from '@/context/LocationContext';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
@@ -34,7 +34,6 @@ const INK     = '#111111';   // dark buttons to match login theme
 const INK_BTN = '#222222';
 
 const OTP_LENGTH     = 6;
-const RESEND_SECONDS = 60;
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
@@ -353,7 +352,14 @@ const ns = StyleSheet.create({
 
 export const OtpScreen = memo(function OtpScreen() {
   const insets = useSafeAreaInsets();
-  const { pendingPhone, devOtp, verifyOtp, sendOtp, completeRegistration } = useAuth();
+  
+  const pendingPhone = useAuthStore((s) => s.pendingPhone);
+  const devOtp = useAuthStore((s) => s.devOtp);
+  const verifyOtp = useAuthStore((s) => s.verifyOtp);
+  const sendOtp = useAuthStore((s) => s.sendOtp);
+  const completeRegistration = useAuthStore((s) => s.completeRegistration);
+  const otpResendAvailableAt = useAuthStore((s) => s.otpResendAvailableAt);
+
   const { openSearchModal, address } = useLocation();
   const router = useRouter();
 
@@ -366,11 +372,11 @@ export const OtpScreen = memo(function OtpScreen() {
   const [loading,      setLoading]      = useState(false);
   const [error,        setError]        = useState('');
   const [isSuccess,    setIsSuccess]    = useState(false);
-  const [timer,        setTimer]        = useState(RESEND_SECONDS);
+  const [timer,        setTimer]        = useState(0);
   const [resending,    setResending]    = useState(false);
 
   const inputRefs = useRef<(TextInput | null)[]>([]);
-  const timerRef  = useRef<ReturnType<typeof setInterval> | null>(null);
+  const timerRef  = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Auto-fill devOtp if available
   useEffect(() => {
@@ -385,27 +391,22 @@ export const OtpScreen = memo(function OtpScreen() {
     return () => clearTimeout(t);
   }, []);
 
-  // Countdown
+  // Countdown timer derived from authStore state
   useEffect(() => {
-    timerRef.current = setInterval(() => {
-      setTimer((t) => {
-        if (t <= 1) { clearInterval(timerRef.current!); return 0; }
-        return t - 1;
-      });
-    }, 1000);
-    return () => { if (timerRef.current) clearInterval(timerRef.current); };
-  }, []);
-
-  const resetTimer = useCallback(() => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    setTimer(RESEND_SECONDS);
-    timerRef.current = setInterval(() => {
-      setTimer((t) => {
-        if (t <= 1) { clearInterval(timerRef.current!); return 0; }
-        return t - 1;
-      });
-    }, 1000);
-  }, []);
+    if (!otpResendAvailableAt) {
+      setTimer(0);
+      return;
+    }
+    const updateTimer = () => {
+      const remaining = Math.max(0, Math.floor((otpResendAvailableAt - Date.now()) / 1000));
+      setTimer(remaining);
+      if (remaining > 0) {
+        timerRef.current = setTimeout(updateTimer, 1000);
+      }
+    };
+    updateTimer();
+    return () => { if (timerRef.current) clearTimeout(timerRef.current); };
+  }, [otpResendAvailableAt]);
 
   const handleChange = useCallback((text: string) => {
     setError('');
@@ -449,9 +450,8 @@ export const OtpScreen = memo(function OtpScreen() {
     setIsSuccess(false);
     await sendOtp(pendingPhone);
     setResending(false);
-    resetTimer();
     setTimeout(() => { inputRefs.current[0]?.focus(); setFocusedIndex(0); }, 50);
-  }, [timer, pendingPhone, sendOtp, resetTimer]);
+  }, [timer, pendingPhone, sendOtp]);
 
   const handleNameSubmit = useCallback(async (name: string) => {
     const res = await completeRegistration(name);

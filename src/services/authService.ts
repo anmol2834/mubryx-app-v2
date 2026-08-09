@@ -18,12 +18,15 @@ export interface AuthTokens {
 
 export interface AuthResponse extends AuthTokens {
   user: BackendUser;
+  isNewUser: boolean;
 }
 
 export interface SendOtpResponse {
   message: string;
   phone: string;
   devOtp?: string;
+  expiresIn?: number;
+  resendAvailableIn?: number;
 }
 
 export const authService = {
@@ -38,47 +41,18 @@ export const authService = {
   },
 
   /**
-   * Verify 6-digit OTP code and sign in or create user
+   * Verify 6-digit OTP code and sign in or create user.
+   * Returns isNewUser: true if this is a first-time registration.
    */
   async verifyOtp(phone: string, code: string, fullName?: string): Promise<ApiResponse<AuthResponse>> {
     return apiFetch<AuthResponse>('auth/verify-otp', {
       method: 'POST',
-      body: { phone, code, fullName },
+      body: { phone, code, ...(fullName ? { fullName } : {}) },
     });
   },
 
   /**
-   * Register a new user account with full name and phone
-   */
-  async register(fullName: string, phone: string, email?: string): Promise<ApiResponse<AuthResponse>> {
-    return apiFetch<AuthResponse>('auth/register', {
-      method: 'POST',
-      body: { fullName, phone, email },
-    });
-  },
-
-  /**
-   * Authenticate via Google OAuth ID token
-   */
-  async googleLogin(idToken: string): Promise<ApiResponse<AuthResponse>> {
-    return apiFetch<AuthResponse>('auth/google', {
-      method: 'POST',
-      body: { idToken },
-    });
-  },
-
-  /**
-   * Authenticate via Apple Sign-In identity token
-   */
-  async appleLogin(identityToken: string, fullName?: string): Promise<ApiResponse<AuthResponse>> {
-    return apiFetch<AuthResponse>('auth/apple', {
-      method: 'POST',
-      body: { identityToken, fullName },
-    });
-  },
-
-  /**
-   * Log out user and revoke refresh token
+   * Log out user (client clears tokens; server session expires naturally)
    */
   async logout(accessToken: string): Promise<ApiResponse<{ message: string }>> {
     return apiFetch<{ message: string }>('auth/logout', {
@@ -88,12 +62,22 @@ export const authService = {
   },
 
   /**
-   * Rotate access & refresh tokens
+   * Rotate access & refresh tokens using a valid refresh token
    */
   async refreshTokens(refreshToken: string): Promise<ApiResponse<AuthTokens>> {
     return apiFetch<AuthTokens>('auth/refresh', {
       method: 'POST',
       token: refreshToken,
+    });
+  },
+
+  /**
+   * Get current user profile
+   */
+  async getProfile(accessToken: string): Promise<ApiResponse<BackendUser>> {
+    return apiFetch<BackendUser>('users/me', {
+      method: 'GET',
+      token: accessToken,
     });
   },
 

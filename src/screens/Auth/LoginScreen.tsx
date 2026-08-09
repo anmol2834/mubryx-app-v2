@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
-import { useAuth, isValidIndianNumber } from '@/context/AuthContext';
+import { useAuthStore, isValidIndianNumber } from '@/store/authStore';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -88,8 +88,15 @@ function AppleIcon() {
 // ─── LoginScreen ─────────────────────────────────────────────────────────────
 export const LoginScreen = memo(function LoginScreen() {
   const insets = useSafeAreaInsets();
-  const { sendOtp, googleLogin, appleLogin } = useAuth();
   const router = useRouter();
+
+  const sendOtp = useAuthStore((s) => s.sendOtp);
+  const pendingPhone = useAuthStore((s) => s.pendingPhone);
+  const otpExpiresAt = useAuthStore((s) => s.otpExpiresAt);
+
+  // Social login not yet implemented in the backend — stubs for now
+  const googleLogin = async () => { console.warn('Google login not yet implemented'); };
+  const appleLogin = async () => { console.warn('Apple login not yet implemented'); };
 
   const [phone,   setPhone]   = useState('');
   const [loading, setLoading] = useState(false);
@@ -106,32 +113,28 @@ export const LoginScreen = memo(function LoginScreen() {
   const handleSendOtp = useCallback(async () => {
     if (!isValid) { setError('Enter a valid 10-digit mobile number.'); return; }
     setError('');
+
+    // **Session Reuse Logic**
+    // If user enters same phone and OTP is still valid, don't spam backend!
+    if (pendingPhone === phone && otpExpiresAt && otpExpiresAt > Date.now()) {
+      router.push('/otp' as any);
+      return;
+    }
+
     setLoading(true);
     const result = await sendOtp(phone);
     setLoading(false);
     if (!result.ok) { setError(result.error ?? 'Something went wrong.'); return; }
     router.push('/otp' as any);
-  }, [phone, isValid, sendOtp, router]);
+  }, [phone, isValid, sendOtp, router, pendingPhone, otpExpiresAt]);
 
   const handleGoogleLogin = useCallback(async () => {
-    setError('');
-    setLoading(true);
-    // In production, pass WebBrowser / ID Token. For demo/fallback, pass test Google ID Token
-    const result = await googleLogin('dev_google_id_token_mubryx');
-    setLoading(false);
-    if (!result.ok) { setError(result.error ?? 'Google sign-in failed.'); return; }
-    router.replace('/');
-  }, [googleLogin, router]);
+    setError('Google Sign-In coming soon.');
+  }, []);
 
   const handleAppleLogin = useCallback(async () => {
-    setError('');
-    setLoading(true);
-    // In production, pass Apple identity token. For demo/fallback, pass test identity token
-    const result = await appleLogin('dev_apple_identity_token_mubryx', 'Apple User');
-    setLoading(false);
-    if (!result.ok) { setError(result.error ?? 'Apple sign-in failed.'); return; }
-    router.replace('/');
-  }, [appleLogin, router]);
+    setError('Apple Sign-In coming soon.');
+  }, []);
 
   return (
     <View style={s.root}>

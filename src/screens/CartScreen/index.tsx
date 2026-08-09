@@ -1,6 +1,7 @@
 import { Brand, Spacing } from '@/constants/brand';
 import type { CartItem } from '@/types/cart';
-import { useCart } from '@/context/CartContext';
+import { useCartQuery } from '@/hooks/queries/useCartQuery';
+import { useCartMutations } from '@/hooks/mutations/useCartMutations';
 import { useRouter } from 'expo-router';
 import { memo, useCallback } from 'react';
 import {
@@ -27,7 +28,8 @@ const ItemSeparator = memo(function ItemSeparator() {
 export default function CartScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { cart, isLoading, isMutating, refreshCart, removeItem, updateQuantity } = useCart();
+  const { data: cart, isLoading, refetch } = useCartQuery();
+  const { removeItem, updateQuantity } = useCartMutations();
 
   const handleBack = useCallback(() => {
     if (router.canGoBack()) router.back();
@@ -42,16 +44,18 @@ export default function CartScreen() {
     router.replace('/');
   }, [router]);
 
+  const isMutating = removeItem.isPending || updateQuantity.isPending;
+
   const renderItem = useCallback(
     ({ item }: { item: CartItem }) => (
       <CartItemCard
         item={item}
-        onRemove={(id) => removeItem(id)}
-        onUpdateQuantity={(id, qty) => updateQuantity(id, qty)}
+        onRemove={(id) => removeItem.mutate({ itemId: id, expectedVersion: cart?.version })}
+        onUpdateQuantity={(id, qty) => updateQuantity.mutate({ itemId: id, quantity: qty, expectedVersion: cart?.version })}
         disabled={isMutating}
       />
     ),
-    [isMutating, removeItem, updateQuantity]
+    [isMutating, removeItem, updateQuantity, cart?.version]
   );
 
   const keyExtractor = useCallback((item: CartItem) => item.id, []);
@@ -98,7 +102,7 @@ export default function CartScreen() {
         refreshControl={
           <RefreshControl
             refreshing={isLoading}
-            onRefresh={refreshCart}
+            onRefresh={refetch}
             colors={[Brand.primary]}
             tintColor={Brand.primary}
           />

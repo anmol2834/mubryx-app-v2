@@ -80,9 +80,9 @@ const ProblemCard = memo(function ProblemCard({
     </View>
   );
 });
-import { useServices } from '@/hooks/useServices';
+import { useServicesQuery } from '@/hooks/queries/useServicesQuery';
 export const PopularProblems = memo(function PopularProblems() {
-  const { services: popularServices } = useServices({ isPopular: true });
+  const { data: popularServices = [] } = useServicesQuery({ isPopular: true });
   if (!popularServices || popularServices.length === 0) {
     return null; // Do not render if there are no popular services
   }

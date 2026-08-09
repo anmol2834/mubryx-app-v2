@@ -1,4 +1,6 @@
-import { useCart } from '@/context/CartContext';
+import { useCartQuery } from '@/hooks/queries/useCartQuery';
+import { useCartMutations } from '@/hooks/mutations/useCartMutations';
+import { useCheckoutStore } from '@/hooks/store/useCheckoutStore';
 import { useLocation } from '@/context/LocationContext';
 import { useCallback, useState } from 'react';
 
@@ -25,7 +27,8 @@ export type NoteChip = (typeof NOTE_CHIPS)[number];
 const MAX_NOTE_CHARS = 200;
 
 export function useCheckout() {
-  const cartContext = useCart();
+  const { data: cart } = useCartQuery();
+  const { applyCoupon: applyCouponMutation, removeCoupon: removeCouponMutation } = useCartMutations();
   const location = useLocation();
 
   // ── Schedule ──────────────────────────────────────────────────────────────
@@ -54,32 +57,32 @@ export function useCheckout() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
 
   // ── Coupon ────────────────────────────────────────────────────────────────
-  const [couponInput, setCouponInput] = useState('');
+  const { couponInput, setCouponInput } = useCheckoutStore();
   const [couponError, setCouponError] = useState<string | null>(null);
-  const [couponLoading, setCouponLoading] = useState(false);
+
+  const couponLoading = applyCouponMutation.isPending || removeCouponMutation.isPending;
 
   const applyCoupon = useCallback(async () => {
     if (!couponInput.trim()) return;
-    setCouponLoading(true);
     setCouponError(null);
-    const success = await cartContext.applyCoupon(couponInput.trim());
-    if (!success) {
-      setCouponError(cartContext.error || 'Failed to apply coupon');
-    } else {
+    try {
+      await applyCouponMutation.mutateAsync(couponInput.trim());
       setCouponInput('');
+    } catch (err: any) {
+      setCouponError(err?.message || 'Failed to apply coupon');
     }
-    setCouponLoading(false);
-  }, [couponInput, cartContext]);
+  }, [couponInput, applyCouponMutation, setCouponInput]);
 
   const removeCoupon = useCallback(async () => {
-    setCouponLoading(true);
-    await cartContext.removeCoupon();
-    setCouponInput('');
     setCouponError(null);
-    setCouponLoading(false);
-  }, [cartContext]);
+    try {
+      await removeCouponMutation.mutateAsync();
+      setCouponInput('');
+    } catch (err: any) {
+      setCouponError(err?.message || 'Failed to remove coupon');
+    }
+  }, [removeCouponMutation, setCouponInput]);
 
-  const cart = cartContext.cart;
   const items = cart?.items || [];
   const summary = cart?.summary || {
     subtotal: 0,

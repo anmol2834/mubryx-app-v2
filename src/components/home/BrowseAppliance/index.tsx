@@ -1,10 +1,12 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
-import { useCategories } from '@/hooks/useCategories';
+import { useCategoriesQuery } from '@/hooks/queries/useCategoriesQuery';
 import { useRouter } from 'expo-router';
 import { memo, useCallback, useMemo } from 'react';
 import { Dimensions, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
 const { width: SCREEN_W } = Dimensions.get('window');
 const CARD_W = SCREEN_W * 0.44;
+
 // router is passed as a prop — keeps useRouter at the top level of the parent
 // component, not recreated inside every card render
 const ApplianceCard = memo(function ApplianceCard({
@@ -39,14 +41,14 @@ const ApplianceCard = memo(function ApplianceCard({
 });
 export const BrowseAppliance = memo(function BrowseAppliance() {
   const router = useRouter();
-  const { categories: apiCategories } = useCategories();
+  const { data: apiCategories = [] } = useCategoriesQuery();
   const appliancesList = useMemo(() => {
     if (!apiCategories || apiCategories.length === 0) {
       return [];
     }
     return apiCategories
-      .filter((cat) => cat.placement === 'APPLIANCE') // If placement is APPLIANCE
-      .map((cat) => ({
+      .filter((cat: any) => cat.placement === 'APPLIANCE') // If placement is APPLIANCE
+      .map((cat: any) => ({
         id: cat.id,
         name: cat.name,
         bgColor: cat.bgColor,
@@ -78,7 +80,7 @@ export const BrowseAppliance = memo(function BrowseAppliance() {
         snapToAlignment="start"
         decelerationRate="fast"
         disableIntervalMomentum>
-        {appliancesList.map((item) => (
+        {appliancesList.map((item: any) => (
           <ApplianceCard key={item.id} item={item} onPress={handleCardPress} />
         ))}
       </ScrollView>

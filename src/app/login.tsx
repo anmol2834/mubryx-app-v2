@@ -1,9 +1,10 @@
-import { useAuth } from '@/context/AuthContext';
+import { useAuthStore } from '@/store/authStore';
 import { LoginScreen } from '@/screens/Auth/LoginScreen';
 import { Redirect } from 'expo-router';
 
 export default function LoginRoute() {
-  const { user, isLoading } = useAuth();
+  const user = useAuthStore(s => s.user);
+  const isLoading = useAuthStore(s => s.isLoading);
 
   if (!isLoading && user) {
     return <Redirect href="/" />;
