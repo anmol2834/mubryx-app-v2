@@ -3,10 +3,12 @@ import { QueryClient } from '@tanstack/react-query';
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 5 * 60 * 1000, // 5 minutes default
-      gcTime: 10 * 60 * 1000, // 10 minutes cache
-      refetchOnWindowFocus: true,
-      retry: 1, // Only retry once on failure
+      staleTime: 15 * 60 * 1000, // 15 minutes catalog fresh duration
+      gcTime: 60 * 60 * 1000, // 60 minutes cache retention
+      refetchOnMount: false, // Prevent redundant fetching on component remount
+      refetchOnWindowFocus: false, // Prevent refetches when switching app focus
+      refetchOnReconnect: false, // Prevent refetches on network reconnect
+      retry: 1, // Retry once on network failure
     },
   },
 });

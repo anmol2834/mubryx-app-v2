@@ -42,13 +42,14 @@ export const QuickServices = memo(function QuickServices() {
     if (!apiCategories || apiCategories.length === 0) {
       return [];
     }
-    return apiCategories
+    return [...apiCategories]
+      .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
       .map((cat) => ({
         id: cat.id,
         title: cat.name,
         svgType: cat.icon,
-        iconBg: cat.iconBg,
-        iconColor: cat.iconColor,
+        iconBg: cat.iconBg ?? '#EEF6FF',
+        iconColor: cat.iconColor ?? '#0052CC',
         slug: cat.slug,
       }));
   }, [apiCategories]);

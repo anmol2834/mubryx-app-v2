@@ -69,32 +69,21 @@ export default function ServiceDetailScreen() {
   const handleBack = useCallback(() => {
     if (router.canGoBack()) router.back();
   }, [router]);
-  // Add selected services to the cart and navigate to cart
+  // Add selected services to the cart and navigate cleanly to cart
   const handleContinue = useCallback(async () => {
     const selectedServices = data.services.filter((s: any) => selectedIds.has(s.id));
-    let has404Error = false;
+    if (selectedServices.length === 0) return;
+
     for (const service of selectedServices) {
-      try {
-        await addItem.mutateAsync({ serviceId: service.id, quantity: 1 });
-      } catch (err: any) {
-        if (err?.statusCode === 404 || err?.apiError?.statusCode === 404) {
-          has404Error = true;
-          break; // Stop adding more if we know the catalog is stale
-        }
-      }
+      await addItem.mutateAsync({
+        serviceId: service.id,
+        quantity: 1,
+        serviceData: service,
+      });
     }
-    if (has404Error) {
-      Alert.alert(
-        'Service Catalog Updated',
-        'Some of the services you selected are no longer available. We have refreshed the catalog, please select your services again.',
-        [{ text: 'OK' }]
-      );
-      setSelectedIds(new Set());
-      refetch();
-      return;
-    }
+
     router.push('/cart');
-  }, [data.services, selectedIds, addItem, router, refetch]);
+  }, [data.services, selectedIds, addItem, router]);
   return (
     <View style={styles.root}>
       <StatusBar barStyle="dark-content" backgroundColor={Brand.white} translucent={false} />

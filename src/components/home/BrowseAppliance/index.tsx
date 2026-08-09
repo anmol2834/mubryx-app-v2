@@ -47,11 +47,12 @@ export const BrowseAppliance = memo(function BrowseAppliance() {
       return [];
     }
     return apiCategories
-      .filter((cat: any) => cat.placement === 'APPLIANCE') // If placement is APPLIANCE
+      .filter((cat: any) => cat.placement === 'APPLIANCE')
+      .sort((a: any, b: any) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
       .map((cat: any) => ({
         id: cat.id,
         name: cat.name,
-        bgColor: cat.bgColor,
+        bgColor: cat.bgColor ?? '#F5F5F5',
         image: cat.image,
         slug: cat.slug,
       }));
