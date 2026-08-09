@@ -1,34 +1,43 @@
 import { Brand } from '@/constants/brand';
 import { ServiceDetailData, ServiceItem } from '@/constants/serviceDetail';
 import { useCartMutations } from '@/hooks/mutations/useCartMutations';
+import { useCartQuery } from '@/hooks/queries/useCartQuery';
 import { useServicesQuery } from '@/hooks/queries/useServicesQuery';
 import { useCategory } from '@/hooks/useCategory';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import { ScrollView, StatusBar, StyleSheet, View, Alert } from 'react-native';
+import { useCallback, useMemo } from 'react';
+import { ScrollView, StatusBar, StyleSheet, View } from 'react-native';
 import { BottomBookingBar } from './components/BottomBookingBar';
 import { ServiceCard } from './components/ServiceCard';
 import { ServiceHeader } from './components/ServiceHeader';
 import { ServiceOverview } from './components/ServiceOverview';
 import { ServiceSelectionHeader } from './components/ServiceSelectionHeader';
 import { TrustIndicators } from './components/TrustIndicators';
+
 export default function ServiceDetailScreen() {
   const router = useRouter();
-  const { addItem } = useCartMutations();
-  const params = useLocalSearchParams<{ categoryId?: string, slug?: string }>();
+  const { data: cart } = useCartQuery();
+  const { addItem, removeItem } = useCartMutations();
+
+  const params = useLocalSearchParams<{ categoryId?: string; slug?: string }>();
   const categoryId = params.categoryId;
   const slug = params.slug ?? 'microwave';
-  if (!categoryId) {
-  }
-  const { data: apiServices = [], refetch } = useServicesQuery({ categoryId });
+
+  const { data: apiServices = [] } = useServicesQuery({ categoryId });
   const { category: apiCategory } = useCategory(categoryId);
+
   const data: ServiceDetailData = useMemo(() => {
-    const fallbackTitle = slug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+    const fallbackTitle = slug
+      .split('-')
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(' ');
     const title = apiCategory?.name ?? fallbackTitle;
-    const description = apiCategory?.description ?? `Professional ${fallbackTitle} services by certified technicians.`;
+    const description =
+      apiCategory?.description ?? `Professional ${fallbackTitle} services by certified technicians.`;
     const image = apiCategory?.image;
     const bgColor = apiCategory?.bgColor ?? '#EEF6FF';
-    const mappedServices: ServiceItem[] = apiServices.map(apiService => ({
+
+    const mappedServices: ServiceItem[] = apiServices.map((apiService) => ({
       id: apiService.id,
       name: apiService.title,
       description: apiService.description,
@@ -40,7 +49,8 @@ export default function ServiceDetailScreen() {
       successHighlight: '30-Day Warranty Included',
       image: apiService.image,
     }));
-    const finalData = {
+
+    return {
       id: categoryId ?? slug,
       title,
       category: title,
@@ -49,45 +59,78 @@ export default function ServiceDetailScreen() {
       bgColor,
       services: mappedServices,
     };
-    return finalData;
   }, [apiServices, slug, categoryId, apiCategory]);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const handleToggle = useCallback((id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
-  const totalPrice = useMemo(() =>
-    data.services
-      .filter((s: any) => selectedIds.has(s.id))
-      .reduce((sum: number, s: any) => sum + s.price, 0),
-    [selectedIds, data.services]
+
+  // Derive selected services directly from centralized cart query state
+  const selectedCartItemMap = useMemo(() => {
+    const map = new Map<string, string>(); // serviceId -> cartItemId
+    if (cart?.items) {
+      for (const item of cart.items) {
+        map.set(item.serviceId, item.id);
+        map.set(item.id, item.id);
+      }
+    }
+    return map;
+  }, [cart?.items]);
+
+  const selectedIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const service of data.services) {
+      if (selectedCartItemMap.has(service.id)) {
+        set.add(service.id);
+      }
+    }
+    return set;
+  }, [data.services, selectedCartItemMap]);
+
+  const handleToggle = useCallback(
+    (serviceId: string) => {
+      const isSelected = selectedIds.has(serviceId);
+      if (isSelected) {
+        const cartItemId = selectedCartItemMap.get(serviceId) || serviceId;
+        removeItem.mutate({ itemId: cartItemId });
+      } else {
+        const serviceObj = data.services.find((s: any) => s.id === serviceId);
+        addItem.mutate({
+          serviceId,
+          quantity: 1,
+          serviceData: serviceObj
+            ? {
+                id: serviceObj.id,
+                title: serviceObj.name,
+                description: serviceObj.description,
+                price: serviceObj.price,
+                discountPrice: serviceObj.originalPrice,
+                image: serviceObj.image,
+                duration: serviceObj.duration,
+              }
+            : undefined,
+        });
+      }
+    },
+    [selectedIds, selectedCartItemMap, data.services, addItem, removeItem]
   );
+
+  const totalPrice = useMemo(() => {
+    return data.services
+      .filter((s: any) => selectedIds.has(s.id))
+      .reduce((sum: number, s: any) => sum + s.price, 0);
+  }, [selectedIds, data.services]);
+
   const handleBack = useCallback(() => {
     if (router.canGoBack()) router.back();
   }, [router]);
-  // Add selected services to the cart and navigate cleanly to cart
-  const handleContinue = useCallback(async () => {
-    const selectedServices = data.services.filter((s: any) => selectedIds.has(s.id));
-    if (selectedServices.length === 0) return;
 
-    for (const service of selectedServices) {
-      await addItem.mutateAsync({
-        serviceId: service.id,
-        quantity: 1,
-        serviceData: service,
-      });
-    }
+  const handleContinue = useCallback(() => {
+    if (selectedIds.size === 0) return;
+    router.push('/checkout');
+  }, [selectedIds.size, router]);
 
-    router.push('/cart');
-  }, [data.services, selectedIds, addItem, router]);
   return (
     <View style={styles.root}>
       <StatusBar barStyle="dark-content" backgroundColor={Brand.white} translucent={false} />
       <ServiceHeader onBack={handleBack} />
+
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
@@ -95,10 +138,9 @@ export default function ServiceDetailScreen() {
         keyboardShouldPersistTaps="handled">
         <ServiceOverview data={data} />
         <TrustIndicators />
-        <ServiceSelectionHeader
-          serviceTitle={data.title}
-          selectedCount={selectedIds.size}
-        />
+
+        <ServiceSelectionHeader serviceTitle={data.title} selectedCount={selectedIds.size} />
+
         <View style={styles.cardList}>
           {data.services.map((item: any, index: number) => (
             <ServiceCard
@@ -110,8 +152,10 @@ export default function ServiceDetailScreen() {
             />
           ))}
         </View>
+
         <View style={styles.bottomPad} />
       </ScrollView>
+
       <BottomBookingBar
         selectedCount={selectedIds.size}
         totalPrice={totalPrice}
@@ -120,6 +164,7 @@ export default function ServiceDetailScreen() {
     </View>
   );
 }
+
 const styles = StyleSheet.create({
   root: {
     flex: 1,

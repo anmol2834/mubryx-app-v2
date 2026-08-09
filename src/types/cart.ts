@@ -1,14 +1,9 @@
-export interface CartItemOption {
-  id?: string;
-  optionKey: string;
-  optionValue: string;
-  additionalPrice?: number;
-}
-
 export interface CartServiceMetadata {
   id: string;
   title: string;
   description: string;
+  price?: number;
+  discountPrice?: number | null;
   image?: string | null;
   duration?: string | null;
 }
@@ -21,17 +16,14 @@ export interface CartItemPricing {
 
 export interface CartItem {
   id: string;
+  cartId?: string;
+  serviceId: string;
   quantity: number;
+  unitPrice: number;
+  lineTotal: number;
   specialNotes?: string | null;
-  options: CartItemOption[];
   service: CartServiceMetadata;
   pricing: CartItemPricing;
-}
-
-export interface CartAppliedCoupon {
-  code: string;
-  description?: string | null;
-  discount: number;
 }
 
 export interface CartSummary {
@@ -44,12 +36,16 @@ export interface CartSummary {
 }
 
 export interface CartResponse {
+  id: string;
   cartId: string;
-  status: 'ACTIVE' | 'CHECKOUT_STARTED' | 'PAYMENT_PENDING' | 'CHECKED_OUT' | 'ABANDONED' | 'EXPIRED' | 'MERGED';
+  customerId?: string;
+  status: 'ACTIVE' | 'CHECKOUT_STARTED' | 'CONVERTED' | 'ABANDONED' | 'EXPIRED';
+  currency: string;
   version: number;
   lastActivityAt: string;
   items: CartItem[];
-  appliedCoupon: CartAppliedCoupon | null;
+  itemCount: number;
+  appliedCoupon?: { code: string; discount: number } | null;
   summary: CartSummary;
 }
 
@@ -57,13 +53,26 @@ export interface AddCartItemPayload {
   serviceId: string;
   quantity?: number;
   specialNotes?: string;
-  options?: { optionKey: string; optionValue: string }[];
-  expectedVersion?: number;
 }
 
 export interface UpdateCartItemPayload {
   quantity: number;
   expectedVersion?: number;
+}
+
+export interface GuestCartItem {
+  serviceId: string;
+  quantity: number;
+  specialNotes?: string;
+  serviceData?: CartServiceMetadata;
+}
+
+export interface MergeCartPayload {
+  items: {
+    serviceId: string;
+    quantity: number;
+    specialNotes?: string;
+  }[];
 }
 
 export interface CheckoutPayload {

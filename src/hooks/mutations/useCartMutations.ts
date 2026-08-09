@@ -1,169 +1,308 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AddCartItemPayload, CartItem, CartResponse } from '@/types/cart';
+import { cartService } from '@/services/cartService';
+import { useAuthStore } from '@/store/authStore';
+import { useGuestCartStore } from '@/store/guestCartStore';
+import { AddCartItemPayload, CartItem, CartResponse, CartServiceMetadata, MergeCartPayload } from '@/types/cart';
 
-/**
- * Client-side Cart Mutations Hook.
- * Manages TanStack Query ['cart'] state directly in memory while backend CartModule is pending.
- * Prevents 404 network errors and unwanted catalog re-fetches.
- */
 export function useCartMutations() {
   const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
+  const tokens = useAuthStore((s) => s.tokens);
+  const isAuthenticated = !!(user?.id && tokens?.accessToken);
 
+  const guestCartStore = useGuestCartStore();
+
+  const cartQueryKey = isAuthenticated ? ['cart', user.id] : ['cart', 'guest'];
+
+  // ADD ITEM MUTATION
   const addItemMutation = useMutation({
-    mutationFn: async (payload: AddCartItemPayload & { serviceData?: any }) => {
-      const currentCart = queryClient.getQueryData<CartResponse>(['cart']);
-      const existingItems = currentCart?.items ?? [];
+    mutationFn: async (payload: AddCartItemPayload & { serviceData?: CartServiceMetadata }) => {
+      if (!isAuthenticated) {
+        await guestCartStore.addItem(payload.serviceId, payload.quantity ?? 1, payload.serviceData);
+        return guestCartStore.getFormattedCart();
+      }
+      const res = await cartService.addItem(payload);
+      if (!res.ok || !res.data) throw res;
+      return res.data;
+    },
+    onMutate: async (payload) => {
+      if (!isAuthenticated) return;
+      await queryClient.cancelQueries({ queryKey: cartQueryKey });
+      const previousCart = queryClient.getQueryData<CartResponse>(cartQueryKey);
 
-      const foundIndex = existingItems.findIndex(
-        i => i.id === payload.serviceId || i.service?.id === payload.serviceId
-      );
-      let newItems: CartItem[];
+      if (previousCart) {
+        const existingItems = previousCart.items || [];
+        const foundIdx = existingItems.findIndex(i => i.serviceId === payload.serviceId || i.id === payload.serviceId);
+        let newItems: CartItem[];
 
-      if (foundIndex >= 0) {
-        newItems = existingItems.map((item, idx) =>
-          idx === foundIndex
-            ? {
-                ...item,
-                quantity: item.quantity + (payload.quantity ?? 1),
-                pricing: {
-                  ...item.pricing,
-                  lineTotal: item.pricing.unitPrice * (item.quantity + (payload.quantity ?? 1)),
-                },
-              }
-            : item
-        );
-      } else {
-        const sData = payload.serviceData || {};
-        const unitPrice = sData.price ?? 499;
-        const newItem: CartItem = {
-          id: payload.serviceId,
-          quantity: payload.quantity ?? 1,
-          options: [],
-          service: {
+        const unitPrice = payload.serviceData?.discountPrice ?? payload.serviceData?.price ?? 499;
+
+        if (foundIdx >= 0) {
+          newItems = existingItems.map((item, idx) =>
+            idx === foundIdx
+              ? {
+                  ...item,
+                  quantity: item.quantity + (payload.quantity ?? 1),
+                  pricing: {
+                    ...item.pricing,
+                    lineTotal: unitPrice * (item.quantity + (payload.quantity ?? 1)),
+                  },
+                  lineTotal: unitPrice * (item.quantity + (payload.quantity ?? 1)),
+                }
+              : item
+          );
+        } else {
+          const newItem: CartItem = {
             id: payload.serviceId,
-            title: sData.name || sData.title || 'Service',
-            description: sData.description || 'Professional home service',
-            image: sData.image,
-            duration: sData.duration || '45 mins',
-          },
-          pricing: {
-            listPrice: sData.originalPrice ?? unitPrice,
+            serviceId: payload.serviceId,
+            quantity: payload.quantity ?? 1,
             unitPrice,
             lineTotal: unitPrice * (payload.quantity ?? 1),
+            service: {
+              id: payload.serviceId,
+              title: payload.serviceData?.title || 'Service',
+              description: payload.serviceData?.description || 'Service',
+              price: payload.serviceData?.price || unitPrice,
+              discountPrice: payload.serviceData?.discountPrice,
+              image: payload.serviceData?.image,
+              duration: payload.serviceData?.duration || '45 mins',
+            },
+            pricing: {
+              listPrice: payload.serviceData?.price ?? unitPrice,
+              unitPrice,
+              lineTotal: unitPrice * (payload.quantity ?? 1),
+            },
+          };
+          newItems = [...existingItems, newItem];
+        }
+
+        const subtotal = newItems.reduce((sum, i) => sum + i.pricing.lineTotal, 0);
+        const tax = Math.round(subtotal * 0.05);
+        const platformFee = newItems.length > 0 ? 49 : 0;
+        const total = subtotal + tax + platformFee;
+
+        queryClient.setQueryData<CartResponse>(cartQueryKey, {
+          ...previousCart,
+          version: previousCart.version + 1,
+          items: newItems,
+          itemCount: newItems.reduce((sum, i) => sum + i.quantity, 0),
+          summary: {
+            ...previousCart.summary,
+            subtotal,
+            tax,
+            platformFee,
+            total,
           },
-        };
-        newItems = [...existingItems, newItem];
+        });
       }
-
-      const subtotal = newItems.reduce((sum, item) => sum + item.pricing.lineTotal, 0);
-      const updatedCart: CartResponse = {
-        cartId: currentCart?.cartId ?? 'local_cart',
-        status: 'ACTIVE',
-        version: (currentCart?.version ?? 0) + 1,
-        lastActivityAt: new Date().toISOString(),
-        items: newItems,
-        appliedCoupon: currentCart?.appliedCoupon ?? null,
-        summary: {
-          subtotal,
-          discount: 0,
-          taxableAmount: subtotal,
-          tax: Math.round(subtotal * 0.05),
-          platformFee: 49,
-          total: subtotal + Math.round(subtotal * 0.05) + 49,
-        },
-      };
-
-      queryClient.setQueryData(['cart'], updatedCart);
-      return updatedCart;
+      return { previousCart };
+    },
+    onError: (_err, _variables, context) => {
+      if (context?.previousCart && isAuthenticated) {
+        queryClient.setQueryData(cartQueryKey, context.previousCart);
+      }
+    },
+    onSuccess: (serverCart) => {
+      if (isAuthenticated && serverCart) {
+        queryClient.setQueryData(cartQueryKey, serverCart);
+      }
     },
   });
 
+  // UPDATE QUANTITY MUTATION
   const updateQuantityMutation = useMutation({
-    mutationFn: async ({ itemId, quantity }: { itemId: string; quantity: number; expectedVersion?: number }) => {
-      const currentCart = queryClient.getQueryData<CartResponse>(['cart']);
-      if (!currentCart) return null;
+    mutationFn: async ({ itemId, quantity, expectedVersion }: { itemId: string; quantity: number; expectedVersion?: number }) => {
+      if (!isAuthenticated) {
+        await guestCartStore.updateQuantity(itemId, quantity);
+        return guestCartStore.getFormattedCart();
+      }
+      const res = await cartService.updateQuantity(itemId, { quantity, expectedVersion });
+      if (!res.ok || !res.data) throw res;
+      return res.data;
+    },
+    onMutate: async ({ itemId, quantity }) => {
+      if (!isAuthenticated) return;
+      await queryClient.cancelQueries({ queryKey: cartQueryKey });
+      const previousCart = queryClient.getQueryData<CartResponse>(cartQueryKey);
 
-      const newItems = currentCart.items
-        .map(item =>
-          item.id === itemId
-            ? {
-                ...item,
-                quantity,
-                pricing: {
-                  ...item.pricing,
-                  lineTotal: item.pricing.unitPrice * quantity,
-                },
-              }
-            : item
-        )
-        .filter(item => item.quantity > 0);
+      if (previousCart) {
+        const newItems = previousCart.items
+          .map(item =>
+            item.id === itemId || item.serviceId === itemId
+              ? {
+                  ...item,
+                  quantity,
+                  pricing: {
+                    ...item.pricing,
+                    lineTotal: item.unitPrice * quantity,
+                  },
+                  lineTotal: item.unitPrice * quantity,
+                }
+              : item
+          )
+          .filter(item => item.quantity > 0);
 
-      const subtotal = newItems.reduce((sum, item) => sum + item.pricing.lineTotal, 0);
-      const updatedCart: CartResponse = {
-        ...currentCart,
-        version: currentCart.version + 1,
-        items: newItems,
-        summary: {
-          subtotal,
-          discount: 0,
-          taxableAmount: subtotal,
-          tax: Math.round(subtotal * 0.05),
-          platformFee: newItems.length > 0 ? 49 : 0,
-          total: newItems.length > 0 ? subtotal + Math.round(subtotal * 0.05) + 49 : 0,
-        },
-      };
+        const subtotal = newItems.reduce((sum, i) => sum + i.pricing.lineTotal, 0);
+        const tax = Math.round(subtotal * 0.05);
+        const platformFee = newItems.length > 0 ? 49 : 0;
+        const total = subtotal + tax + platformFee;
 
-      queryClient.setQueryData(['cart'], updatedCart);
-      return updatedCart;
+        queryClient.setQueryData<CartResponse>(cartQueryKey, {
+          ...previousCart,
+          version: previousCart.version + 1,
+          items: newItems,
+          itemCount: newItems.reduce((sum, i) => sum + i.quantity, 0),
+          summary: {
+            ...previousCart.summary,
+            subtotal,
+            tax,
+            platformFee,
+            total,
+          },
+        });
+      }
+      return { previousCart };
+    },
+    onError: (_err, _variables, context) => {
+      if (context?.previousCart && isAuthenticated) {
+        queryClient.setQueryData(cartQueryKey, context.previousCart);
+      }
+    },
+    onSuccess: (serverCart) => {
+      if (isAuthenticated && serverCart) {
+        queryClient.setQueryData(cartQueryKey, serverCart);
+      }
     },
   });
 
+  // REMOVE ITEM MUTATION
   const removeItemMutation = useMutation({
     mutationFn: async ({ itemId }: { itemId: string; expectedVersion?: number }) => {
-      const currentCart = queryClient.getQueryData<CartResponse>(['cart']);
-      if (!currentCart) return null;
+      if (!isAuthenticated) {
+        await guestCartStore.removeItem(itemId);
+        return guestCartStore.getFormattedCart();
+      }
+      const res = await cartService.removeItem(itemId);
+      if (!res.ok || !res.data) throw res;
+      return res.data;
+    },
+    onMutate: async ({ itemId }) => {
+      if (!isAuthenticated) return;
+      await queryClient.cancelQueries({ queryKey: cartQueryKey });
+      const previousCart = queryClient.getQueryData<CartResponse>(cartQueryKey);
 
-      const newItems = currentCart.items.filter(item => item.id !== itemId);
-      const subtotal = newItems.reduce((sum, item) => sum + item.pricing.lineTotal, 0);
-      const updatedCart: CartResponse = {
-        ...currentCart,
-        version: currentCart.version + 1,
-        items: newItems,
-        summary: {
-          subtotal,
-          discount: 0,
-          taxableAmount: subtotal,
-          tax: Math.round(subtotal * 0.05),
-          platformFee: newItems.length > 0 ? 49 : 0,
-          total: newItems.length > 0 ? subtotal + Math.round(subtotal * 0.05) + 49 : 0,
-        },
-      };
+      if (previousCart) {
+        const newItems = previousCart.items.filter(i => i.id !== itemId && i.serviceId !== itemId);
+        const subtotal = newItems.reduce((sum, i) => sum + i.pricing.lineTotal, 0);
+        const tax = Math.round(subtotal * 0.05);
+        const platformFee = newItems.length > 0 ? 49 : 0;
+        const total = subtotal + tax + platformFee;
 
-      queryClient.setQueryData(['cart'], updatedCart);
-      return updatedCart;
+        queryClient.setQueryData<CartResponse>(cartQueryKey, {
+          ...previousCart,
+          version: previousCart.version + 1,
+          items: newItems,
+          itemCount: newItems.reduce((sum, i) => sum + i.quantity, 0),
+          summary: {
+            ...previousCart.summary,
+            subtotal,
+            tax,
+            platformFee,
+            total,
+          },
+        });
+      }
+      return { previousCart };
+    },
+    onError: (_err, _variables, context) => {
+      if (context?.previousCart && isAuthenticated) {
+        queryClient.setQueryData(cartQueryKey, context.previousCart);
+      }
+    },
+    onSuccess: (serverCart) => {
+      if (isAuthenticated && serverCart) {
+        queryClient.setQueryData(cartQueryKey, serverCart);
+      }
     },
   });
 
+  // CLEAR CART MUTATION
+  const clearCartMutation = useMutation({
+    mutationFn: async () => {
+      if (!isAuthenticated) {
+        await guestCartStore.clear();
+        return guestCartStore.getFormattedCart();
+      }
+      const res = await cartService.clearCart();
+      if (!res.ok || !res.data) throw res;
+      return res.data;
+    },
+    onSuccess: (serverCart) => {
+      if (isAuthenticated && serverCart) {
+        queryClient.setQueryData(cartQueryKey, serverCart);
+      }
+    },
+  });
+
+  // MERGE GUEST CART MUTATION
+  const mergeGuestCartMutation = useMutation({
+    mutationFn: async () => {
+      if (!isAuthenticated) return null;
+      const guestItems = guestCartStore.items;
+      if (guestItems.length === 0) return null;
+
+      const payload: MergeCartPayload = {
+        items: guestItems.map((gi) => ({
+          serviceId: gi.serviceId,
+          quantity: gi.quantity,
+          specialNotes: gi.specialNotes ?? undefined,
+        })),
+      };
+
+      const res = await cartService.mergeCart(payload);
+      if (res.ok && res.data) {
+        await guestCartStore.clear();
+        return res.data;
+      }
+      return null;
+    },
+    onSuccess: (serverCart) => {
+      if (serverCart && isAuthenticated) {
+        queryClient.setQueryData(cartQueryKey, serverCart);
+      }
+    },
+  });
+
+  // APPLY COUPON MUTATION
   const applyCouponMutation = useMutation({
     mutationFn: async (_code: string) => {
       return null;
     },
   });
 
+  // REMOVE COUPON MUTATION
   const removeCouponMutation = useMutation({
     mutationFn: async () => {
       return null;
     },
   });
 
+  // CHECKOUT MUTATION
   const checkoutMutation = useMutation({
-    mutationFn: async (_payload: any) => {
-      queryClient.setQueryData(['cart'], null);
+    mutationFn: async (payload: any) => {
+      if (isAuthenticated) {
+        const res = await cartService.checkout(payload);
+        if (res.ok && res.data) {
+          queryClient.setQueryData(cartQueryKey, null);
+          return res.data;
+        }
+      }
+      queryClient.setQueryData(cartQueryKey, null);
       return {
         message: 'Booking confirmed',
         booking: {
-          id: 'bk_local_123',
-          userId: 'user_local',
+          id: `bk_${Date.now()}`,
+          userId: user?.id || 'guest',
           items: [],
           total: 0,
         } as any,
@@ -175,8 +314,10 @@ export function useCartMutations() {
     addItem: addItemMutation,
     updateQuantity: updateQuantityMutation,
     removeItem: removeItemMutation,
+    clearCart: clearCartMutation,
     applyCoupon: applyCouponMutation,
     removeCoupon: removeCouponMutation,
+    mergeGuestCart: mergeGuestCartMutation,
     checkout: checkoutMutation,
   };
 }

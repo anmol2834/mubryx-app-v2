@@ -3,60 +3,80 @@ import {
   CartResponse,
   AddCartItemPayload,
   UpdateCartItemPayload,
+  MergeCartPayload,
   CheckoutPayload,
   CheckoutResponse,
 } from '@/types/cart';
 
 export const cartService = {
+  /**
+   * Get active cart for current authenticated customer.
+   */
   async getCart(): Promise<ApiResponse<CartResponse>> {
     return apiFetch<CartResponse>('cart', { method: 'GET' });
   },
 
+  /**
+   * Add service item to active cart.
+   */
   async addItem(payload: AddCartItemPayload): Promise<ApiResponse<CartResponse>> {
-    const body: Record<string, any> = {
-      serviceId: payload.serviceId,
-      quantity: payload.quantity ?? 1,
-    };
-    if (payload.specialNotes) body.specialNotes = payload.specialNotes;
-    if (payload.options && payload.options.length > 0) body.options = payload.options;
-
     return apiFetch<CartResponse>('cart/items', {
       method: 'POST',
-      body,
+      body: {
+        serviceId: payload.serviceId,
+        quantity: payload.quantity ?? 1,
+        specialNotes: payload.specialNotes,
+      },
     });
   },
 
+  /**
+   * Update quantity of an existing cart item.
+   */
   async updateQuantity(
     itemId: string,
     payload: UpdateCartItemPayload,
   ): Promise<ApiResponse<CartResponse>> {
     return apiFetch<CartResponse>(`cart/items/${itemId}`, {
       method: 'PATCH',
+      body: {
+        quantity: payload.quantity,
+        expectedVersion: payload.expectedVersion,
+      },
+    });
+  },
+
+  /**
+   * Remove item from active cart.
+   */
+  async removeItem(itemId: string): Promise<ApiResponse<CartResponse>> {
+    return apiFetch<CartResponse>(`cart/items/${itemId}`, {
+      method: 'DELETE',
+    });
+  },
+
+  /**
+   * Clear all items from active cart.
+   */
+  async clearCart(): Promise<ApiResponse<CartResponse>> {
+    return apiFetch<CartResponse>('cart', {
+      method: 'DELETE',
+    });
+  },
+
+  /**
+   * Merge guest cart items into authenticated cart upon login.
+   */
+  async mergeCart(payload: MergeCartPayload): Promise<ApiResponse<CartResponse>> {
+    return apiFetch<CartResponse>('cart/merge', {
+      method: 'POST',
       body: payload,
     });
   },
 
-  async removeItem(
-    itemId: string,
-    expectedVersion?: number,
-  ): Promise<ApiResponse<CartResponse>> {
-    const url = expectedVersion
-      ? `cart/items/${itemId}?expectedVersion=${expectedVersion}`
-      : `cart/items/${itemId}`;
-    return apiFetch<CartResponse>(url, { method: 'DELETE' });
-  },
-
-  async applyCoupon(code: string): Promise<ApiResponse<CartResponse>> {
-    return apiFetch<CartResponse>('cart/coupon', {
-      method: 'POST',
-      body: { code },
-    });
-  },
-
-  async removeCoupon(): Promise<ApiResponse<CartResponse>> {
-    return apiFetch<CartResponse>('cart/coupon', { method: 'DELETE' });
-  },
-
+  /**
+   * Validate cart & create checkout session/booking.
+   */
   async checkout(payload: CheckoutPayload): Promise<ApiResponse<CheckoutResponse>> {
     return apiFetch<CheckoutResponse>('checkout', {
       method: 'POST',

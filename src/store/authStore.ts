@@ -2,6 +2,9 @@ import { create } from 'zustand';
 import { Storage } from '@/services/storage';
 import { authService, AuthTokens, BackendUser } from '@/services/authService';
 import { setTokenRefreshHandler } from '@/services/apiClient';
+import { useGuestCartStore } from '@/store/guestCartStore';
+import { cartService } from '@/services/cartService';
+import { queryClient } from '@/api/queryClient';
 
 const AUTH_USER_KEY = 'mubryx_auth_user';
 const ACCESS_TOKEN_KEY = 'mubryx_access_token';
@@ -102,6 +105,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
     hydrateSession: async () => {
       try {
+        await useGuestCartStore.getState().hydrate();
         const [rawUser, accessToken, refreshToken] = await Promise.all([
           Storage.getItem(AUTH_USER_KEY),
           Storage.getItem(ACCESS_TOKEN_KEY),
@@ -135,14 +139,37 @@ export const useAuthStore = create<AuthState>((set, get) => {
       ]);
       
       set({ tokens: tokenData, user: authUser });
+
+      // Merge local guest cart into backend database cart on login
+      try {
+        const guestItems = useGuestCartStore.getState().items;
+        if (guestItems.length > 0) {
+          const payload = {
+            items: guestItems.map(gi => ({
+              serviceId: gi.serviceId,
+              quantity: gi.quantity,
+              specialNotes: gi.specialNotes ?? undefined,
+            })),
+          };
+          await cartService.mergeCart(payload);
+          await useGuestCartStore.getState().clear();
+        }
+      } catch (err) {
+        console.warn('[authStore] Guest cart merge failed:', err);
+      }
     },
 
     logout: async () => {
       isLoggingOut = true;
-      const { tokens } = get();
+      const { tokens, user } = get();
       if (tokens?.accessToken) {
         try { await authService.logout(tokens.accessToken); } catch { /* ignore */ }
       }
+
+      if (user?.id) {
+        queryClient.removeQueries({ queryKey: ['cart', user.id] });
+      }
+      queryClient.removeQueries({ queryKey: ['cart', 'guest'] });
       
       await Promise.all([
         Storage.removeItem(AUTH_USER_KEY),
@@ -151,6 +178,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
         Storage.removeItem('mubryx_saved_location'),
       ]);
       
+      await useGuestCartStore.getState().clear();
       set({ user: null, tokens: null, pendingPhone: '', devOtp: null, otpExpiresAt: null, otpResendAvailableAt: null, needsNameCompletion: false });
     },
 

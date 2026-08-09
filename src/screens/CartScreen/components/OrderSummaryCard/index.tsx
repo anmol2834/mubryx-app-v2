@@ -224,8 +224,8 @@ export const OrderSummaryCard = memo(function OrderSummaryCard({
         {items.map((item) => (
           <ServiceRow
             key={item.id}
-            name={item.service.title}
-            price={item.pricing.lineTotal}
+            name={item.service?.title || 'Service'}
+            price={item.pricing?.lineTotal ?? item.lineTotal ?? 0}
             quantity={item.quantity}
           />
         ))}
