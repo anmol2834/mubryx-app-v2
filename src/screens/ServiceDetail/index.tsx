@@ -5,7 +5,7 @@ import { useCartQuery } from '@/hooks/queries/useCartQuery';
 import { useServicesQuery } from '@/hooks/queries/useServicesQuery';
 import { useCategory } from '@/hooks/useCategory';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StatusBar, StyleSheet, View } from 'react-native';
 import { BottomBookingBar } from './components/BottomBookingBar';
 import { ServiceCard } from './components/ServiceCard';
@@ -73,7 +73,7 @@ export default function ServiceDetailScreen() {
     return map;
   }, [cart?.items]);
 
-  const selectedIds = useMemo(() => {
+  const serverSelectedIds = useMemo(() => {
     const set = new Set<string>();
     for (const service of data.services) {
       if (selectedCartItemMap.has(service.id)) {
@@ -83,10 +83,34 @@ export default function ServiceDetailScreen() {
     return set;
   }, [data.services, selectedCartItemMap]);
 
+  // Local optimistic overrides map: serviceId -> boolean (true = checked, false = unchecked)
+  const [localOverrides, setLocalOverrides] = useState<Record<string, boolean>>({});
+
+  const selectedIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const service of data.services) {
+      const isOverrideSet = localOverrides[service.id] !== undefined;
+      const isSelected = isOverrideSet ? localOverrides[service.id] : serverSelectedIds.has(service.id);
+      if (isSelected) {
+        set.add(service.id);
+      }
+    }
+    return set;
+  }, [data.services, serverSelectedIds, localOverrides]);
+
   const handleToggle = useCallback(
     (serviceId: string) => {
-      const isSelected = selectedIds.has(serviceId);
-      if (isSelected) {
+      const isCurrentlySelected = selectedIds.has(serviceId);
+      const nextSelected = !isCurrentlySelected;
+
+      // 1. INSTANT 0ms UI Feedback
+      setLocalOverrides((prev) => ({
+        ...prev,
+        [serviceId]: nextSelected,
+      }));
+
+      // 2. Trigger background mutation
+      if (isCurrentlySelected) {
         const cartItemId = selectedCartItemMap.get(serviceId) || serviceId;
         removeItem.mutate({ itemId: cartItemId });
       } else {
