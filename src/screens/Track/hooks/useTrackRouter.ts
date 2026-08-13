@@ -18,6 +18,8 @@ import type { ActiveBooking, TrackView } from '../types';
 export interface UseTrackRouterReturn {
   view: TrackView;
   bookings: ActiveBooking[];
+  isRefreshing: boolean;
+  onRefresh: () => Promise<void>;
   /** Call when user taps a booking card to drill into detail */
   openDetail: (bookingId: string) => void;
   /** Call to go back from detail → list (only used when list was showing) */
@@ -28,6 +30,7 @@ export interface UseTrackRouterReturn {
 export function useTrackRouter(isActive: boolean): UseTrackRouterReturn {
   const [view, setView]       = useState<TrackView>({ kind: 'loading' });
   const [bookings, setBookings] = useState<ActiveBooking[]>([]);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   // Remember if we came from the list, so backFromDetail can return there
   const cameFromList = useRef(false);
   const hasLoaded    = useRef(false);
@@ -42,7 +45,7 @@ export function useTrackRouter(isActive: boolean): UseTrackRouterReturn {
         setView({ kind: 'empty' });
         cameFromList.current = false;
       } else if (active.length === 1) {
-        setView({ kind: 'detail', bookingId: active[0].bookingId });
+        setView({ kind: 'detail', bookingId: active[0].id });
         cameFromList.current = false;
       } else {
         setView({ kind: 'list' });
@@ -54,20 +57,27 @@ export function useTrackRouter(isActive: boolean): UseTrackRouterReturn {
     }
   }, []);
 
+  const handleRefresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      const active = await getActiveBookings(CURRENT_USER_ID);
+      setBookings(active);
+      if (active.length === 0) setView({ kind: 'empty' });
+      else if (active.length === 1) setView({ kind: 'detail', bookingId: active[0].id });
+      else setView({ kind: 'list' });
+    } catch {
+      // Keep state
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, []);
+
   // Load when tab becomes active (only once per mount cycle)
   useEffect(() => {
     if (!isActive || hasLoaded.current) return;
     hasLoaded.current = true;
     load();
   }, [isActive, load]);
-
-  // Re-fetch when tab is re-activated after being hidden (e.g. user completes
-  // a booking and returns to track tab) — reset the hasLoaded guard
-  useEffect(() => {
-    if (!isActive) {
-      hasLoaded.current = false;
-    }
-  }, [isActive]);
 
   const openDetail = useCallback((bookingId: string) => {
     setView({ kind: 'detail', bookingId });
@@ -85,5 +95,5 @@ export function useTrackRouter(isActive: boolean): UseTrackRouterReturn {
     load();
   }, [load]);
 
-  return { view, bookings, openDetail, backFromDetail, retry };
+  return { view, bookings, isRefreshing, onRefresh: handleRefresh, openDetail, backFromDetail, retry };
 }
