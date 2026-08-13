@@ -76,9 +76,11 @@ export function useTrackDetail(
     const socket = socketManager.connect();
     if (!socket) return;
 
-    const onStatusUpdate = (data: any) => {
-      // The backend emits events wrapped in RealtimeEventDto where the actual payload is inside the .data property
-      if (data?.data?.bookingId === bookingId) {
+    const onStatusUpdate = (envelope: any) => {
+      const payload = envelope?.data || envelope;
+      const targetId = payload?.bookingId || payload?.id;
+      if (targetId === bookingId) {
+        console.log('[useTrackDetail] Real-time status update received:', targetId);
         load();
       }
     };

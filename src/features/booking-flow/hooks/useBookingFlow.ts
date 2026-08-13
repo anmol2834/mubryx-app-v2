@@ -161,12 +161,12 @@ export function useBookingFlow(): UseBookingFlowReturn {
     const socket = socketManager.connect();
     if (!socket) return;
 
-    const onAssigned = (data: any) => {
-      // Check if the assigned booking matches the current one we are searching for
-      if (bookingResult?.bookingId === data?.bookingId) {
-        // We received real-time confirmation that technician accepted!
-        // Update local result and transition to success sheet
-        setBookingResult(prev => prev ? { ...prev, ...data } : data);
+    const onAssigned = (envelope: any) => {
+      const payload = envelope?.data || envelope;
+      const assignedBookingId = payload?.bookingId || payload?.id;
+      if (bookingResult?.bookingId && (bookingResult.bookingId === assignedBookingId)) {
+        console.log('[useBookingFlow] Real-time assignment received:', assignedBookingId);
+        setBookingResult(prev => prev ? { ...prev, ...payload } : payload);
         setActiveSheet('assigned');
       }
     };

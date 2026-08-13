@@ -21,19 +21,23 @@ class SocketManager {
   private socket: Socket | null = null;
 
   connect() {
+    const token = useAuthStore.getState().tokens?.accessToken;
+
     if (this.socket) {
+      if (token && (this.socket.auth as any)?.token !== token) {
+        this.socket.auth = { token };
+      }
       if (!this.socket.connected) {
         this.socket.connect();
       }
       return this.socket;
     }
 
-    const token = useAuthStore.getState().tokens?.accessToken;
     if (!token) return null;
 
     this.socket = io(SOCKET_URL, {
       auth: { token },
-      transports: ['websocket'],
+      transports: ['websocket', 'polling'],
       reconnection: true,
       reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
@@ -44,8 +48,8 @@ class SocketManager {
       console.log('[Socket] Customer Connected');
     });
 
-    this.socket.on('disconnect', () => {
-      console.log('[Socket] Customer Disconnected');
+    this.socket.on('disconnect', (reason) => {
+      console.log('[Socket] Customer Disconnected:', reason);
     });
 
     this.socket.on('connect_error', (error) => {
