@@ -2,14 +2,16 @@ import { io, Socket } from 'socket.io-client';
 import { useAuthStore } from '../store/authStore';
 import { Platform } from 'react-native';
 
-const getBaseUrl = () => {
+const DEFAULT_PRODUCTION_URL = 'https://mubryx-backend.onrender.com';
+
+const getBaseUrl = (): string => {
   if (process.env.EXPO_PUBLIC_API_URL) {
     const raw = process.env.EXPO_PUBLIC_API_URL.replace(/\/$/, '');
     try {
-       const url = new URL(raw);
-       return url.origin;
+      const url = new URL(raw);
+      return url.origin;
     } catch {
-       return raw.replace(/\/api\/v1$/, '').replace(/\/api$/, '');
+      return raw.replace(/\/api\/v1$/, '').replace(/\/api$/, '');
     }
   }
   return Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
@@ -19,8 +21,9 @@ const SOCKET_URL = getBaseUrl();
 
 class SocketManager {
   private socket: Socket | null = null;
+  private joinedBookingRooms = new Set<string>();
 
-  connect() {
+  connect(): Socket | null {
     const token = useAuthStore.getState().tokens?.accessToken;
 
     if (this.socket) {
@@ -45,7 +48,11 @@ class SocketManager {
     });
 
     this.socket.on('connect', () => {
-      console.log('[Socket] Customer Connected');
+      console.log('[Socket] Customer Connected:', this.socket?.id);
+      // Re-join any active booking rooms upon reconnection
+      this.joinedBookingRooms.forEach((bookingId) => {
+        this.socket?.emit('booking:join', { bookingId });
+      });
     });
 
     this.socket.on('disconnect', (reason) => {
@@ -59,7 +66,26 @@ class SocketManager {
     return this.socket;
   }
 
-  getSocket() {
+  joinBooking(bookingId: string) {
+    if (!bookingId) return;
+    this.joinedBookingRooms.add(bookingId);
+    const socket = this.connect();
+    if (socket && socket.connected) {
+      socket.emit('booking:join', { bookingId });
+      console.log('[Socket] Emitted booking:join for', bookingId);
+    }
+  }
+
+  leaveBooking(bookingId: string) {
+    if (!bookingId) return;
+    this.joinedBookingRooms.delete(bookingId);
+    if (this.socket && this.socket.connected) {
+      this.socket.emit('booking:leave', { bookingId });
+      console.log('[Socket] Emitted booking:leave for', bookingId);
+    }
+  }
+
+  getSocket(): Socket | null {
     return this.socket;
   }
 
@@ -67,6 +93,7 @@ class SocketManager {
     if (this.socket) {
       this.socket.disconnect();
       this.socket = null;
+      this.joinedBookingRooms.clear();
     }
   }
 }
