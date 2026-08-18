@@ -61,6 +61,8 @@ export interface Engineer {
   experience: string;
   isVerified: boolean;
   phone: string;
+  photo?: string | null;
+  profilePhoto?: string | null;
 }
 
 export interface ActiveBooking {

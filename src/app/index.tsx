@@ -18,7 +18,6 @@ import { HeroCarousel } from '@/components/home/HeroCarousel';
 import { SpecialOffers } from '@/components/home/Offers';
 import { PopularProblems } from '@/components/home/PopularProblems';
 import { QuickServices } from '@/components/home/QuickServices';
-import { SearchBar } from '@/components/home/SearchBar';
 import { LocationMovedBanner } from '@/components/location/LocationMovedBanner';
 import { BottomNavigation, TabName } from '@/components/navigation/BottomNavigation';
 import { Brand } from '@/constants/brand';
@@ -138,7 +137,6 @@ export default function HomeScreen() {
               tintColor={Brand.primary}
             />
           }>
-          <SearchBar />
           <HeroCarousel />
           <SectionDivider />
           <QuickServices />

@@ -68,7 +68,7 @@ export async function createBooking(
     otp: booking.otp ?? '0000',
     status: 'assigned',
     engineer: null,
-    estimatedArrival: 'Pending Assignment',
+    estimatedArrival: '~15 min',
     stages: [],
 
     serviceName,
