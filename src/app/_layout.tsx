@@ -57,10 +57,7 @@ export default function RootLayout() {
   const hydrateSession = useAuthStore(s => s.hydrateSession);
   
   useEffect(() => {
-    const timer = setTimeout(() => {
-      hydrateSession();
-    }, 0);
-    return () => clearTimeout(timer);
+    hydrateSession();
   }, [hydrateSession]);
 
   return (

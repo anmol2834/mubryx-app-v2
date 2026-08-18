@@ -17,6 +17,7 @@ function mapApiStatusToUiStatus(status: ApiStatus): UiStatus {
       return 'In Progress';
     case 'TECHNICIAN_ASSIGNED':
     case 'TECHNICIAN_ACCEPTED':
+    case 'PARTIALLY_ASSIGNED':
       return 'Assigned';
     case 'PENDING_MATCHING':
     case 'TECHNICIAN_SEARCHING':
@@ -95,6 +96,17 @@ export function mapBookingToUpcoming(b: Booking): UpcomingBooking {
     ? formatTime(b.scheduledAt)
     : 'As soon as possible';
 
+  const hasTechnicianAssigned = Boolean(
+    b.technicianId ||
+    (b as any).technician ||
+    (Array.isArray(b.items) && b.items.some((i: any) => i.technicianId || i.technician))
+  );
+
+  let mappedStatus = mapApiStatusToUiStatus(b.status);
+  if (hasTechnicianAssigned && mappedStatus === 'Pending') {
+    mappedStatus = 'Assigned';
+  }
+
   return {
     id: b.bookingId,
     bookingId: b.bookingNumber,
@@ -103,10 +115,10 @@ export function mapBookingToUpcoming(b: Booking): UpcomingBooking {
     scheduledDate: scheduledDateStr,
     scheduledTime: scheduledTimeStr,
     address: b.serviceAddress.completeAddress,
-    technician: b.technicianId ? 'Assigned Engineer' : null,
+    technician: hasTechnicianAssigned ? 'Assigned Engineer' : null,
     amount: `₹${b.pricing.total.toLocaleString('en-IN')}`,
     amountRaw: b.pricing.total,
-    status: mapApiStatusToUiStatus(b.status),
+    status: mappedStatus,
     image: assetSource,
     timestamp: Math.floor(new Date(b.createdAt).getTime() / 1000),
   };

@@ -4,7 +4,7 @@ import { isLiveBooking, sortBookingsByProgress } from '../utils';
 
 import { STAGE_PRIORITY, type LiveStageId } from '../types';
 
-function mapApiBookingToActiveBooking(b: any): ActiveBooking {
+export function mapApiBookingToActiveBooking(b: any): ActiveBooking {
   const firstItem = b.items?.[0] || b.service || {};
   const serviceTitle =
     firstItem.title ||

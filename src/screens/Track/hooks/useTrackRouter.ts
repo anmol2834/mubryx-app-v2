@@ -27,7 +27,7 @@ export interface UseTrackRouterReturn {
   retry: () => void;
 }
 
-export function useTrackRouter(isActive: boolean): UseTrackRouterReturn {
+export function useTrackRouter(isActive: boolean, targetBookingId?: string | null): UseTrackRouterReturn {
   const [view, setView]       = useState<TrackView>({ kind: 'loading' });
   const [bookings, setBookings] = useState<ActiveBooking[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -41,7 +41,10 @@ export function useTrackRouter(isActive: boolean): UseTrackRouterReturn {
       const active = await getActiveBookings(CURRENT_USER_ID);
       setBookings(active);
 
-      if (active.length === 0) {
+      if (targetBookingId) {
+        setView({ kind: 'detail', bookingId: targetBookingId });
+        cameFromList.current = false;
+      } else if (active.length === 0) {
         setView({ kind: 'empty' });
         cameFromList.current = false;
       } else if (active.length === 1) {
@@ -55,14 +58,15 @@ export function useTrackRouter(isActive: boolean): UseTrackRouterReturn {
       // On error, stay on empty state — graceful degradation
       setView({ kind: 'empty' });
     }
-  }, []);
+  }, [targetBookingId]);
 
   const handleRefresh = useCallback(async () => {
     setIsRefreshing(true);
     try {
       const active = await getActiveBookings(CURRENT_USER_ID);
       setBookings(active);
-      if (active.length === 0) setView({ kind: 'empty' });
+      if (targetBookingId) setView({ kind: 'detail', bookingId: targetBookingId });
+      else if (active.length === 0) setView({ kind: 'empty' });
       else if (active.length === 1) setView({ kind: 'detail', bookingId: active[0].id });
       else setView({ kind: 'list' });
     } catch {
@@ -70,24 +74,27 @@ export function useTrackRouter(isActive: boolean): UseTrackRouterReturn {
     } finally {
       setIsRefreshing(false);
     }
-  }, []);
+  }, [targetBookingId]);
 
-  // Load when tab becomes active (only once per mount cycle)
+  // Load when tab becomes active or when targetBookingId is passed
   useEffect(() => {
+    if (targetBookingId) {
+      setView({ kind: 'detail', bookingId: targetBookingId });
+      return;
+    }
     if (!isActive || hasLoaded.current) return;
     hasLoaded.current = true;
     load();
-  }, [isActive, load]);
+  }, [isActive, targetBookingId, load]);
 
   const openDetail = useCallback((bookingId: string) => {
     setView({ kind: 'detail', bookingId });
   }, []);
 
   const backFromDetail = useCallback(() => {
-    if (cameFromList.current && bookings.length >= 2) {
+    if (cameFromList.current || bookings.length > 1) {
       setView({ kind: 'list' });
     }
-    // If single-booking flow, back is handled by onBack (goes to previous tab)
   }, [bookings.length]);
 
   const retry = useCallback(() => {
