@@ -75,7 +75,7 @@ export async function createBooking(
     serviceIcon: '🔧',
     scheduledDate,
     scheduledTime,
-    price: booking.pricing.total,
+    price: Math.round((booking.pricing?.total || 0) * 100) / 100,
     paymentMethod: booking.paymentMethod,
     address: booking.serviceAddress.completeAddress,
   };

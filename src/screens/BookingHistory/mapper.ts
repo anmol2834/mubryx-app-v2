@@ -6,6 +6,7 @@ const DEFAULT_SERVICE_IMAGE = require('@/assets/images/ac-service.webp');
 
 function mapApiStatusToUiStatus(status: ApiStatus): UiStatus {
   switch (status) {
+    case 'SERVICE_COMPLETED':
     case 'COMPLETED':
       return 'Completed';
     case 'CANCELLED':
@@ -53,6 +54,8 @@ function formatTime(isoString: string | null | undefined): string {
   }
 }
 
+import { formatPrice } from '@/utils/number';
+
 export function mapBookingToCompleted(b: Booking): CompletedBooking {
   const primaryItem = b.items[0];
   const serviceTitle =
@@ -71,8 +74,8 @@ export function mapBookingToCompleted(b: Booking): CompletedBooking {
     date: formatDate(b.createdAt),
     location: b.serviceAddress.completeAddress,
     technician: 'Assigned Engineer',
-    amount: `₹${b.pricing.total.toLocaleString('en-IN')}`,
-    amountRaw: b.pricing.total,
+    amount: `₹${formatPrice(b.pricing.total)}`,
+    amountRaw: Math.round((b.pricing.total || 0) * 100) / 100,
     image: assetSource,
     timestamp: Math.floor(new Date(b.createdAt).getTime() / 1000),
   };
@@ -116,8 +119,8 @@ export function mapBookingToUpcoming(b: Booking): UpcomingBooking {
     scheduledTime: scheduledTimeStr,
     address: b.serviceAddress.completeAddress,
     technician: hasTechnicianAssigned ? 'Assigned Engineer' : null,
-    amount: `₹${b.pricing.total.toLocaleString('en-IN')}`,
-    amountRaw: b.pricing.total,
+    amount: `₹${formatPrice(b.pricing.total)}`,
+    amountRaw: Math.round((b.pricing.total || 0) * 100) / 100,
     status: mappedStatus,
     image: assetSource,
     timestamp: Math.floor(new Date(b.createdAt).getTime() / 1000),

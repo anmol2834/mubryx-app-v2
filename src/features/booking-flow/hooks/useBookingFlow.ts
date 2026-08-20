@@ -207,6 +207,7 @@ export function useBookingFlow(): UseBookingFlowReturn {
             : payload,
         );
         setActiveSheet('assigned');
+        queryClient.invalidateQueries({ queryKey: ['bookings'] });
       }
     };
 

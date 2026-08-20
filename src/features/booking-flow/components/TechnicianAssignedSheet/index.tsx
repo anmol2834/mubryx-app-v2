@@ -1,4 +1,5 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
+import { formatPrice } from '@/utils/number';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
@@ -432,7 +433,7 @@ export const TechnicianAssignedSheet = memo(function TechnicianAssignedSheet({
                 <Text style={s.summaryService}>{result.serviceName}</Text>
                 <Text style={s.summaryMeta}>{result.scheduledDate} · {result.scheduledTime}</Text>
               </View>
-              <Text style={s.summaryPrice}>₹{result.price}</Text>
+              <Text style={s.summaryPrice}>₹{formatPrice(result.price)}</Text>
             </View>
           </View>
         </ScrollView>
