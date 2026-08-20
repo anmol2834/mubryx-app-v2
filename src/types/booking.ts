@@ -75,6 +75,8 @@ export interface Booking {
   technicianId?: string | null;
   otp?: string | null;
   happyCode?: string | null;
+  invoiceNumber?: string | null;
+  invoiceUrl?: string | null;
   cancelledAt?: string | null;
   cancellationReason?: string | null;
   createdAt: string;

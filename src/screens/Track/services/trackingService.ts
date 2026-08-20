@@ -86,6 +86,8 @@ export function mapApiBookingToActiveBooking(b: any): ActiveBooking {
     contactPhone: b.address?.contactPhone || '',
     otp: b.otp || null,
     happyCode: b.happyCode || null,
+    invoiceNumber: b.invoiceNumber || null,
+    invoiceUrl: b.invoiceUrl || null,
     stages: [
       { id: 'confirmed', title: 'Booking Confirmed', description: 'Service confirmed', timestamp: b.createdAt || '', status: 'done' },
       { id: 'assigned', title: 'Technician Assigned', description: techName ? `${techName} assigned` : 'Assigning technician', timestamp: null, status: isAssigned ? 'done' : 'pending' },

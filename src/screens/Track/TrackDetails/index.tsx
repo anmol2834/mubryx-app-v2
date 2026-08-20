@@ -131,7 +131,15 @@ export const TrackDetails = memo(function TrackDetails({
       { text: 'Yes, Cancel', style: 'destructive', onPress: () => {} },
     ]);
   }, []);
-  const handleInvoice   = useCallback(() => Alert.alert('Invoice', 'Downloading invoice...'), []);
+  const handleInvoice   = useCallback(() => {
+    if (booking?.invoiceUrl) {
+      Linking.openURL(booking.invoiceUrl).catch(() =>
+        Alert.alert('Error', 'Could not open invoice URL'),
+      );
+    } else {
+      Alert.alert('Invoice Pending', 'Your tax invoice is being processed and will be available shortly.');
+    }
+  }, [booking?.invoiceUrl]);
   const handleBookAgain = useCallback(() => Alert.alert('Book Again', 'Redirecting to booking...'), []);
   const handleRate      = useCallback(() => Alert.alert('Rate Service', 'Rating screen coming soon.'), []);
 

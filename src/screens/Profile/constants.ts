@@ -87,6 +87,8 @@ export interface ActiveBooking {
   stages: TrackStage[];
   otp?: string | null;
   happyCode?: string | null;
+  invoiceNumber?: string | null;
+  invoiceUrl?: string | null;
 }
 
 // ─── Saved Address ────────────────────────────────────────────────────────────

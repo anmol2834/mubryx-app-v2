@@ -78,6 +78,8 @@ export function mapBookingToCompleted(b: Booking): CompletedBooking {
     amountRaw: Math.round((b.pricing.total || 0) * 100) / 100,
     image: assetSource,
     timestamp: Math.floor(new Date(b.createdAt).getTime() / 1000),
+    invoiceNumber: b.invoiceNumber ?? null,
+    invoiceUrl: b.invoiceUrl ?? null,
   };
 }
 
@@ -124,5 +126,7 @@ export function mapBookingToUpcoming(b: Booking): UpcomingBooking {
     status: mappedStatus,
     image: assetSource,
     timestamp: Math.floor(new Date(b.createdAt).getTime() / 1000),
+    invoiceNumber: b.invoiceNumber ?? null,
+    invoiceUrl: b.invoiceUrl ?? null,
   };
 }
