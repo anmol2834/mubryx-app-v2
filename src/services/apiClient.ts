@@ -153,7 +153,7 @@ export async function apiFetch<T = any>(
     }
 
     if (!response.ok) {
-      if (!silent) {
+      if (!silent && response.status !== 401) {
         console.warn(`[apiClient] HTTP ${response.status} Error on ${method} ${url}`);
         console.warn(`[apiClient] Request Payload:`, JSON.stringify(body, null, 2));
         console.warn(`[apiClient] Raw Response Text:`, rawText);

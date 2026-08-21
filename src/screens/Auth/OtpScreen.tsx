@@ -365,9 +365,7 @@ export const OtpScreen = memo(function OtpScreen() {
 
   const [showNameToaster, setShowNameToaster] = useState(false);
 
-  const [digits,       setDigits]       = useState<string[]>(
-    devOtp && devOtp.length === OTP_LENGTH ? devOtp.split('') : Array(OTP_LENGTH).fill('')
-  );
+  const [digits,       setDigits]       = useState<string[]>(Array(OTP_LENGTH).fill(''));
   const [focusedIndex, setFocusedIndex] = useState(0);
   const [loading,      setLoading]      = useState(false);
   const [error,        setError]        = useState('');
@@ -377,13 +375,6 @@ export const OtpScreen = memo(function OtpScreen() {
 
   const inputRefs = useRef<(TextInput | null)[]>([]);
   const timerRef  = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Auto-fill devOtp if available
-  useEffect(() => {
-    if (devOtp && devOtp.length === OTP_LENGTH) {
-      setDigits(devOtp.split(''));
-    }
-  }, [devOtp]);
 
   // Auto-focus first box
   useEffect(() => {
@@ -497,12 +488,6 @@ export const OtpScreen = memo(function OtpScreen() {
                 <Text style={s.secureText}>Secure Login</Text>
               </View>
             </View>
-
-            {!!devOtp && (
-              <View style={s.devOtpBanner}>
-                <Text style={s.devOtpText}>💡 Dev Mode OTP: <Text style={s.devOtpCode}>{devOtp}</Text></Text>
-              </View>
-            )}
 
             {/* OTP boxes */}
             <View style={s.otpContainer}>

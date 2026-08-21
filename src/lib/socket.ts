@@ -26,8 +26,16 @@ class SocketManager {
   connect(): Socket | null {
     const token = useAuthStore.getState().tokens?.accessToken;
 
+    if (!token) {
+      if (this.socket) {
+        this.socket.disconnect();
+        this.socket = null;
+      }
+      return null;
+    }
+
     if (this.socket) {
-      if (token && (this.socket.auth as any)?.token !== token) {
+      if ((this.socket.auth as any)?.token !== token) {
         this.socket.auth = { token };
       }
       if (!this.socket.connected) {
@@ -35,8 +43,6 @@ class SocketManager {
       }
       return this.socket;
     }
-
-    if (!token) return null;
 
     this.socket = io(SOCKET_URL, {
       auth: { token },
