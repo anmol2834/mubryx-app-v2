@@ -68,6 +68,7 @@ export function mapBookingToCompleted(b: Booking): CompletedBooking {
 
   return {
     id: b.bookingId,
+    serviceId: primaryItem?.serviceId || primaryItem?.id || b.bookingId,
     bookingId: b.bookingNumber,
     service: serviceTitle,
     category: categoryName,
@@ -80,6 +81,7 @@ export function mapBookingToCompleted(b: Booking): CompletedBooking {
     timestamp: Math.floor(new Date(b.createdAt).getTime() / 1000),
     invoiceNumber: b.invoiceNumber ?? null,
     invoiceUrl: b.invoiceUrl ?? null,
+    items: b.items || [],
   };
 }
 

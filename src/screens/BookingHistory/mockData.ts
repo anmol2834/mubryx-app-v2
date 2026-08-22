@@ -5,6 +5,7 @@ export type BookingStatus = 'Completed' | 'Confirmed' | 'Pending' | 'Assigned' |
 
 export interface CompletedBooking {
   id: string;
+  serviceId?: string;
   bookingId: string;
   service: string;
   category: string;
@@ -17,6 +18,7 @@ export interface CompletedBooking {
   timestamp: number;
   invoiceNumber?: string | null;
   invoiceUrl?: string | null;
+  items?: any[];
 }
 
 export interface UpcomingBooking {

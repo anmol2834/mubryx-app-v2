@@ -89,12 +89,6 @@ export const UpcomingCard = memo(function UpcomingCard({ item }: Props) {
         <Text style={s.amount}>{item.amount}</Text>
         <View style={s.actions}>
           <Pressable
-            style={s.btnOutline}
-            onPress={() => Alert.alert('View Details', `Booking: ${item.bookingId}`)}
-            android_ripple={{ color: Brand.primarySoft }}>
-            <Text style={s.btnOutlineText}>Details</Text>
-          </Pressable>
-          <Pressable
             style={s.btnDanger}
             onPress={() =>
               Alert.alert('Cancel Booking', 'Are you sure?', [

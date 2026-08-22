@@ -1,19 +1,28 @@
-﻿{
+{
   "expo": {
     "name": "Mubryx-App",
     "slug": "Mubryx-App",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
     "scheme": "mubryxapp",
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.mubryx.customer",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/icon.png",
+        "backgroundColor": "#FFFFFF"
+      },
       "googleServicesFile": "./google-services.json",
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "RECEIVE_BOOT_COMPLETED",
         "VIBRATE",
-        "POST_NOTIFICATIONS"
+        "POST_NOTIFICATIONS",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "INTERNET"
       ]
     },
     "web": {
@@ -24,6 +33,7 @@
       [
         "expo-splash-screen",
         {
+          "image": "./assets/images/icon.png",
           "backgroundColor": "#1565C0"
         }
       ],

@@ -1,6 +1,8 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
-import { memo } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { Alert, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useCartMutations } from '@/hooks/mutations/useCartMutations';
 import Svg, { Path, Polyline } from 'react-native-svg';
 import type { CompletedBooking } from '../mockData';
 
@@ -31,6 +33,53 @@ interface Props {
 }
 
 export const CompletedCard = memo(function CompletedCard({ item }: Props) {
+  const router = useRouter();
+  const { addItem } = useCartMutations();
+  const [isRebooking, setIsRebooking] = useState(false);
+
+  const handleRebook = useCallback(async () => {
+    if (isRebooking) return;
+    setIsRebooking(true);
+    try {
+      if (item.items && item.items.length > 0) {
+        for (const sItem of item.items) {
+          const targetId = sItem.serviceId || sItem.id || item.serviceId || item.id;
+          await addItem.mutateAsync({
+            serviceId: targetId,
+            quantity: sItem.quantity || 1,
+            serviceData: {
+              id: targetId,
+              title: sItem.title || item.service,
+              description: sItem.description || item.service,
+              price: sItem.unitPrice || item.amountRaw,
+              discountPrice: sItem.unitPrice || item.amountRaw,
+              categoryId: sItem.category || item.category,
+            },
+          });
+        }
+      } else {
+        const targetId = item.serviceId || item.id;
+        await addItem.mutateAsync({
+          serviceId: targetId,
+          quantity: 1,
+          serviceData: {
+            id: targetId,
+            title: item.service,
+            description: item.service,
+            price: item.amountRaw,
+            discountPrice: item.amountRaw,
+            categoryId: item.category,
+          },
+        });
+      }
+    } catch (err) {
+      console.warn('[CompletedCard] Error populating cart for rebooking:', err);
+    } finally {
+      setIsRebooking(false);
+      router.push('/checkout');
+    }
+  }, [item, addItem, router, isRebooking]);
+
   return (
     <View style={s.card}>
       {/* Top section */}
@@ -67,12 +116,6 @@ export const CompletedCard = memo(function CompletedCard({ item }: Props) {
         <View style={s.actions}>
           <Pressable
             style={s.btnOutline}
-            onPress={() => Alert.alert('View Details', `Booking: ${item.bookingId}`)}
-            android_ripple={{ color: Brand.primarySoft }}>
-            <Text style={s.btnOutlineText}>Details</Text>
-          </Pressable>
-          <Pressable
-            style={s.btnOutline}
             onPress={() => {
               if (item.invoiceUrl) {
                 Linking.openURL(item.invoiceUrl).catch(() =>
@@ -86,10 +129,11 @@ export const CompletedCard = memo(function CompletedCard({ item }: Props) {
             <Text style={s.btnOutlineText}>Invoice</Text>
           </Pressable>
           <Pressable
-            style={s.btnPrimary}
-            onPress={() => Alert.alert('Rebook', `Rebooking: ${item.service}`)}
+            style={[s.btnPrimary, isRebooking && { opacity: 0.7 }]}
+            onPress={handleRebook}
+            disabled={isRebooking}
             android_ripple={{ color: Brand.primaryDark }}>
-            <Text style={s.btnPrimaryText}>Rebook</Text>
+            <Text style={s.btnPrimaryText}>{isRebooking ? 'Rebooking...' : 'Rebook'}</Text>
           </Pressable>
         </View>
       </View>

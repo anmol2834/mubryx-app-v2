@@ -1,1 +1,2 @@
-export { default } from '@/screens/ServiceDetail';
+import ServiceDetail from '@/screens/ServiceDetail';
+export default ServiceDetail;

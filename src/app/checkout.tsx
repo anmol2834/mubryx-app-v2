@@ -1,1 +1,2 @@
-export { default } from '@/screens/CheckoutScreen';
+import CheckoutScreen from '@/screens/CheckoutScreen';
+export default CheckoutScreen;
