@@ -56,8 +56,9 @@ export function mapService(dto: ServiceApiDto): ServiceModel {
     ? safeNumber(dto.discountPrice, undefined as any, 'Service.discountPrice')
     : undefined;
 
-  const parsedRating = safeNumber(dto.rating, 5.0, 'Service.rating');
   const parsedReviewCount = safeNumber(dto.reviewCount, 0, 'Service.reviewCount');
+  const hasReviews = dto.hasReviews !== undefined ? Boolean(dto.hasReviews) : parsedReviewCount > 0;
+  const parsedRating = hasReviews ? safeNumber(dto.rating, 5.0, 'Service.rating') : 0;
 
   return {
     id: String(dto.id || ''),
@@ -68,6 +69,7 @@ export function mapService(dto: ServiceApiDto): ServiceModel {
     discountPrice: parsedDiscount,
     rating: parsedRating,
     reviewCount: parsedReviewCount,
+    hasReviews,
     duration: String(dto.duration || '45 mins'),
     image: dto.image && dto.image.includes('http') ? dto.image : getImageUrl(dto.image),
     features: Array.isArray(dto.features) ? dto.features.map(String) : [],

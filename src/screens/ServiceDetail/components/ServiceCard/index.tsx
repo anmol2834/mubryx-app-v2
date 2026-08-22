@@ -173,11 +173,13 @@ export const ServiceCard = memo(function ServiceCard({
 
             <Text style={styles.desc} numberOfLines={1}>{item.description}</Text>
 
-            <Pressable style={styles.ratingRow} onPress={handleViewReviews} hitSlop={6}>
-              <StarRow rating={item.rating} />
-              <Text style={styles.ratingNum}>{item.rating}</Text>
-              <Text style={styles.reviewCnt}>({item.reviewCount})</Text>
-            </Pressable>
+            {Number(item.reviewCount) > 0 && (
+              <Pressable style={styles.ratingRow} onPress={handleViewReviews} hitSlop={6}>
+                <StarRow rating={item.rating} />
+                <Text style={styles.ratingNum}>{item.rating}</Text>
+                <Text style={styles.reviewCnt}>({item.reviewCount})</Text>
+              </Pressable>
+            )}
 
             <View style={styles.highlightRow}>
               <Text style={styles.highlightTick}>{'✓ '}</Text>

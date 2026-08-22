@@ -206,10 +206,12 @@ export const ServiceReviewsModal = memo(function ServiceReviewsModal({
           </View>
 
           {/* Rating Badge */}
-          <View style={styles.ratingBadge}>
-            <StarFull size={14} />
-            <Text style={styles.ratingValueText}>{Number(rating).toFixed(1)}</Text>
-          </View>
+          {totalReviewsCount > 0 && (
+            <View style={styles.ratingBadge}>
+              <StarFull size={14} />
+              <Text style={styles.ratingValueText}>{Number(rating).toFixed(1)}</Text>
+            </View>
+          )}
         </View>
 
         {/* Highlights */}
@@ -227,9 +229,11 @@ export const ServiceReviewsModal = memo(function ServiceReviewsModal({
       {/* Section Divider */}
       <View style={styles.reviewsSectionHeader}>
         <Text style={styles.reviewsSectionTitle}>Customer Reviews</Text>
-        <Text style={styles.reviewsCountSub}>
-          ({totalReviewsCount} Verified {totalReviewsCount === 1 ? 'Review' : 'Reviews'})
-        </Text>
+        {totalReviewsCount > 0 && (
+          <Text style={styles.reviewsCountSub}>
+            ({totalReviewsCount} Verified {totalReviewsCount === 1 ? 'Review' : 'Reviews'})
+          </Text>
+        )}
       </View>
     </View>
   ), [bannerSource, categoryName, serviceTitle, service?.name, displayPrice, originalPrice, discountPct, rating, duration, highlight, description, totalReviewsCount, onClose]);

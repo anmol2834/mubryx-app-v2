@@ -58,6 +58,7 @@ function extractErrorMessage(data: any, status: number): string {
 
 type OnTokenRefreshHandler = () => Promise<string | null>;
 let tokenRefreshHandler: OnTokenRefreshHandler | null = null;
+let activeRefreshPromise: Promise<string | null> | null = null;
 
 /**
  * Register a global callback to automatically refresh access tokens when a 401 status is encountered.
@@ -134,7 +135,12 @@ export async function apiFetch<T = any>(
     // Attempt automatic token refresh on 401 Unauthorized before throwing an error
     const isRefreshEndpoint = endpoint.includes('auth/refresh');
     if (response.status === 401 && !_isRetry && !isRefreshEndpoint && tokenRefreshHandler) {
-      const refreshedAccessToken = await tokenRefreshHandler();
+      if (!activeRefreshPromise) {
+        activeRefreshPromise = tokenRefreshHandler().finally(() => {
+          activeRefreshPromise = null;
+        });
+      }
+      const refreshedAccessToken = await activeRefreshPromise;
       if (refreshedAccessToken) {
         return apiFetch<T>(endpoint, {
           ...options,

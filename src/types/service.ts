@@ -10,6 +10,7 @@ export interface ServiceApiDto {
   discountPrice?: number;
   rating: number;
   reviewCount: number;
+  hasReviews?: boolean;
   duration: string;
   image: string;
   features?: string[];
@@ -33,6 +34,7 @@ export interface ServiceModel {
   discountPrice?: number;
   rating: number;
   reviewCount: number;
+  hasReviews?: boolean;
   duration: string;
   image: string;
   features: string[];
