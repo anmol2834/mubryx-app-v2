@@ -25,6 +25,7 @@ import {
     Text,
     TextInput,
     View,
+    Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -68,47 +69,89 @@ function ClockIcon() {
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-interface PlacePrediction {
-  place_id: string;
-  description: string;
-  structured_formatting: { main_text: string; secondary_text: string };
+export interface PlacePrediction {
+  placePrediction: {
+    placeId: string;
+    text: { text: string };
+    structuredFormat: {
+      mainText: { text: string };
+      secondaryText?: { text: string };
+    };
+  };
+}
+
+export function generateSessionToken() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
+    const r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
+    return v.toString(16);
+  });
 }
 
 // ─── Google Places helpers ────────────────────────────────────────────────────
 
-async function fetchPredictions(query: string): Promise<PlacePrediction[]> {
+export async function fetchPredictions(query: string, sessionToken?: string, biasCoords?: { latitude: number; longitude: number } | null): Promise<PlacePrediction[]> {
   if (!GOOGLE_GEOCODING_API_KEY || query.length < 2) return [];
   try {
-    const url = `${PLACES_AUTOCOMPLETE_URL}?input=${encodeURIComponent(query)}&key=${GOOGLE_GEOCODING_API_KEY}&components=country:in&language=en`;
-    const res = await fetch(url);
+    const body: any = {
+      input: query,
+      sessionToken,
+    };
+    
+    if (biasCoords) {
+      body.locationBias = {
+        circle: {
+          center: {
+            latitude: biasCoords.latitude,
+            longitude: biasCoords.longitude,
+          },
+          radius: 50000.0 // 50km
+        }
+      };
+    }
+    
+    const res = await fetch(PLACES_AUTOCOMPLETE_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': GOOGLE_GEOCODING_API_KEY,
+      },
+      body: JSON.stringify(body),
+    });
     const json = await res.json();
-    return json.status === 'OK' ? json.predictions : [];
+    return json.suggestions || [];
   } catch { return []; }
 }
 
-async function fetchPlaceDetails(placeId: string): Promise<{ coords: Coordinates; address: LocationAddress } | null> {
+export async function fetchPlaceDetails(placeId: string, sessionToken?: string): Promise<{ coords: Coordinates; address: LocationAddress } | null> {
   if (!GOOGLE_GEOCODING_API_KEY) return null;
   try {
-    const url = `${PLACE_DETAILS_URL}?place_id=${placeId}&fields=geometry,formatted_address,address_components,name&key=${GOOGLE_GEOCODING_API_KEY}`;
-    const res = await fetch(url);
-    const json = await res.json();
-    if (json.status !== 'OK') return null;
-    const r = json.result;
-    const coords: Coordinates = { latitude: r.geometry.location.lat, longitude: r.geometry.location.lng };
+    const url = sessionToken ? `${PLACE_DETAILS_URL}${placeId}?sessionToken=${sessionToken}` : `${PLACE_DETAILS_URL}${placeId}`;
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': GOOGLE_GEOCODING_API_KEY,
+        'X-Goog-FieldMask': 'id,formattedAddress,location,addressComponents',
+      },
+    });
+    const result = await res.json();
+    if (result.error) return null;
+
+    const coords: Coordinates = { latitude: result.location?.latitude, longitude: result.location?.longitude };
     const comp: Record<string, string> = {};
-    for (const c of r.address_components ?? []) for (const t of c.types) comp[t] = c.long_name;
-    const area = comp.sublocality_level_1 ?? comp.sublocality ?? comp.neighborhood ?? r.name ?? '';
+    for (const c of result.addressComponents ?? []) for (const t of c.types) comp[t] = c.longText;
+    const area = comp.sublocality_level_1 ?? comp.sublocality ?? comp.neighborhood ?? '';
     const city = comp.locality ?? comp.administrative_area_level_2 ?? '';
-    const shortLabel = [area, city].filter(Boolean).join(', ') || r.name || 'Selected Location';
+    const shortLabel = [area, city].filter(Boolean).join(', ') || 'Selected Location';
     const address: LocationAddress = {
-      formatted: r.formatted_address ?? shortLabel,
+      formatted: result.formattedAddress ?? shortLabel,
       shortLabel,
       street: [comp.street_number, comp.route].filter(Boolean).join(' '),
       area, city,
       state: comp.administrative_area_level_1 ?? '',
       country: comp.country ?? '',
       postalCode: comp.postal_code ?? '',
-      landmark: r.name ?? '',
+      landmark: '',
     };
     return { coords, address };
   } catch { return null; }
@@ -152,14 +195,43 @@ export const LocationSearchModal = memo(function LocationSearchModal() {
     }
   }, [showSearchModal]);
 
+  const sessionTokenRef = useRef<string | null>(null);
+  const requestCounterRef = useRef<number>(0);
+  const cacheRef = useRef<Record<string, PlacePrediction[]>>({});
+
   const handleQueryChange = useCallback((text: string) => {
     setQuery(text);
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    if (!text.trim()) { setPredictions([]); return; }
-    setIsSearching(true);
+    
+    // Only search if length >= 3 to save generic API calls
+    if (text.trim().length < 3) { 
+      setPredictions([]); 
+      sessionTokenRef.current = null;
+      setIsSearching(false);
+      return; 
+    }
+    
     debounceRef.current = setTimeout(async () => {
-      const results = await fetchPredictions(text);
-      if (activeRef.current) {
+      const trimmedQuery = text.trim().toLowerCase();
+      
+      if (cacheRef.current[trimmedQuery]) {
+        if (activeRef.current) {
+          setPredictions(cacheRef.current[trimmedQuery]);
+          setIsSearching(false);
+        }
+        return;
+      }
+      
+      setIsSearching(true);
+      if (!sessionTokenRef.current) {
+        sessionTokenRef.current = generateSessionToken();
+      }
+      
+      const reqId = ++requestCounterRef.current;
+      const results = await fetchPredictions(text, sessionTokenRef.current, location.coordinates);
+      
+      if (activeRef.current && reqId === requestCounterRef.current) {
+        cacheRef.current[trimmedQuery] = results;
         setPredictions(results);
         setIsSearching(false);
       }
@@ -169,7 +241,14 @@ export const LocationSearchModal = memo(function LocationSearchModal() {
   const handleSelectPrediction = useCallback(async (item: PlacePrediction) => {
     Keyboard.dismiss();
     setIsSelectingPlace(true);
-    const details = await fetchPlaceDetails(item.place_id);
+    
+    const token = sessionTokenRef.current || undefined;
+    const details = await fetchPlaceDetails(item.placePrediction.placeId, token);
+    
+    // Invalidate session
+    sessionTokenRef.current = null;
+    requestCounterRef.current++;
+    
     if (!activeRef.current) return;
     setIsSelectingPlace(false);
     if (details) {
@@ -304,7 +383,7 @@ export const LocationSearchModal = memo(function LocationSearchModal() {
         {showPredictions && (
           <FlatList
             data={predictions}
-            keyExtractor={(item) => item.place_id}
+            keyExtractor={(item) => item.placePrediction.placeId}
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
               !isSearching ? (
@@ -317,12 +396,17 @@ export const LocationSearchModal = memo(function LocationSearchModal() {
               <Pressable style={styles.resultRow} onPress={() => handleSelectPrediction(item)}>
                 <View style={styles.resultIcon}><PinIcon color={Brand.textMuted} /></View>
                 <View style={styles.resultTexts}>
-                  <Text style={styles.resultMain} numberOfLines={1}>{item.structured_formatting.main_text}</Text>
-                  <Text style={styles.resultSub} numberOfLines={1}>{item.structured_formatting.secondary_text}</Text>
+                  <Text style={styles.resultMain} numberOfLines={1}>{item.placePrediction.structuredFormat.mainText.text}</Text>
+                  <Text style={styles.resultSub} numberOfLines={1}>{item.placePrediction.structuredFormat.secondaryText?.text}</Text>
                 </View>
               </Pressable>
             )}
             ItemSeparatorComponent={() => <View style={styles.rowDivider} />}
+            ListFooterComponent={() => (
+              <View style={styles.attributionWrap}>
+                <Image source={{ uri: 'https://developers.google.com/static/maps/documentation/images/powered_by_google_on_white.png' }} style={styles.googleAttribution} />
+              </View>
+            )}
           />
         )}
 
@@ -445,4 +529,15 @@ const styles = StyleSheet.create({
   emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 60 },
   emptyText: { ...Typography.body, color: Brand.textMuted },
   emptyHint: { ...Typography.small, color: Brand.textMuted, textAlign: 'center' },
+  attributionWrap: {
+    padding: 12,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    backgroundColor: Brand.white,
+  },
+  googleAttribution: {
+    width: 120,
+    height: 18,
+    resizeMode: 'contain',
+  },
 });

@@ -9,6 +9,8 @@ export interface SavedAddress {
   postalCode?: string | null;
   latitude?: number | null;
   longitude?: number | null;
+  placeId?: string | null;
+  provider?: string | null;
   isDefault: boolean;
   createdAt?: string;
   updatedAt?: string;
@@ -23,6 +25,8 @@ export interface CreateAddressPayload {
   postalCode?: string;
   latitude?: number;
   longitude?: number;
+  placeId?: string;
+  provider?: string;
   isDefault?: boolean;
 }
 
@@ -35,5 +39,7 @@ export interface UpdateAddressPayload {
   postalCode?: string;
   latitude?: number;
   longitude?: number;
+  placeId?: string;
+  provider?: string;
   isDefault?: boolean;
 }

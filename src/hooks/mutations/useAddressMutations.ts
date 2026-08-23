@@ -20,8 +20,8 @@ export function useAddressMutations() {
           label: payload.label || 'Home',
           completeAddress: payload.completeAddress,
           landmark: payload.landmark,
-          city: payload.city || 'Ahmedabad',
-          state: payload.state || 'Gujarat',
+          city: payload.city,
+          state: payload.state,
           postalCode: payload.postalCode,
           isDefault: payload.isDefault ?? false,
         };
