@@ -103,13 +103,6 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
     queryClient.invalidateQueries({ queryKey: ['bookings'] });
   }, [queryClient]);
 
-  // Refetch data automatically on screen focus
-  useFocusEffect(
-    useCallback(() => {
-      handleRefresh();
-    }, [handleRefresh])
-  );
-
   // Real-time socket sync for instant status changes & completed tab movement
   useEffect(() => {
     const socket = socketManager.connect();

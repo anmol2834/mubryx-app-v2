@@ -51,17 +51,9 @@ const ApplianceCard = memo(function ApplianceCard({
 export const BrowseAppliance = memo(function BrowseAppliance() {
   const router = useRouter();
   const { data: apiCategories = [], isLoading: isQueryLoading } = useCategoriesQuery();
-  const [isTimerLoading, setIsTimerLoading] = useState(true);
   const isNavigatingRef = useRef(false);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsTimerLoading(false);
-    }, 2200);
-    return () => clearTimeout(timer);
-  }, []);
-
-  const isLoading = isQueryLoading || isTimerLoading;
+  const isLoading = isQueryLoading && apiCategories.length === 0;
 
   const appliancesList = useMemo(() => {
     if (!apiCategories || apiCategories.length === 0) {

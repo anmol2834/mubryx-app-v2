@@ -6,7 +6,7 @@ import { useServicesQuery } from '@/hooks/queries/useServicesQuery';
 import { useCategory } from '@/hooks/useCategory';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshControl, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
 import { BottomBookingBar } from './components/BottomBookingBar';
 import { ServiceCard } from './components/ServiceCard';
 import { ServiceHeader } from './components/ServiceHeader';
@@ -28,11 +28,34 @@ export default function ServiceDetailScreen() {
   }, []);
 
   const params = useLocalSearchParams<{ categoryId?: string; slug?: string }>();
-  const categoryId = params.categoryId;
-  const slug = params.slug ?? 'microwave';
+  const categoryId = params.categoryId || params.slug;
+  const effectiveCategory = categoryId;
+  const slug = params.slug ?? params.categoryId ?? 'microwave';
 
-  const { data: apiServices = [], isLoading, isRefetching, refetch } = useServicesQuery({ categoryId });
-  const { category: apiCategory } = useCategory(categoryId);
+  const {
+    data: apiServices = [],
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isLoading,
+    isRefetching,
+    refetch,
+  } = useServicesQuery({ categoryId: effectiveCategory });
+
+  const { category: apiCategory } = useCategory(effectiveCategory);
+
+  const handleScroll = useCallback(
+    (event: any) => {
+      if (!hasNextPage || isFetchingNextPage) return;
+      const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
+      const paddingToBottom = 200;
+      const isCloseToBottom = layoutMeasurement.height + contentOffset.y >= contentSize.height - paddingToBottom;
+      if (isCloseToBottom) {
+        fetchNextPage();
+      }
+    },
+    [hasNextPage, isFetchingNextPage, fetchNextPage]
+  );
 
   const data: ServiceDetailData = useMemo(() => {
     const fallbackTitle = slug
@@ -167,6 +190,8 @@ export default function ServiceDetailScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        onScroll={handleScroll}
+        scrollEventThrottle={16}
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
@@ -196,6 +221,12 @@ export default function ServiceDetailScreen() {
                 />
               ))}
             </View>
+
+            {isFetchingNextPage && (
+              <View style={{ paddingVertical: 16, alignItems: 'center' }}>
+                <ActivityIndicator size="small" color={Brand.primary} />
+              </View>
+            )}
           </>
         )}
 

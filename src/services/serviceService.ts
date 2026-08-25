@@ -10,11 +10,22 @@ export interface GetServicesParams {
   signal?: AbortSignal;
 }
 
+export interface PaginatedServiceResponse {
+  data: ServiceApiDto[];
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    hasNextPage: boolean;
+  };
+}
+
 export const serviceService = {
   /**
    * Fetch services with optional categoryId filter, search query, and pagination parameters
    */
-  async getServices(params: GetServicesParams = {}): Promise<ApiResponse<ServiceApiDto[]>> {
+  async getServices(params: GetServicesParams = {}): Promise<ApiResponse<PaginatedServiceResponse>> {
     const { categoryId, search, page, limit, isPopular, signal } = params;
     const searchParams = new URLSearchParams();
 
@@ -37,10 +48,33 @@ export const serviceService = {
     const queryString = searchParams.toString();
     const endpoint = queryString ? `services?${queryString}` : 'services';
 
-    return apiFetch<ServiceApiDto[]>(endpoint, {
+    const res = await apiFetch<any>(endpoint, {
       method: 'GET',
       signal,
     });
+
+    if (res.ok && res.data) {
+      if (Array.isArray(res.data)) {
+        return {
+          ...res,
+          data: {
+            data: res.data,
+            meta: {
+              total: res.data.length,
+              page: 1,
+              limit: res.data.length || 5,
+              totalPages: 1,
+              hasNextPage: false,
+            },
+          },
+        };
+      }
+      if (typeof res.data === 'object' && Array.isArray((res.data as any).data)) {
+        return res as ApiResponse<PaginatedServiceResponse>;
+      }
+    }
+
+    return res as ApiResponse<PaginatedServiceResponse>;
   },
 
   /**

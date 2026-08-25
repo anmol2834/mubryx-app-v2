@@ -1,51 +1,68 @@
 import { useMemo } from 'react';
-import { useCatalogQuery } from './useCatalogQuery';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { serviceService } from '@/services/serviceService';
 import { ServiceApiDto } from '@/types/service';
 
 export interface UseServicesOptions {
   categoryId?: string;
   search?: string;
-  page?: number;
-  limit?: number;
   isPopular?: boolean;
+  limit?: number;
 }
 
-/**
- * Returns services list derived directly from the cached ['catalog'] query.
- * Automatically filters locally by categoryId, search, or isPopular.
- * Zero redundant network requests on navigation.
- */
 export function useServicesQuery(optionsOrCategoryId?: UseServicesOptions | string, searchArg?: string) {
-  const options: UseServicesOptions = typeof optionsOrCategoryId === 'string'
-    ? { categoryId: optionsOrCategoryId, search: searchArg }
-    : optionsOrCategoryId || {};
+  const options: UseServicesOptions =
+    typeof optionsOrCategoryId === 'string'
+      ? { categoryId: optionsOrCategoryId, search: searchArg }
+      : optionsOrCategoryId || {};
 
-  const { categoryId, search, isPopular } = options;
-  const catalogQuery = useCatalogQuery();
+  const { categoryId, search, isPopular, limit = 5 } = options;
 
-  const filteredServices = useMemo(() => {
-    const services = catalogQuery.data?.services ?? [];
-    if (!services.length) return [];
+  const queryKey = useMemo(() => ['services', { categoryId: categoryId || 'all', search: search || '', isPopular: Boolean(isPopular), limit }], [categoryId, search, isPopular, limit]);
 
-    return services.filter((svc) => {
-      if (categoryId) {
-        const matchesId = svc.categoryId === categoryId;
-        const matchesSlug = (svc.category as any)?.slug === categoryId;
-        if (!matchesId && !matchesSlug) return false;
+  const infiniteQuery = useInfiniteQuery({
+    queryKey,
+    queryFn: async ({ pageParam = 1 }) => {
+      const res = await serviceService.getServices({
+        categoryId,
+        search,
+        isPopular,
+        page: pageParam as number,
+        limit,
+      });
+
+      if (!res.ok || !res.data) {
+        throw new Error(res.error || 'Failed to load services.');
       }
-      if (isPopular && !svc.isPopular) return false;
-      if (search) {
-        const q = search.toLowerCase();
-        const matchesTitle = svc.title.toLowerCase().includes(q);
-        const matchesDesc = svc.description.toLowerCase().includes(q);
-        if (!matchesTitle && !matchesDesc) return false;
+      return res.data;
+    },
+    initialPageParam: 1,
+    getNextPageParam: (lastPage) => {
+      if (lastPage?.meta?.hasNextPage) {
+        return lastPage.meta.page + 1;
       }
-      return true;
-    });
-  }, [catalogQuery.data?.services, categoryId, search, isPopular]);
+      return undefined;
+    },
+    staleTime: 10 * 60 * 1000, // 10 minutes fresh — 0ms instant display on re-click
+    gcTime: 24 * 60 * 60 * 1000, // 24 hours persistent cache retention
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+
+  const apiServices = useMemo(() => {
+    if (!infiniteQuery.data?.pages) return [] as ServiceApiDto[];
+    return infiniteQuery.data.pages.flatMap((page) => page.data || []) as ServiceApiDto[];
+  }, [infiniteQuery.data?.pages]);
 
   return {
-    ...catalogQuery,
-    data: filteredServices as ServiceApiDto[],
+    ...infiniteQuery,
+    data: apiServices,
+    fetchNextPage: infiniteQuery.fetchNextPage,
+    hasNextPage: Boolean(infiniteQuery.hasNextPage),
+    isFetchingNextPage: Boolean(infiniteQuery.isFetchingNextPage),
+    isLoading: infiniteQuery.isLoading && apiServices.length === 0,
+    isRefetching: infiniteQuery.isRefetching,
+    refetch: infiniteQuery.refetch,
   };
 }

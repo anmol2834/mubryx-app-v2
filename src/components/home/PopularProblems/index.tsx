@@ -96,15 +96,7 @@ import { PopularProblemsSkeleton } from '../Skeletons/HomeServiceSkeleton';
 export const PopularProblems = memo(function PopularProblems() {
   const router = useRouter();
   const { data: popularServices = [], isLoading: isQueryLoading } = useServicesQuery({ isPopular: true });
-  const [isTimerLoading, setIsTimerLoading] = useState(true);
   const isNavigatingRef = useRef(false);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsTimerLoading(false);
-    }, 2200);
-    return () => clearTimeout(timer);
-  }, []);
 
   const handleCardPress = useCallback((item: any) => {
     if (isNavigatingRef.current) return;
@@ -119,7 +111,7 @@ export const PopularProblems = memo(function PopularProblems() {
     });
   }, [router]);
 
-  const isLoading = isQueryLoading || isTimerLoading;
+  const isLoading = isQueryLoading && popularServices.length === 0;
 
   if (isLoading) {
     return <PopularProblemsSkeleton />;

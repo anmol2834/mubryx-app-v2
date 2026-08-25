@@ -177,10 +177,17 @@ export async function apiFetch<T = any>(
     }
 
     // Automatically unwrap NestJS TransformInterceptor response format { success: true, data: ... }
-    const responseData =
-      data && typeof data === 'object' && data.success === true && data.data !== undefined
-        ? data.data
-        : data;
+    let responseData = data;
+    if (data && typeof data === 'object' && data.success === true) {
+      if (data.meta !== undefined) {
+        responseData = {
+          data: data.data,
+          meta: data.meta,
+        };
+      } else if (data.data !== undefined) {
+        responseData = data.data;
+      }
+    }
 
     return {
       ok: true,
