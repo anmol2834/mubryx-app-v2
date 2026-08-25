@@ -42,6 +42,22 @@ export interface PersistedLocationData {
   savedAt: number;
 }
 
+export interface LocationPrediction {
+  id: string;
+  placeId?: string;
+  mainText: string;
+  secondaryText: string;
+  formattedAddress: string;
+  latitude?: number;
+  longitude?: number;
+  distanceKm?: number;
+  distanceLabel?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  postalCode?: string;
+}
+
 export type PermissionStatus = 'undetermined' | 'granted' | 'denied' | 'blocked';
 
 // ─── Permission ───────────────────────────────────────────────────────────────
@@ -215,4 +231,274 @@ export async function hasAskedPermissionBefore(): Promise<boolean> {
 
 export async function markPermissionAsked(): Promise<void> {
   await Storage.setItem(STORAGE_KEYS.LOCATION_PERMISSION_ASKED, 'true');
+}
+
+export function generateSessionToken(): string {
+  return `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+}
+
+export async function fetchGooglePlaceDetails(
+  placeId: string,
+  sessionToken?: string
+): Promise<{ coords: Coordinates; address: LocationAddress } | null> {
+  if (!GOOGLE_GEOCODING_API_KEY || !placeId) return null;
+
+  try {
+    // Places API (New v1) Place Details endpoint
+    const url = `https://places.googleapis.com/v1/places/${encodeURIComponent(
+      placeId
+    )}?fields=id,displayName,formattedAddress,location,addressComponents`;
+
+    const res = await withTimeout(
+      fetch(url, {
+        headers: {
+          'X-Goog-Api-Key': GOOGLE_GEOCODING_API_KEY,
+        },
+      }),
+      5000,
+      'GooglePlaceDetailsNew'
+    );
+    const data = await res.json();
+
+    if (data && data.location?.latitude && data.location?.longitude) {
+      const lat = data.location.latitude;
+      const lng = data.location.longitude;
+      const components = data.addressComponents || [];
+
+      const getCompText = (type: string) => {
+        const found = components.find((c: any) => c.types?.includes(type));
+        return found?.longText || found?.shortText || '';
+      };
+
+      const city =
+        getCompText('locality') ||
+        getCompText('administrative_area_level_3') ||
+        getCompText('sublocality_level_1') ||
+        '';
+      const state = getCompText('administrative_area_level_1') || '';
+      const country = getCompText('country') || 'India';
+      const postalCode = getCompText('postal_code') || '';
+      const area = getCompText('sublocality_level_1') || getCompText('sublocality') || '';
+      const street = getCompText('route') || getCompText('premise') || '';
+      const landmark = data.displayName?.text || '';
+
+      return {
+        coords: { latitude: lat, longitude: lng },
+        address: {
+          formatted: data.formattedAddress || '',
+          shortLabel: landmark || city || area || 'Selected Location',
+          street,
+          area,
+          city,
+          state,
+          country,
+          postalCode,
+          landmark,
+        },
+      };
+    }
+  } catch {
+    // Ignore error
+  }
+  return null;
+}
+
+export async function searchPlacePredictions(
+  query: string,
+  biasCoords?: Coordinates | null,
+  biasCity?: string | null,
+  sessionToken?: string
+): Promise<LocationPrediction[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 1) return [];
+
+  const rawPredictions: LocationPrediction[] = [];
+
+  // 1. Primary Engine: Google Places API (New v1) Autocomplete (POST https://places.googleapis.com/v1/places:autocomplete)
+  if (GOOGLE_GEOCODING_API_KEY) {
+    try {
+      const requestBody: any = {
+        input: trimmed,
+        includedRegionCodes: ['in'],
+      };
+
+      if (biasCoords?.latitude && biasCoords?.longitude) {
+        requestBody.locationBias = {
+          circle: {
+            center: {
+              latitude: biasCoords.latitude,
+              longitude: biasCoords.longitude,
+            },
+            radius: 50000.0,
+          },
+        };
+      }
+
+      if (sessionToken) {
+        requestBody.sessionToken = sessionToken;
+      }
+
+      const res = await withTimeout(
+        fetch('https://places.googleapis.com/v1/places:autocomplete', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Api-Key': GOOGLE_GEOCODING_API_KEY,
+          },
+          body: JSON.stringify(requestBody),
+        }),
+        5000,
+        'GooglePlacesAutocompleteNew'
+      );
+      const data = await res.json();
+
+      if (data && Array.isArray(data.suggestions) && data.suggestions.length > 0) {
+        const mapped = data.suggestions
+          .filter((s: any) => s.placePrediction)
+          .map((s: any) => {
+            const p = s.placePrediction;
+            const placeId = p.placeId || (p.place ? p.place.replace('places/', '') : '');
+            const mainText = p.structuredFormat?.mainText?.text || p.text?.text?.split(',')[0] || '';
+            const secondaryText = p.structuredFormat?.secondaryText?.text || p.text?.text || '';
+            const formattedAddress = p.text?.text || `${mainText}, ${secondaryText}`;
+
+            return {
+              id: placeId,
+              placeId,
+              mainText,
+              secondaryText,
+              formattedAddress,
+            };
+          });
+        rawPredictions.push(...mapped);
+      }
+    } catch {
+      // Ignore and fall back
+    }
+  }
+
+  // 2. Secondary Fallback Engine: Nominatim (OpenStreetMap) if Google API unavailable or 0 POI results
+  if (rawPredictions.length === 0) {
+    let viewboxParam = '';
+    if (biasCoords?.latitude && biasCoords?.longitude) {
+      const delta = 0.4;
+      const left = (biasCoords.longitude - delta).toFixed(4);
+      const right = (biasCoords.longitude + delta).toFixed(4);
+      const top = (biasCoords.latitude + delta).toFixed(4);
+      const bottom = (biasCoords.latitude - delta).toFixed(4);
+      viewboxParam = `&viewbox=${left},${top},${right},${bottom}`;
+    }
+
+    try {
+      const searchUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
+        trimmed
+      )}&countrycodes=in${viewboxParam}&addressdetails=1&limit=12`;
+
+      const res = await withTimeout(
+        fetch(searchUrl, {
+          headers: { 'User-Agent': 'MubryxApp/1.0' },
+        }),
+        4000,
+        'Nominatim'
+      );
+      const data = await res.json();
+
+      if (Array.isArray(data) && data.length > 0) {
+        const mapped = data
+          .filter((item: any) => {
+            const code = item.address?.country_code;
+            return !code || code.toLowerCase() === 'in';
+          })
+          .map((item: any, idx: number) => {
+            const addr = item.address || {};
+            const mainText =
+              item.name || addr.road || addr.suburb || addr.city || item.display_name.split(',')[0];
+            const parts = [
+              addr.suburb,
+              addr.city || addr.town || addr.village,
+              addr.state,
+              addr.country,
+            ].filter(Boolean);
+            const secondaryText = parts.join(', ') || item.display_name;
+            const lat = parseFloat(item.lat);
+            const lon = parseFloat(item.lon);
+            return {
+              id: item.place_id ? String(item.place_id) : `nom-${idx}-${Date.now()}`,
+              placeId: item.place_id ? String(item.place_id) : undefined,
+              mainText,
+              secondaryText,
+              formattedAddress: item.display_name,
+              latitude: lat,
+              longitude: lon,
+              city: addr.city || addr.town || addr.village || addr.county || '',
+              state: addr.state || '',
+              country: addr.country || 'India',
+              postalCode: addr.postcode || '',
+            };
+          });
+        rawPredictions.push(...mapped);
+      }
+    } catch {
+      // Ignore fallback errors
+    }
+  }
+
+  if (rawPredictions.length === 0) return [];
+
+  // 3. Distance Calculation & Smart Relevance Sorting
+  if (!biasCoords?.latitude || !biasCoords?.longitude) {
+    return rawPredictions.slice(0, 8);
+  }
+
+  const targetCityLower = biasCity ? biasCity.toLowerCase().trim() : '';
+
+  const scored = rawPredictions.map((item) => {
+    let distKm = 0;
+    let score = 1000;
+
+    if (item.latitude && item.longitude) {
+      const distMeters = getDistanceMeters(biasCoords, {
+        latitude: item.latitude,
+        longitude: item.longitude,
+      });
+      distKm = distMeters / 1000;
+      score = 1000 - distKm;
+    }
+
+    const fullText = (
+      item.mainText +
+      ' ' +
+      item.secondaryText +
+      ' ' +
+      item.formattedAddress
+    ).toLowerCase();
+
+    // Exact Query Token Match Boost (+3000 pts for main title match)
+    if (item.mainText.toLowerCase().includes(trimmed.toLowerCase())) {
+      score += 3000;
+    }
+
+    // City Match Boost (+2500 pts)
+    if (targetCityLower && fullText.includes(targetCityLower)) {
+      score += 2500;
+    }
+
+    // Local Radius Boost (+1500 pts for places within 25km)
+    if (distKm > 0 && distKm <= 25) {
+      score += 1500;
+    }
+
+    return {
+      item: {
+        ...item,
+        distanceKm: distKm > 0 ? parseFloat(distKm.toFixed(1)) : undefined,
+        distanceLabel: distKm > 0 ? `${distKm.toFixed(1)} km` : undefined,
+      },
+      score,
+    };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+
+  return scored.map((s) => s.item).slice(0, 8);
 }

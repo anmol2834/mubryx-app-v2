@@ -4,17 +4,28 @@ import {
   BottomSheetModal,
   BottomSheetScrollView,
   BottomSheetTextInput,
-  TouchableOpacity
 } from '@gorhom/bottom-sheet';
-import React, { forwardRef, useCallback, useEffect, useMemo, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, View, Switch, TextInput } from 'react-native';
+import React, { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SavedAddress } from '../constants';
-
 import { useLocation } from '@/context/LocationContext';
-import { fetchPredictions, fetchPlaceDetails, PlacePrediction, generateSessionToken } from '@/components/location/LocationSearchModal';
-import { SEARCH_DEBOUNCE_MS } from '@/constants/locationConstants';
-import { ActivityIndicator, FlatList, Image } from 'react-native';
+import {
+  searchPlacePredictions,
+  fetchGooglePlaceDetails,
+  generateSessionToken,
+  type LocationPrediction,
+  type Coordinates,
+} from '@/services/locationService';
 
 interface AddressEditModalProps {
   address: SavedAddress | null;
@@ -23,123 +34,146 @@ interface AddressEditModalProps {
 }
 
 const TAGS = ['Home', 'Office', 'Other'] as const;
-type Tag = typeof TAGS[number];
+type Tag = (typeof TAGS)[number];
 
 export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalProps>(
   function AddressEditModal({ address, onSave, onClose }, ref) {
     const insets = useSafeAreaInsets();
     const location = useLocation();
-    
-    // Form state
+
+    // Form State
     const [tag, setTag] = useState<Tag>('Home');
     const [fullAddress, setFullAddress] = useState('');
     const [postalCode, setPostalCode] = useState('');
-    const [isDefault, setIsDefault] = useState(false);
-    
-    // Address location data
-    const [lat, setLat] = useState<number | undefined>();
-    const [lng, setLng] = useState<number | undefined>();
-    const [placeId, setPlaceId] = useState<string | undefined>();
     const [city, setCity] = useState<string | undefined>();
     const [state, setState] = useState<string | undefined>();
-    
-    // Search state
-    const [searchQuery, setSearchQuery] = useState('');
-    const [predictions, setPredictions] = useState<PlacePrediction[]>([]);
-    const [isSearching, setIsSearching] = useState(false);
-    const debounceRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-    const sessionTokenRef = React.useRef<string | null>(null);
-    const requestCounterRef = React.useRef<number>(0);
+    const [isDefault, setIsDefault] = useState(false);
 
-    // When the address prop changes, pre-fill the form
+    // Coordinates State (Locked on location selection)
+    const [selectedCoords, setSelectedCoords] = useState<Coordinates | null>(null);
+    const [isLocationSelected, setIsLocationSelected] = useState(false);
+
+    // Search & Session Token State
+    const [searchQuery, setSearchQuery] = useState('');
+    const [predictions, setPredictions] = useState<LocationPrediction[]>([]);
+    const [isSearching, setIsSearching] = useState(false);
+    const sessionTokenRef = useRef<string>(generateSessionToken());
+    const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    // Reset or Pre-fill form when `address` prop changes
     useEffect(() => {
       if (address && address.id !== 'new') {
-        setTag((address.label as Tag) || 'Home');
+        const existingTag = (address.label as Tag) || 'Home';
+        setTag(existingTag);
         setFullAddress(address.completeAddress || (address as any).address || '');
+        setPostalCode(address.postalCode || '');
+        setCity(address.city || undefined);
+        setState(address.state || undefined);
         setIsDefault(address.isDefault ?? false);
-        setPostalCode(address.postalCode || location.address?.postalCode || '');
-        setLat(address.latitude ?? undefined);
-        setLng(address.longitude ?? undefined);
-        setPlaceId(address.placeId ?? undefined);
-        setCity(address.city ?? undefined);
-        setState(address.state ?? undefined);
+
+        if (address.latitude && address.longitude) {
+          setSelectedCoords({ latitude: address.latitude, longitude: address.longitude });
+          setIsLocationSelected(true);
+        } else {
+          setSelectedCoords(null);
+          setIsLocationSelected(true);
+        }
       } else {
+        // Creating a new address
         setTag((address?.label as Tag) || 'Home');
         setFullAddress('');
-        setIsDefault(false);
-        setPostalCode(location.address?.postalCode || '');
-        setLat(undefined);
-        setLng(undefined);
-        setPlaceId(undefined);
+        setPostalCode('');
         setCity(undefined);
         setState(undefined);
-      }
-    }, [address, location.address?.postalCode]);
-
-    const cacheRef = React.useRef<Record<string, PlacePrediction[]>>({});
-
-    const handleSearchChange = useCallback((text: string) => {
-      setSearchQuery(text);
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      
-      // Only search if length >= 3 to save generic API calls
-      if (text.trim().length < 3) {
+        setIsDefault(false);
+        setSearchQuery('');
         setPredictions([]);
-        sessionTokenRef.current = null;
-        setIsSearching(false);
-        return;
+        setSelectedCoords(null);
+        setIsLocationSelected(false);
+        sessionTokenRef.current = generateSessionToken();
       }
-      
-      debounceRef.current = setTimeout(async () => {
-        const trimmedQuery = text.trim().toLowerCase();
-        
-        if (cacheRef.current[trimmedQuery]) {
-          setPredictions(cacheRef.current[trimmedQuery]);
+    }, [address]);
+
+    // Handle debounced search query change with location bias & 300ms debounce
+    const handleSearchChange = useCallback(
+      (text: string) => {
+        setSearchQuery(text);
+        if (debounceRef.current) clearTimeout(debounceRef.current);
+
+        if (text.trim().length < 1) {
+          setPredictions([]);
           setIsSearching(false);
           return;
         }
-        
+
         setIsSearching(true);
-        if (!sessionTokenRef.current) {
-          sessionTokenRef.current = generateSessionToken();
-        }
-        const reqId = ++requestCounterRef.current;
-        const results = await fetchPredictions(text, sessionTokenRef.current, location.coordinates);
-        if (reqId === requestCounterRef.current) {
-          cacheRef.current[trimmedQuery] = results;
+        debounceRef.current = setTimeout(async () => {
+          const userCoords = location.coordinates;
+          const userCity = location.address?.city;
+          const results = await searchPlacePredictions(
+            text,
+            userCoords,
+            userCity,
+            sessionTokenRef.current
+          );
           setPredictions(results);
           setIsSearching(false);
-        }
-      }, SEARCH_DEBOUNCE_MS);
-    }, []);
+        }, 300);
+      },
+      [location.coordinates, location.address?.city]
+    );
 
-    const handleSelectPrediction = useCallback(async (item: PlacePrediction) => {
+    // Handle selecting a prediction from the dropdown
+    const handleSelectPrediction = useCallback(async (item: LocationPrediction) => {
       Keyboard.dismiss();
       setSearchQuery('');
       setPredictions([]);
-      
-      const token = sessionTokenRef.current || undefined;
-      const details = await fetchPlaceDetails(item.placePrediction.placeId, token);
-      
-      sessionTokenRef.current = null;
-      requestCounterRef.current++;
-      
-      if (details) {
-        if (details.address.formatted) {
-          setFullAddress(details.address.formatted);
-        } else if (details.address.street) {
-          setFullAddress((prev) => prev ? `${prev}, ${details.address.street}` : details.address.street);
+
+      // If placeId exists, fetch full Place Details (coords, formatted_address, pincode)
+      if (item.placeId) {
+        setIsSearching(true);
+        const details = await fetchGooglePlaceDetails(item.placeId, sessionTokenRef.current);
+        setIsSearching(false);
+
+        if (details) {
+          setSelectedCoords(details.coords);
+          setFullAddress(details.address.formatted || item.formattedAddress);
+          if (details.address.city) setCity(details.address.city);
+          if (details.address.state) setState(details.address.state);
+          if (details.address.postalCode) setPostalCode(details.address.postalCode);
+          setIsLocationSelected(true);
+          sessionTokenRef.current = generateSessionToken();
+          return;
         }
-        if (details.address.postalCode) setPostalCode(details.address.postalCode);
-        setLat(details.coords.latitude);
-        setLng(details.coords.longitude);
-        setPlaceId(item.placePrediction.placeId);
-        setCity(details.address.city);
-        setState(details.address.state);
       }
+
+      // Fallback if details API not used or missing
+      if (item.latitude && item.longitude) {
+        setSelectedCoords({ latitude: item.latitude, longitude: item.longitude });
+      }
+      setFullAddress(item.formattedAddress);
+      if (item.city) setCity(item.city);
+      if (item.state) setState(item.state);
+      if (item.postalCode) setPostalCode(item.postalCode);
+
+      setIsLocationSelected(true);
+      sessionTokenRef.current = generateSessionToken();
     }, []);
 
-    const snapPoints = useMemo(() => ['80%', '95%'], []);
+    // Handle using current GPS location
+    const handleUseCurrentLocation = useCallback(async () => {
+      Keyboard.dismiss();
+      if (location.coordinates && location.address) {
+        setSelectedCoords(location.coordinates);
+        setFullAddress(location.address.formatted);
+        if (location.address.city) setCity(location.address.city);
+        if (location.address.state) setState(location.address.state);
+        if (location.address.postalCode) setPostalCode(location.address.postalCode);
+        setIsLocationSelected(true);
+      }
+    }, [location]);
+
+    const snapPoints = useMemo(() => ['92%'], []);
 
     const renderBackdrop = useCallback(
       (props: any) => (
@@ -147,7 +181,7 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
           {...props}
           disappearsOnIndex={-1}
           appearsOnIndex={0}
-          opacity={0.4}
+          opacity={0.5}
         />
       ),
       []
@@ -155,8 +189,12 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
 
     const handleSave = () => {
       if (!fullAddress.trim()) return;
-      
+
       Keyboard.dismiss();
+
+      const finalLat = selectedCoords?.latitude ?? address?.latitude ?? location.coordinates?.latitude;
+      const finalLng = selectedCoords?.longitude ?? address?.longitude ?? location.coordinates?.longitude;
+
       onSave({
         id: address?.id || 'new',
         label: tag,
@@ -165,10 +203,9 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
         postalCode: postalCode.trim() || undefined,
         city: city || address?.city || location.address?.city || undefined,
         state: state || address?.state || location.address?.state || undefined,
-        latitude: lat ?? address?.latitude ?? location.coordinates?.latitude ?? undefined,
-        longitude: lng ?? address?.longitude ?? location.coordinates?.longitude ?? undefined,
-        placeId: placeId ?? address?.placeId ?? undefined,
-        provider: 'GOOGLE',
+        latitude: finalLat,
+        longitude: finalLng,
+        provider: 'OPENSTREETMAP',
         isDefault,
       } as any);
     };
@@ -183,115 +220,154 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
         handleIndicatorStyle={styles.indicator}
         backgroundStyle={styles.sheetBackground}
         enablePanDownToClose
-      >
+        keyboardBehavior="interactive"
+        keyboardBlurBehavior="restore"
+        android_keyboardInputMode="adjustResize">
         <BottomSheetScrollView
-          contentContainerStyle={[styles.contentContainer, { paddingBottom: insets.bottom + Spacing.xl }]}
-          keyboardShouldPersistTaps="always"
-        >
-          <Text style={styles.title}>Edit Address</Text>
-          <Text style={styles.subtitle}>Update the details for this saved location.</Text>
+          contentContainerStyle={[
+            styles.contentContainer,
+            { paddingBottom: insets.bottom + Spacing.xl + 40 },
+          ]}
+          keyboardShouldPersistTaps="handled">
+          <Text style={styles.title}>
+            {address && address.id !== 'new' ? 'Edit Address' : 'Add New Address'}
+          </Text>
+          <Text style={styles.subtitle}>
+            {address && address.id !== 'new'
+              ? 'Update the details for this saved location.'
+              : 'Search your location to auto-fill address details.'}
+          </Text>
 
-          {/* Form Fields */}
           <View style={styles.form}>
+            {/* 1. Address Search Bar */}
             <View style={styles.fieldGroup}>
+              <Text style={styles.label}>Search Location</Text>
               <View style={styles.searchWrap}>
-                <TextInput
+                <BottomSheetTextInput
                   style={styles.searchInput}
-                  placeholder="Search to auto-fill address..."
+                  placeholder="Search city, area, building or landmark..."
                   placeholderTextColor={Brand.textMuted}
                   value={searchQuery}
                   onChangeText={handleSearchChange}
                   autoCorrect={false}
                 />
-                {isSearching && <ActivityIndicator size="small" color={Brand.primary} style={styles.searchSpinner} />}
+                {isSearching && (
+                  <ActivityIndicator size="small" color={Brand.primary} style={styles.searchSpinner} />
+                )}
               </View>
+
+              {/* Autocomplete Predictions Dropdown */}
               {predictions.length > 0 && (
                 <View style={styles.predictionsWrap}>
-                  {predictions.map(p => (
-                    <TouchableOpacity key={p.placePrediction.placeId} style={styles.predictionRow} onPress={() => handleSelectPrediction(p)}>
-                      <Text style={styles.predictionMain} numberOfLines={1}>{p.placePrediction.structuredFormat.mainText.text}</Text>
-                      <Text style={styles.predictionSub} numberOfLines={1}>{p.placePrediction.structuredFormat.secondaryText?.text}</Text>
+                  {predictions.map((item) => (
+                    <TouchableOpacity
+                      key={item.id}
+                      style={styles.predictionRow}
+                      onPress={() => handleSelectPrediction(item)}>
+                      <View style={styles.predictionContent}>
+                        <View style={styles.predictionTitleRow}>
+                          <Text style={styles.predictionMain} numberOfLines={1}>
+                            📍 {item.mainText}
+                          </Text>
+                          {item.distanceLabel && (
+                            <Text style={styles.distanceBadge}>{item.distanceLabel}</Text>
+                          )}
+                        </View>
+                        <Text style={styles.predictionSub} numberOfLines={2}>
+                          {item.secondaryText}
+                        </Text>
+                      </View>
                     </TouchableOpacity>
                   ))}
-                  <View style={styles.attributionWrap}>
-                    <Image source={{ uri: 'https://developers.google.com/static/maps/documentation/images/powered_by_google_on_white.png' }} style={styles.googleAttribution} />
-                  </View>
                 </View>
+              )}
+
+              {/* Use Current GPS Location Button */}
+              {!isLocationSelected && location.coordinates && (
+                <TouchableOpacity style={styles.currentLocBtn} onPress={handleUseCurrentLocation}>
+                  <Text style={styles.currentLocText}>🎯 Use My Current Location</Text>
+                </TouchableOpacity>
               )}
             </View>
 
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Save as</Text>
-              <View style={styles.tagRow}>
-                {TAGS.map((t) => {
-                  const isActive = tag === t;
-                  return (
-                    <Pressable
-                      key={t}
-                      style={[styles.tagPill, isActive && styles.tagPillActive]}
-                      onPress={() => setTag(t)}
-                    >
-                      <Text style={[styles.tagText, isActive && styles.tagTextActive]}>
-                        {t === 'Home' ? '🏠' : t === 'Office' ? '🏢' : '📍'} {t}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
+            {/* 2. Revealed Form Section — Only shown after location selected or when editing */}
+            {isLocationSelected && (
+              <>
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.label}>Save Address As</Text>
+                  <View style={styles.tagRow}>
+                    {TAGS.map((t) => {
+                      const isActive = tag === t;
+                      return (
+                        <Pressable
+                          key={t}
+                          style={[styles.tagPill, isActive && styles.tagPillActive]}
+                          onPress={() => setTag(t)}>
+                          <Text style={[styles.tagText, isActive && styles.tagTextActive]}>
+                            {t === 'Home' ? '🏠' : t === 'Office' ? '🏢' : '📍'} {t}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
 
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Complete Address</Text>
-              <View style={styles.inputWrap}>
-                <TextInput
-                  style={[styles.input, styles.textArea]}
-                  placeholder="Flat / House No / Floor / Building / Area"
-                  placeholderTextColor={Brand.textMuted}
-                  value={fullAddress}
-                  onChangeText={setFullAddress}
-                  multiline
-                  textAlignVertical="top"
-                />
-              </View>
-            </View>
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.label}>Complete Address (House / Flat / Floor / Building)</Text>
+                  <View style={styles.inputWrap}>
+                    <BottomSheetTextInput
+                      style={[styles.input, styles.textArea]}
+                      placeholder="e.g. Flat 402, Sunshine Heights, Main Street"
+                      placeholderTextColor={Brand.textMuted}
+                      value={fullAddress}
+                      onChangeText={setFullAddress}
+                      multiline
+                      textAlignVertical="top"
+                    />
+                  </View>
+                </View>
 
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Postal Code / Pincode</Text>
-              <View style={styles.inputWrap}>
-                <TextInput
-                  style={styles.input}
-                  placeholder="e.g. 400001"
-                  placeholderTextColor={Brand.textMuted}
-                  value={postalCode}
-                  onChangeText={setPostalCode}
-                  keyboardType="numeric"
-                  maxLength={6}
-                />
-              </View>
-            </View>
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.label}>Pincode / Postal Code</Text>
+                  <View style={styles.inputWrap}>
+                    <BottomSheetTextInput
+                      style={styles.input}
+                      placeholder="e.g. 380001"
+                      placeholderTextColor={Brand.textMuted}
+                      value={postalCode}
+                      onChangeText={setPostalCode}
+                      keyboardType="numeric"
+                      maxLength={6}
+                    />
+                  </View>
+                </View>
 
-            <View style={styles.switchRow}>
-              <View style={styles.switchTexts}>
-                <Text style={styles.switchTitle}>Set as Default</Text>
-                <Text style={styles.switchDesc}>Make this your primary address for bookings</Text>
-              </View>
-              <Switch
-                value={isDefault}
-                onValueChange={setIsDefault}
-                trackColor={{ false: Brand.borderLight, true: Brand.primary }}
-                thumbColor={Brand.white}
-              />
-            </View>
+                <View style={styles.switchRow}>
+                  <View style={styles.switchTexts}>
+                    <Text style={styles.switchTitle}>Set as Default Address</Text>
+                    <Text style={styles.switchDesc}>Make this your primary location for service bookings</Text>
+                  </View>
+                  <Switch
+                    value={isDefault}
+                    onValueChange={setIsDefault}
+                    trackColor={{ false: Brand.borderLight, true: Brand.primary }}
+                    thumbColor={Brand.white}
+                  />
+                </View>
+
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.saveBtn,
+                    pressed && { opacity: 0.8 },
+                    !fullAddress.trim() && styles.saveBtnDisabled,
+                  ]}
+                  onPress={handleSave}
+                  disabled={!fullAddress.trim()}>
+                  <Text style={styles.saveBtnText}>Save Address</Text>
+                </Pressable>
+              </>
+            )}
           </View>
-
-          {/* Save Button */}
-          <Pressable
-            style={({ pressed }) => [styles.saveBtn, pressed && { opacity: 0.8 }, !fullAddress.trim() && styles.saveBtnDisabled]}
-            onPress={handleSave}
-            disabled={!fullAddress.trim()}
-          >
-            <Text style={styles.saveBtnText}>Save Address</Text>
-          </Pressable>
         </BottomSheetScrollView>
       </BottomSheetModal>
     );
@@ -322,7 +398,7 @@ const styles = StyleSheet.create({
   subtitle: {
     ...Typography.body,
     color: Brand.textSecondary,
-    marginBottom: Spacing.xl,
+    marginBottom: Spacing.lg,
   },
   form: {
     gap: Spacing.lg,
@@ -380,16 +456,53 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Brand.borderLight,
   },
+  predictionContent: {
+    gap: 3,
+  },
+  predictionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   predictionMain: {
+    flex: 1,
     ...Typography.bodyMedium,
     color: Brand.textPrimary,
+    fontWeight: '700',
+  },
+  distanceBadge: {
+    ...Typography.caption,
+    fontSize: 11,
+    fontWeight: '700',
+    color: Brand.primary,
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: Radius.full,
+    overflow: 'hidden',
   },
   predictionSub: {
     ...Typography.caption,
     color: Brand.textMuted,
   },
+  currentLocBtn: {
+    backgroundColor: '#F0F9FF',
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    borderRadius: Radius.md,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  currentLocText: {
+    ...Typography.bodyMedium,
+    color: Brand.primary,
+    fontWeight: '700',
+  },
   textArea: {
-    height: 100,
+    height: 90,
   },
   tagRow: {
     flexDirection: 'row',
@@ -419,7 +532,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: Spacing.sm,
+    paddingVertical: Spacing.xs,
   },
   switchTexts: {
     flex: 1,
@@ -441,6 +554,7 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: Spacing.sm,
   },
   saveBtnDisabled: {
     backgroundColor: Brand.surface,
@@ -451,16 +565,5 @@ const styles = StyleSheet.create({
     ...Typography.h4,
     color: Brand.white,
     fontWeight: '700',
-  },
-  attributionWrap: {
-    padding: 12,
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-    backgroundColor: Brand.white,
-  },
-  googleAttribution: {
-    width: 120,
-    height: 18,
-    resizeMode: 'contain',
   },
 });

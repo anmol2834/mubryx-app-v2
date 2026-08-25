@@ -1,5 +1,5 @@
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import { LocationSearchModal } from '@/components/location/LocationSearchModal';
+import { LocationPermissionGate } from '@/components/location/LocationPermissionGate';
 import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
 import { useAuthStore } from '@/store/authStore';
 import { LocationProvider } from '@/context/LocationContext';
@@ -47,12 +47,6 @@ function GlobalBackHandler() {
   return null;
 }
 
-function AuthenticatedLocationModal() {
-  const user = useAuthStore((s) => s.user);
-  if (!user) return null;
-  return <LocationSearchModal />;
-}
-
 function GlobalAppStateSync() {
   useEffect(() => {
     const sub = AppState.addEventListener('change', (nextAppState) => {
@@ -90,7 +84,7 @@ export default function RootLayout() {
                     <Stack.Screen name="otp" />
                     <Stack.Screen name="index" />
                   </Stack>
-                  <AuthenticatedLocationModal />
+                  <LocationPermissionGate />
                 </LocationProvider>
               </GluestackUIProvider>
             </BottomSheetModalProvider>

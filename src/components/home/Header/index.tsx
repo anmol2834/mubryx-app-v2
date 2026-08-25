@@ -20,17 +20,7 @@ function LocationPinIcon() {
   );
 }
 
-function ChevronDownIcon() {
-  return (
-    <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
-      <Polyline
-        points="6 9 12 15 18 9"
-        stroke={Brand.primary} strokeWidth={2}
-        strokeLinecap="round" strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
+
 
 function BellIcon() {
   return (
@@ -76,13 +66,13 @@ export const HomeHeader = memo(function HomeHeader({ onNotifPress }: { onNotifPr
   const itemCount = useCartItemCount();
   const { data: notifications } = useNotificationsQuery();
   const unreadCount = notifications ? notifications.filter((n) => !n.isRead).length : 0;
-  const { address, openLocationSelector } = useLocation();
+  const { address } = useLocation();
 
   const handleCartPress = useCallback(() => {
     router.push('/cart');
   }, [router]);
 
-  const locationLabel = address?.shortLabel ?? 'Set Location';
+  const locationLabel = address?.shortLabel || address?.area || address?.city || 'Current Location';
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
@@ -95,15 +85,10 @@ export const HomeHeader = memo(function HomeHeader({ onNotifPress }: { onNotifPr
           <Text style={styles.logoText}>mubryx</Text>
         </View>
         <View style={styles.locationClip}>
-          <Pressable
-            style={styles.locationRow}
-            onPress={openLocationSelector}
-            android_ripple={{ color: Brand.primarySoft, borderless: false }}
-            accessibilityLabel="Change location">
+          <View style={styles.locationRow}>
             <LocationPinIcon />
             <Text style={styles.locationText} numberOfLines={1}>{locationLabel}</Text>
-            <ChevronDownIcon />
-          </Pressable>
+          </View>
         </View>
       </View>
 

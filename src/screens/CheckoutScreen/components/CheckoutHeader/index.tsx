@@ -33,19 +33,7 @@ function LocationPinIcon() {
   );
 }
 
-function ChevronDownIcon() {
-  return (
-    <Svg width={11} height={11} viewBox="0 0 24 24" fill="none">
-      <Polyline
-        points="6 9 12 15 18 9"
-        stroke={Brand.primary}
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
+
 
 interface CheckoutHeaderProps {
   onBack: () => void;
@@ -53,8 +41,8 @@ interface CheckoutHeaderProps {
 
 export const CheckoutHeader = memo(function CheckoutHeader({ onBack }: CheckoutHeaderProps) {
   const insets = useSafeAreaInsets();
-  const { address, openLocationSelector } = useLocation();
-  const locationLabel = address?.shortLabel || address?.area || address?.city || 'Set Location';
+  const { address } = useLocation();
+  const locationLabel = address?.shortLabel || address?.area || address?.city || 'Current Location';
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 6 }]}>
@@ -71,17 +59,12 @@ export const CheckoutHeader = memo(function CheckoutHeader({ onBack }: CheckoutH
 
       <View style={styles.center}>
         <Text style={styles.brand}>Checkout</Text>
-        <Pressable
-          style={styles.locationRow}
-          onPress={openLocationSelector}
-          hitSlop={6}
-          accessibilityLabel="Change location">
+        <View style={styles.locationRow}>
           <LocationPinIcon />
           <Text style={styles.locationText} numberOfLines={1}>
             {locationLabel}
           </Text>
-          <ChevronDownIcon />
-        </Pressable>
+        </View>
       </View>
 
       <View style={styles.spacer} />

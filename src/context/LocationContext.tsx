@@ -1,28 +1,29 @@
+import * as ExpoLocation from 'expo-location';
 import {
-    checkLocationPermission,
-    getCurrentCoordinates,
-    isSignificantLocationChange,
-    loadPersistedLocation,
-    loadRecentLocations,
-    persistLocation,
-    reverseGeocode,
-    saveRecentLocation,
-    type Coordinates,
-    type LocationAddress,
-    type PermissionStatus,
-    type RecentLocation,
+  checkLocationPermission,
+  getCurrentCoordinates,
+  isSignificantLocationChange,
+  loadPersistedLocation,
+  loadRecentLocations,
+  persistLocation,
+  reverseGeocode,
+  saveRecentLocation,
+  type Coordinates,
+  type LocationAddress,
+  type PermissionStatus,
+  type RecentLocation,
 } from '@/services/locationService';
 import { addressService } from '@/services/addressService';
 import { useAuthStore } from '@/store/authStore';
 import React, {
-    createContext,
-    memo,
-    useCallback,
-    useContext,
-    useEffect,
-    useMemo,
-    useReducer,
-    useRef,
+  createContext,
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
 } from 'react';
 
 // ─── State ────────────────────────────────────────────────────────────────────
@@ -34,18 +35,16 @@ interface LocationState {
   recentLocations: RecentLocation[];
   isFetchingGPS: boolean;
   isInitializing: boolean;
-  showSearchModal: boolean;
   showMovedBanner: boolean;
   pendingCoordinates: Coordinates | null;
   pendingAddress: LocationAddress | null;
 }
 
 type LocationAction =
-  | { type: 'BOOT_DONE'; permission: PermissionStatus; coordinates: Coordinates | null; address: LocationAddress | null; recents: RecentLocation[]; showSearchModal: boolean }
+  | { type: 'BOOT_DONE'; permission: PermissionStatus; coordinates: Coordinates | null; address: LocationAddress | null; recents: RecentLocation[] }
+  | { type: 'PERMISSION_UPDATED'; permission: PermissionStatus }
   | { type: 'GPS_SILENT_UPDATE'; coordinates: Coordinates; address: LocationAddress; recents: RecentLocation[] }
   | { type: 'GPS_MOVED'; coordinates: Coordinates; address: LocationAddress }
-  | { type: 'OPEN_SEARCH_MODAL' }
-  | { type: 'CLOSE_SEARCH_MODAL' }
   | { type: 'LOCATION_CONFIRMED'; coordinates: Coordinates; address: LocationAddress }
   | { type: 'RECENTS_UPDATED'; recents: RecentLocation[] }
   | { type: 'ACCEPT_MOVED'; coordinates: Coordinates; address: LocationAddress; recents: RecentLocation[] }
@@ -60,7 +59,6 @@ const INITIAL: LocationState = {
   recentLocations: [],
   isFetchingGPS: false,
   isInitializing: true,
-  showSearchModal: false,
   showMovedBanner: false,
   pendingCoordinates: null,
   pendingAddress: null,
@@ -76,8 +74,9 @@ function reducer(state: LocationState, action: LocationAction): LocationState {
         coordinates: action.coordinates,
         address: action.address,
         recentLocations: action.recents,
-        showSearchModal: action.showSearchModal,
       };
+    case 'PERMISSION_UPDATED':
+      return { ...state, permissionStatus: action.permission };
     case 'FETCHING_GPS':
       return { ...state, isFetchingGPS: true };
     case 'GPS_SILENT_UPDATE':
@@ -96,23 +95,16 @@ function reducer(state: LocationState, action: LocationAction): LocationState {
         pendingCoordinates: action.coordinates,
         pendingAddress: action.address,
       };
-    case 'OPEN_SEARCH_MODAL':
-      return { ...state, showSearchModal: true };
-    case 'CLOSE_SEARCH_MODAL':
-      return { ...state, showSearchModal: false };
-    // Immediately update coordinates + close modal — storage happens in background
     case 'LOCATION_CONFIRMED':
       return {
         ...state,
         coordinates: action.coordinates,
         address: action.address,
-        showSearchModal: false,
         showMovedBanner: false,
         pendingCoordinates: null,
         pendingAddress: null,
         isFetchingGPS: false,
       };
-    // Recents arrive slightly after — update without touching anything else
     case 'RECENTS_UPDATED':
       return { ...state, recentLocations: action.recents };
     case 'ACCEPT_MOVED':
@@ -137,12 +129,9 @@ function reducer(state: LocationState, action: LocationAction): LocationState {
 // ─── Context value ────────────────────────────────────────────────────────────
 
 interface LocationContextValue extends LocationState {
-  openSearchModal: () => void;
-  closeSearchModal: () => void;
-  setLocationFromSearch: (coords: Coordinates, address: LocationAddress) => Promise<void>;
+  requestLocationPermission: () => Promise<void>;
   dismissMovedBanner: () => void;
   acceptMovedLocation: () => Promise<void>;
-  openLocationSelector: () => void;
 }
 
 const LocationContext = createContext<LocationContextValue | null>(null);
@@ -156,17 +145,17 @@ export const LocationProvider = memo(function LocationProvider({
 }) {
   const [state, dispatch] = useReducer(reducer, INITIAL);
   const mountedRef = useRef(true);
-  const user = useAuthStore(s => s.user);
-  const isLoading = useAuthStore(s => s.isLoading);
+  const user = useAuthStore((s) => s.user);
+  const isLoading = useAuthStore((s) => s.isLoading);
 
   useEffect(() => {
-    // Ensure mountedRef is true on mount and false on unmount
     mountedRef.current = true;
-    return () => { mountedRef.current = false; };
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
 
   useEffect(() => {
-    // If the user logs out, clear the location session data in memory.
     if (!isLoading && !user && !state.isInitializing) {
       dispatch({ type: 'CLEAR_LOCATION' });
     }
@@ -183,17 +172,14 @@ export const LocationProvider = memo(function LocationProvider({
 
       if (!mountedRef.current) return;
 
-      // Show modal immediately if no saved location
       dispatch({
         type: 'BOOT_DONE',
         permission,
         coordinates: persisted?.coordinates ?? null,
         address: persisted?.address ?? null,
         recents,
-        showSearchModal: false,
       });
 
-      // Silent background GPS — only when permission already granted
       if (permission !== 'granted') return;
 
       try {
@@ -207,44 +193,66 @@ export const LocationProvider = memo(function LocationProvider({
         if (persisted && isSignificantLocationChange(persisted.coordinates, coords)) {
           dispatch({ type: 'GPS_MOVED', coordinates: coords, address: geo });
         } else {
-          // Same area — silently update in background, no UI interruption
           await persistLocation(coords, geo);
           await saveRecentLocation(coords, geo);
           const updatedRecents = await loadRecentLocations();
           if (!mountedRef.current) return;
-          dispatch({ type: 'GPS_SILENT_UPDATE', coordinates: coords, address: geo, recents: updatedRecents });
+          dispatch({
+            type: 'GPS_SILENT_UPDATE',
+            coordinates: coords,
+            address: geo,
+            recents: updatedRecents,
+          });
         }
       } catch {
-        // GPS failed silently — keep persisted location, do NOT touch modal state
-        if (mountedRef.current) dispatch({ type: 'FETCHING_GPS' }); // reset isFetchingGPS
+        if (mountedRef.current) dispatch({ type: 'FETCHING_GPS' });
       }
     })();
   }, []);
 
-  // ── Actions ───────────────────────────────────────────────────────────────
+  // ── Mandatory Permission Prompt ──────────────────────────────────────────
+  const requestLocationPermission = useCallback(async () => {
+    try {
+      const { status } = await ExpoLocation.requestForegroundPermissionsAsync();
+      const perm: PermissionStatus = status === 'granted' ? 'granted' : 'denied';
+      dispatch({ type: 'PERMISSION_UPDATED', permission: perm });
 
-  const openSearchModal = useCallback(() => {
-    dispatch({ type: 'OPEN_SEARCH_MODAL' });
+      if (perm === 'granted') {
+        dispatch({ type: 'FETCHING_GPS' });
+        const coords = await getCurrentCoordinates();
+        const geo = await reverseGeocode(coords);
+        await persistLocation(coords, geo);
+        await saveRecentLocation(coords, geo);
+        const recents = await loadRecentLocations();
+
+        if (mountedRef.current) {
+          dispatch({
+            type: 'GPS_SILENT_UPDATE',
+            coordinates: coords,
+            address: geo,
+            recents,
+          });
+        }
+      }
+    } catch {
+      // Permission request failed
+    }
   }, []);
 
-  const closeSearchModal = useCallback(() => {
-    dispatch({ type: 'CLOSE_SEARCH_MODAL' });
+  const dismissMovedBanner = useCallback(() => {
+    dispatch({ type: 'DISMISS_MOVED' });
   }, []);
 
-  const setLocationFromSearch = useCallback(async (coords: Coordinates, address: LocationAddress) => {
-    // *** Dispatch IMMEDIATELY — modal closes right away, no waiting for storage ***
+  const acceptMovedLocation = useCallback(async () => {
+    if (!state.pendingCoordinates || !state.pendingAddress) return;
+    const { pendingCoordinates: coords, pendingAddress: address } = state;
     dispatch({ type: 'LOCATION_CONFIRMED', coordinates: coords, address });
-
-    // Storage writes & backend database sync happen in background after UI has already updated
     try {
       await persistLocation(coords, address);
       await saveRecentLocation(coords, address);
       const recents = await loadRecentLocations();
-      if (mountedRef.current) {
-        dispatch({ type: 'RECENTS_UPDATED', recents });
-      }
+      if (mountedRef.current) dispatch({ type: 'RECENTS_UPDATED', recents });
 
-      // Sync GPS coordinates & city/state to database default address
       const authUser = useAuthStore.getState().user;
       if (authUser?.id) {
         const defaultRes = await addressService.getDefaultAddress();
@@ -259,63 +267,19 @@ export const LocationProvider = memo(function LocationProvider({
         }
       }
     } catch {
-      // Storage failure is non-fatal — location is already set in state
+      // Ignore background sync errors
     }
-  }, []);
-
-  const dismissMovedBanner = useCallback(() => {
-    dispatch({ type: 'DISMISS_MOVED' });
-  }, []);
-
-  const acceptMovedLocation = useCallback(async () => {
-    if (!state.pendingCoordinates || !state.pendingAddress) return;
-    const { pendingCoordinates: coords, pendingAddress: address } = state;
-    // Dismiss banner immediately
-    dispatch({ type: 'LOCATION_CONFIRMED', coordinates: coords, address });
-    try {
-      await persistLocation(coords, address);
-      await saveRecentLocation(coords, address);
-      const recents = await loadRecentLocations();
-      if (mountedRef.current) dispatch({ type: 'RECENTS_UPDATED', recents });
-
-      // Sync GPS coordinates & city/state to database default address
-      const authUser = useAuthStore.getState().user;
-      if (authUser?.id) {
-        const defaultRes = await addressService.getDefaultAddress();
-        if (defaultRes.ok && defaultRes.data) {
-          await addressService.updateAddress(defaultRes.data.id, {
-            latitude: coords.latitude,
-            longitude: coords.longitude,
-            city: address.city || defaultRes.data.city || undefined,
-            state: address.state || defaultRes.data.state || undefined,
-            postalCode: address.postalCode || defaultRes.data.postalCode || undefined,
-          });
-        }
-      }
-    } catch {}
   }, [state.pendingCoordinates, state.pendingAddress]);
 
-  const openLocationSelector = useCallback(() => {
-    dispatch({ type: 'OPEN_SEARCH_MODAL' });
-  }, []);
-
-  const value = useMemo<LocationContextValue>(() => ({
-    ...state,
-    openSearchModal,
-    closeSearchModal,
-    setLocationFromSearch,
-    dismissMovedBanner,
-    acceptMovedLocation,
-    openLocationSelector,
-  }), [
-    state,
-    openSearchModal,
-    closeSearchModal,
-    setLocationFromSearch,
-    dismissMovedBanner,
-    acceptMovedLocation,
-    openLocationSelector,
-  ]);
+  const value = useMemo<LocationContextValue>(
+    () => ({
+      ...state,
+      requestLocationPermission,
+      dismissMovedBanner,
+      acceptMovedLocation,
+    }),
+    [state, requestLocationPermission, dismissMovedBanner, acceptMovedLocation]
+  );
 
   return <LocationContext.Provider value={value}>{children}</LocationContext.Provider>;
 });
