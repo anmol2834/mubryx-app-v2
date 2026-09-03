@@ -163,10 +163,12 @@ export function useBookingFlow(): UseBookingFlowReturn {
     const socket = socketManager.connect();
     if (!socket) return;
 
+    const debounceTimerRef = { current: null as any };
+
     const onAssigned = (envelope: any) => {
       const payload = envelope?.data || envelope;
-      const assignedBookingId = payload?.bookingId || payload?.id;
-      if (bookingResult?.bookingId && bookingResult.bookingId === assignedBookingId) {
+      const assignedBookingId = String(payload?.bookingId || payload?.id || '');
+      if (targetBookingId && targetBookingId === assignedBookingId) {
         console.log('[useBookingFlow] Real-time assignment received:', assignedBookingId);
 
         const techObj = payload.engineer || payload.technician;
@@ -197,17 +199,32 @@ export function useBookingFlow(): UseBookingFlowReturn {
             }
           : null;
 
-        setBookingResult((prev) =>
-          prev
-            ? {
-                ...prev,
-                ...payload,
-                engineer: mappedEngineer || prev.engineer,
-              }
-            : payload,
-        );
+        setBookingResult((prev) => {
+          if (!prev) return payload;
+          if (
+            prev.engineer &&
+            mappedEngineer &&
+            prev.engineer.id === mappedEngineer.id &&
+            prev.status === payload.status
+          ) {
+            return prev;
+          }
+          return {
+            ...prev,
+            ...payload,
+            engineer: mappedEngineer || prev.engineer,
+          };
+        });
+
         setActiveSheet('assigned');
-        queryClient.invalidateQueries({ queryKey: ['bookings'] });
+
+        if (debounceTimerRef.current) {
+          clearTimeout(debounceTimerRef.current);
+        }
+        debounceTimerRef.current = setTimeout(() => {
+          queryClient.invalidateQueries({ queryKey: ['bookings'] });
+          queryClient.invalidateQueries({ queryKey: ['booking', targetBookingId] });
+        }, 200);
       }
     };
 
@@ -215,6 +232,9 @@ export function useBookingFlow(): UseBookingFlowReturn {
     socket.on('booking:status_changed', onAssigned);
 
     return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
       socket.off('booking:assigned', onAssigned);
       socket.off('booking:status_changed', onAssigned);
       if (targetBookingId) {
@@ -305,10 +325,7 @@ export function useBookingFlow(): UseBookingFlowReturn {
     const checkAndTransition = () => {
       if (cancelledRef.current) return;
       if (backendDone && animationDone) {
-        if (backendResult) {
-          setBookingResult(backendResult);
-          setActiveSheet('assigned');
-        }
+        setActiveSheet('assigned');
       }
     };
 
@@ -331,6 +348,7 @@ export function useBookingFlow(): UseBookingFlowReturn {
         if (cancelledRef.current) return;
         backendResult = result;
         backendDone = true;
+        setBookingResult(result);
 
         // Clear cart display in React Query cache (backend already converted the cart)
         const cartQueryKey = user?.id ? ['cart', user.id] : ['cart', 'guest'];

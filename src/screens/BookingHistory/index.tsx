@@ -113,11 +113,13 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
       handleRefresh();
     };
 
+    socket.on('booking:assigned', onStatusUpdate);
     socket.on('booking:status_changed', onStatusUpdate);
     socket.on('booking:review_submitted', onStatusUpdate);
     socket.on('booking:completed', onStatusUpdate);
 
     return () => {
+      socket.off('booking:assigned', onStatusUpdate);
       socket.off('booking:status_changed', onStatusUpdate);
       socket.off('booking:review_submitted', onStatusUpdate);
       socket.off('booking:completed', onStatusUpdate);

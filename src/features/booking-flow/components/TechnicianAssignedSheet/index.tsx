@@ -122,7 +122,18 @@ const otp_s = StyleSheet.create({
 const EngineerCard = memo(function EngineerCard({ result }: { result: BookingResult }) {
   const { engineer } = result;
   const [imageError, setImageError] = useState(false);
-  if (!engineer) return null;
+  if (!engineer) {
+    return (
+      <View style={[eng.card, { paddingVertical: Spacing.base, alignItems: 'center', justifyContent: 'center' }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: Brand.primary }} />
+          <Text style={{ ...Typography.bodyMedium, color: Brand.textSecondary, fontWeight: '600' }}>
+            Confirming technician assignment...
+          </Text>
+        </View>
+      </View>
+    );
+  }
   const photoUri = engineer.photo || (engineer as any).profilePhoto;
 
   const initials = engineer.avatarInitials || (engineer.name ? engineer.name.slice(0, 2).toUpperCase() : 'T');

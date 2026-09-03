@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/authStore';
 import { customerNotificationService } from '@/services/notifications/customerNotificationService';
 import { useSafeLastNotificationResponse } from '@/services/notifications/safeNotifications';
+import { socketManager } from '@/lib/socket';
 
 export function CustomerNotificationProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -108,6 +109,55 @@ export function CustomerNotificationProvider({ children }: { children: React.Rea
       customerNotificationService.initialize(user.id);
     }
   }, [tokens?.accessToken, user?.id]);
+
+  // ─── Real-Time Global Socket Synchronization ─────────────────────────────────
+  useEffect(() => {
+    if (!tokens?.accessToken) return;
+
+    const socket = socketManager.connect();
+    if (!socket) return;
+
+    const debounceTimerRef = { current: null as any };
+
+    const onRealtimeBookingEvent = (envelope: any) => {
+      const payload = envelope?.data || envelope;
+      const bookingId = String(payload?.bookingId || payload?.id || '').trim();
+      console.log('[CustomerNotificationProvider] Real-time booking event received:', {
+        event: envelope?.event,
+        bookingId,
+      });
+
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+
+      debounceTimerRef.current = setTimeout(() => {
+        if (bookingId) {
+          queryClient.invalidateQueries({ queryKey: ['booking', bookingId] });
+        }
+        queryClient.invalidateQueries({ queryKey: ['booking'] });
+        queryClient.invalidateQueries({ queryKey: ['bookings'] });
+        queryClient.invalidateQueries({ queryKey: ['activeBooking'] });
+      }, 200);
+    };
+
+    socket.on('booking:assigned', onRealtimeBookingEvent);
+    socket.on('booking:status_changed', onRealtimeBookingEvent);
+    socket.on('booking:completed', onRealtimeBookingEvent);
+    socket.on('booking:cancelled', onRealtimeBookingEvent);
+    socket.on('booking:review_requested', onRealtimeBookingEvent);
+
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+      socket.off('booking:assigned', onRealtimeBookingEvent);
+      socket.off('booking:status_changed', onRealtimeBookingEvent);
+      socket.off('booking:completed', onRealtimeBookingEvent);
+      socket.off('booking:cancelled', onRealtimeBookingEvent);
+      socket.off('booking:review_requested', onRealtimeBookingEvent);
+    };
+  }, [tokens?.accessToken, queryClient]);
 
   return <>{children}</>;
 }

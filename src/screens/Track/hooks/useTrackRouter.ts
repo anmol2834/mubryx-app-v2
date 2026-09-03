@@ -108,9 +108,16 @@ export function useTrackRouter(isActive: boolean, targetBookingId?: string | nul
     const socket = socketManager.connect();
     if (!socket) return;
 
+    const debounceTimerRef = { current: null as any };
+
     const onRealtimeUpdate = () => {
       console.log('[useTrackRouter] Live socket event received -> refreshing track state');
-      handleRefresh();
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+      debounceTimerRef.current = setTimeout(() => {
+        handleRefresh();
+      }, 250);
     };
 
     socket.on('booking:status_changed', onRealtimeUpdate);
@@ -120,6 +127,9 @@ export function useTrackRouter(isActive: boolean, targetBookingId?: string | nul
     socket.on('booking:completed', onRealtimeUpdate);
 
     return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
       socket.off('booking:status_changed', onRealtimeUpdate);
       socket.off('booking:assigned', onRealtimeUpdate);
       socket.off('booking:review_requested', onRealtimeUpdate);

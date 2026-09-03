@@ -37,8 +37,9 @@ class SocketManager {
     if (this.socket) {
       if ((this.socket.auth as any)?.token !== token) {
         this.socket.auth = { token };
-      }
-      if (!this.socket.connected) {
+        this.socket.disconnect();
+        this.socket.connect();
+      } else if (!this.socket.connected) {
         this.socket.connect();
       }
       return this.socket;
@@ -66,6 +67,10 @@ class SocketManager {
     });
 
     this.socket.on('connect_error', (error) => {
+      if (error.message.includes('Unauthorized') || error.message.includes('token')) {
+        console.log('[Socket] Customer token expired or unhydrated, awaiting auth refresh...');
+        return;
+      }
       console.log('[Socket] Customer Connection Error:', error.message);
     });
 
