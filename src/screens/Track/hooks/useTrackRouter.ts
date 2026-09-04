@@ -37,7 +37,7 @@ export function useTrackRouter(isActive: boolean, targetBookingId?: string | nul
   const hasLoaded    = useRef(false);
 
   const load = useCallback(async () => {
-    setView({ kind: 'loading' });
+    setView((current) => (current.kind === 'detail' ? current : { kind: 'loading' }));
     try {
       const active = await getActiveBookings(CURRENT_USER_ID);
       setBookings(active);
@@ -63,18 +63,23 @@ export function useTrackRouter(isActive: boolean, targetBookingId?: string | nul
           cameFromList.current = false;
         }
         return;
-      } else if (active.length === 0) {
-        setView({ kind: 'empty' });
-        cameFromList.current = false;
-      } else if (active.length === 1) {
-        setView({ kind: 'detail', bookingId: active[0].id });
-        cameFromList.current = false;
-      } else {
-        setView({ kind: 'list' });
-        cameFromList.current = true;
       }
+
+      setView((current) => {
+        // If user is currently inspecting a detail view, keep them on detail view
+        if (current.kind === 'detail') {
+          return current;
+        }
+        if (active.length === 0) {
+          return { kind: 'empty' };
+        } else if (active.length === 1) {
+          return { kind: 'detail', bookingId: active[0].id };
+        } else {
+          return { kind: 'list' };
+        }
+      });
     } catch {
-      setView({ kind: 'empty' });
+      setView((current) => (current.kind === 'detail' ? current : { kind: 'empty' }));
     }
   }, [targetBookingId]);
 
@@ -84,13 +89,19 @@ export function useTrackRouter(isActive: boolean, targetBookingId?: string | nul
       const active = await getActiveBookings(CURRENT_USER_ID);
       setBookings(active);
 
-      if (active.length === 0) {
-        setView({ kind: 'empty' });
-      } else if (active.length === 1) {
-        setView({ kind: 'detail', bookingId: active[0].id });
-      } else {
-        setView({ kind: 'list' });
-      }
+      setView((currentView) => {
+        // If user is currently inspecting a detail view, NEVER kick them back to list or empty
+        if (currentView.kind === 'detail') {
+          return currentView;
+        }
+        if (active.length === 0) {
+          return { kind: 'empty' };
+        } else if (active.length === 1) {
+          return { kind: 'detail', bookingId: active[0].id };
+        } else {
+          return { kind: 'list' };
+        }
+      });
     } catch {
       // Keep existing state on error
     } finally {

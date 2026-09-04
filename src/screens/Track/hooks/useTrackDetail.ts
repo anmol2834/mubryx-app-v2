@@ -26,22 +26,37 @@ export function useTrackDetail(
 
   const queryClient = useQueryClient();
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(false);
-    try {
-      const data = await getTrackingByBookingId(bookingId);
-      setBooking(data);
-      if (!data) setError(true);
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, [bookingId]);
+  const load = useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        setLoading(true);
+      }
+      setError(false);
+      try {
+        const data = await getTrackingByBookingId(bookingId);
+        if (data) {
+          setBooking(data);
+          setError(false);
+        } else {
+          setBooking((prev) => {
+            if (!prev) setError(true);
+            return prev;
+          });
+        }
+      } catch {
+        setBooking((prev) => {
+          if (!prev) setError(true);
+          return prev;
+        });
+      } finally {
+        setLoading(false);
+      }
+    },
+    [bookingId]
+  );
 
   const onRefresh = useCallback(async () => {
-    if (isRefreshing || isLoading) return;
+    if (isRefreshing) return;
     setIsRefreshing(true);
     try {
       const data = await getTrackingByBookingId(bookingId);
@@ -54,15 +69,16 @@ export function useTrackDetail(
     } finally {
       setIsRefreshing(false);
     }
-  }, [bookingId, isRefreshing, isLoading]);
+  }, [bookingId, isRefreshing]);
 
   useEffect(() => {
     if (prefetched) {
       setBooking(prefetched);
       setLoading(false);
+      load(true);
       return;
     }
-    load();
+    load(false);
   }, [bookingId, prefetched, load]);
 
   // ─── Real-Time Socket Synchronization ──────────────────────────────────────
@@ -79,7 +95,8 @@ export function useTrackDetail(
       const targetId = payload?.bookingId || payload?.id;
       if (targetId === bookingId) {
         console.log('[useTrackDetail] Real-time status update received for booking:', targetId, payload);
-        load();
+        // Silent in-place refresh: keep screen visible and update data seamlessly
+        load(true);
         queryClient.invalidateQueries({ queryKey: ['booking', bookingId] });
         queryClient.invalidateQueries({ queryKey: ['bookings'] });
       }

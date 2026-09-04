@@ -20,21 +20,10 @@ import { TrackTimeline } from '../../TrackService/components/TrackTimeline';
 import { bookingService } from '@/services/bookingService';
 import { useTrackDetail } from '../hooks/useTrackDetail';
 import type { ActiveBooking } from '../types';
+import { TrackDetailSkeleton } from './components/TrackDetailSkeleton';
 
 const Divider = memo(function Divider() {
   return <View style={s.divider} />;
-});
-
-// ─── Skeleton while loading ───────────────────────────────────────────────────
-
-const DetailSkeleton = memo(function DetailSkeleton() {
-  return (
-    <View style={s.skeletonPage}>
-      {[180, 12, 300, 12, 120, 12, 180].map((h, i) => (
-        <View key={i} style={[s.skeletonBlock, { height: h }]} />
-      ))}
-    </View>
-  );
 });
 
 // ─── Error state ──────────────────────────────────────────────────────────────
@@ -156,10 +145,10 @@ export const TrackDetails = memo(function TrackDetails({
         onBack={onBack}
       />
 
-      {isLoading && <DetailSkeleton />}
-      {!isLoading && hasError && <DetailError onRetry={retry} />}
+      {isLoading && !booking && <TrackDetailSkeleton />}
+      {!isLoading && hasError && !booking && <DetailError onRetry={retry} />}
 
-      {!isLoading && !hasError && booking && (
+      {booking && (
         <ScrollView
           style={s.scroll}
           contentContainerStyle={[s.content, { paddingBottom: 48 + insets.bottom }]}
@@ -213,17 +202,6 @@ const s = StyleSheet.create({
   divider: {
     height: 8,
     backgroundColor: Brand.offWhite,
-  },
-  skeletonPage: {
-    flex: 1,
-    paddingHorizontal: Spacing.screen,
-    paddingTop: Spacing.base,
-    gap: 0,
-  },
-  skeletonBlock: {
-    backgroundColor: Brand.borderLight,
-    borderRadius: 4,
-    opacity: 0.6,
   },
   errorState: {
     flex: 1,
