@@ -1,7 +1,7 @@
 import { useAuthStore } from '@/store/authStore';
 import { useCategoriesQuery } from '@/hooks/queries/useCategoriesQuery';
 import { useCartQuery } from '@/hooks/queries/useCartQuery';
-import { Redirect } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { memo, useCallback, useEffect, useState } from 'react';
 import {
     BackHandler,
@@ -38,8 +38,20 @@ const FooterPadding = memo(function FooterPadding() {
 export default function HomeScreen() {
   const user = useAuthStore(s => s.user);
   const isLoading = useAuthStore(s => s.isLoading);
-  const [activeTab, setActiveTab] = useState<TabName>('home');
+  const params = useLocalSearchParams<{ tab?: TabName; bookingId?: string }>();
+  const [activeTab, setActiveTab] = useState<TabName>(() => params.tab || 'home');
   const [notifVisible, setNotifVisible] = useState(false);
+  const [targetTrackBookingId, setTargetTrackBookingId] = useState<string | null>(() => params.bookingId || null);
+
+  useEffect(() => {
+    if (params.tab) {
+      setActiveTab(params.tab);
+      setNotifVisible(false);
+    }
+    if (params.bookingId) {
+      setTargetTrackBookingId(params.bookingId);
+    }
+  }, [params.tab, params.bookingId]);
 
   const { isRefetching: isCatRefetching, refetch: refetchCategories } = useCategoriesQuery();
   const { isRefetching: isCartRefetching, refetch: refetchCart } = useCartQuery();
@@ -54,6 +66,7 @@ export default function HomeScreen() {
       }
       if (activeTab !== 'home') {
         setActiveTab('home');
+        setTargetTrackBookingId(null);
         return true;
       }
       return false;
@@ -68,8 +81,6 @@ export default function HomeScreen() {
     refetchCart();
     refreshLocation(true);
   }, [refetchCategories, refetchCart, refreshLocation]);
-
-  const [targetTrackBookingId, setTargetTrackBookingId] = useState<string | null>(null);
 
   const handleTabChange = useCallback((tab: TabName) => {
     setActiveTab(tab);

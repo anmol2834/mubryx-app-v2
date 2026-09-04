@@ -12,7 +12,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CURRENT_USER_ID } from '../constants';
-import { getActiveBookings } from '../services/trackingService';
+import { getActiveBookings, getTrackingByBookingId } from '../services/trackingService';
 import { socketManager } from '@/lib/socket';
 import { isLiveBooking } from '../utils';
 import type { ActiveBooking, TrackView } from '../types';
@@ -43,20 +43,26 @@ export function useTrackRouter(isActive: boolean, targetBookingId?: string | nul
       setBookings(active);
 
       if (targetBookingId) {
-        const found = active.find((b) => b.id === targetBookingId);
-        if (found && isLiveBooking(found)) {
+        const found = active.find((b) => b.id === targetBookingId || b.bookingId === targetBookingId);
+        if (found) {
           setView({ kind: 'detail', bookingId: targetBookingId });
           cameFromList.current = false;
-        } else if (active.length === 0) {
-          setView({ kind: 'empty' });
-          cameFromList.current = false;
-        } else if (active.length === 1) {
-          setView({ kind: 'detail', bookingId: active[0].id });
-          cameFromList.current = false;
         } else {
-          setView({ kind: 'list' });
-          cameFromList.current = true;
+          try {
+            const single = await getTrackingByBookingId(targetBookingId);
+            if (single) {
+              setBookings((prev) => [
+                single,
+                ...prev.filter((b) => b.id !== single.id && b.bookingId !== single.id),
+              ]);
+            }
+          } catch {
+            // ignore fallback
+          }
+          setView({ kind: 'detail', bookingId: targetBookingId });
+          cameFromList.current = false;
         }
+        return;
       } else if (active.length === 0) {
         setView({ kind: 'empty' });
         cameFromList.current = false;
@@ -98,8 +104,7 @@ export function useTrackRouter(isActive: boolean, targetBookingId?: string | nul
       load();
       return;
     }
-    if (!isActive || hasLoaded.current) return;
-    hasLoaded.current = true;
+    if (!isActive) return;
     load();
   }, [isActive, targetBookingId, load]);
 

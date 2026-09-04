@@ -283,7 +283,7 @@ const qa = StyleSheet.create({
 interface Props {
   visible: boolean;
   result: BookingResult | null;
-  onTrack: () => void;
+  onTrack: (bookingId?: string) => void;
   onBackHome: () => void;
 }
 
@@ -434,7 +434,13 @@ export const TechnicianAssignedSheet = memo(function TechnicianAssignedSheet({
           {result.engineer && <EngineerCard result={result} />}
 
           {/* Quick Actions */}
-          {result.engineer && <QuickActions onCall={handleCall} onChat={handleChat} onTrack={onTrack} />}
+          {result.engineer && (
+            <QuickActions
+              onCall={handleCall}
+              onChat={handleChat}
+              onTrack={() => onTrack(result.bookingId || (result as any)?.id)}
+            />
+          )}
 
           {/* Service summary */}
           <View style={s.summaryCard}>
@@ -453,7 +459,7 @@ export const TechnicianAssignedSheet = memo(function TechnicianAssignedSheet({
         <View style={s.footer}>
           <Pressable
             style={({ pressed }) => [s.trackBtn, pressed && s.btnPressed]}
-            onPress={onTrack}
+            onPress={() => onTrack(result?.bookingId || (result as any)?.id)}
             android_ripple={null}>
             <Text style={s.trackBtnText}>Track Service</Text>
           </Pressable>

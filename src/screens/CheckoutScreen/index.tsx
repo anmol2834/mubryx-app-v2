@@ -176,9 +176,23 @@ export default function CheckoutScreen() {
     }
   }, [bookingFlow, checkout, cart]);
 
-  const handleTrackService = useCallback(() => {
+  const handleTrackService = useCallback((bookingId?: string) => {
+    const targetId =
+      bookingId ||
+      bookingFlow.bookingResult?.bookingId ||
+      (bookingFlow.bookingResult as any)?.id;
     bookingFlow.closeAssignedSheet();
-    router.replace('/');
+    if (targetId) {
+      router.replace({
+        pathname: '/',
+        params: { tab: 'track', bookingId: targetId },
+      });
+    } else {
+      router.replace({
+        pathname: '/',
+        params: { tab: 'track' },
+      });
+    }
   }, [bookingFlow, router]);
 
   const handleBackHome = useCallback(() => {
