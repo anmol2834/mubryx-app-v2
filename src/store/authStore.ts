@@ -6,7 +6,7 @@ import { useGuestCartStore } from '@/store/guestCartStore';
 import { cartService } from '@/services/cartService';
 import { queryClient } from '@/api/queryClient';
 import { customerNotificationService } from '@/services/notifications/customerNotificationService';
-import { socketManager } from '@/lib/socket';
+import { socketManager, setSocketAuthTokenGetter } from '@/lib/socket';
 
 const AUTH_USER_KEY = 'mubryx_auth_user';
 const ACCESS_TOKEN_KEY = 'mubryx_access_token';
@@ -56,6 +56,8 @@ let isLoggingOut = false;
 export const useAuthStore = create<AuthState>((set, get) => {
   // Register in-memory access token getter for zero-disk-I/O API requests
   setAuthTokenGetter(() => get().tokens?.accessToken || null);
+  // Register token getter for real-time socket connection without require cycle
+  setSocketAuthTokenGetter(() => get().tokens?.accessToken || null);
 
   // We can define the refresh handler here once
   setTokenRefreshHandler(async () => {

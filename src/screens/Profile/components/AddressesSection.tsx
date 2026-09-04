@@ -45,6 +45,11 @@ export const AddressesSection = memo(function AddressesSection({ addresses, onEd
                     </View>
                   )}
                 </View>
+                {homeAddr.landmark ? (
+                  <Text style={styles.landmarkText} numberOfLines={1}>
+                    🚩 {homeAddr.landmark}
+                  </Text>
+                ) : null}
                 <Text style={styles.address} numberOfLines={2}>
                   {homeAddr.completeAddress || homeAddr.address}
                 </Text>
@@ -93,6 +98,11 @@ export const AddressesSection = memo(function AddressesSection({ addresses, onEd
                     </View>
                   )}
                 </View>
+                {officeAddr.landmark ? (
+                  <Text style={styles.landmarkText} numberOfLines={1}>
+                    🚩 {officeAddr.landmark}
+                  </Text>
+                ) : null}
                 <Text style={styles.address} numberOfLines={2}>
                   {officeAddr.completeAddress || officeAddr.address}
                 </Text>
@@ -141,6 +151,11 @@ export const AddressesSection = memo(function AddressesSection({ addresses, onEd
                     </View>
                   )}
                 </View>
+                {otherAddr.landmark ? (
+                  <Text style={styles.landmarkText} numberOfLines={1}>
+                    🚩 {otherAddr.landmark}
+                  </Text>
+                ) : null}
                 <Text style={styles.address} numberOfLines={2}>
                   {otherAddr.completeAddress || otherAddr.address}
                 </Text>
@@ -247,6 +262,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: Brand.primary,
     letterSpacing: 0.3,
+  },
+  landmarkText: {
+    ...Typography.smallMedium,
+    color: Brand.textPrimary,
+    fontWeight: '700',
+    marginBottom: 2,
   },
   address: {
     ...Typography.small,

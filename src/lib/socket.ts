@@ -1,6 +1,20 @@
 import { io, Socket } from 'socket.io-client';
-import { useAuthStore } from '../store/authStore';
 import { AppState, AppStateStatus, Platform } from 'react-native';
+
+type AuthTokenGetter = () => string | null | undefined;
+let authTokenGetter: AuthTokenGetter | null = null;
+
+export function setSocketAuthTokenGetter(getter: AuthTokenGetter | null) {
+  authTokenGetter = getter;
+}
+
+function getSocketAuthToken(): string | null {
+  try {
+    return authTokenGetter ? authTokenGetter() || null : null;
+  } catch {
+    return null;
+  }
+}
 
 const DEFAULT_PRODUCTION_URL = 'https://mubryx-backend.onrender.com';
 
@@ -146,7 +160,7 @@ class SocketManager {
     this.isAppBackgrounded = false;
     console.log('[Socket] App returned to active foreground');
 
-    const token = useAuthStore.getState().tokens?.accessToken;
+    const token = getSocketAuthToken();
     if (!token) return;
 
     if (!this.socket || !this.socket.connected) {
@@ -161,7 +175,7 @@ class SocketManager {
   }
 
   connect(): Socket | null {
-    const token = useAuthStore.getState().tokens?.accessToken;
+    const token = getSocketAuthToken();
 
     if (!token) {
       if (this.socket) {

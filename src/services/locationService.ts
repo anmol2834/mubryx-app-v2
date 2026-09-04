@@ -9,6 +9,7 @@ import {
   MAX_RECENT_LOCATIONS,
   STORAGE_KEYS,
 } from '@/constants/locationConstants';
+import { apiFetch } from '@/services/apiClient';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -241,7 +242,37 @@ export async function fetchGooglePlaceDetails(
   placeId: string,
   sessionToken?: string
 ): Promise<{ coords: Coordinates; address: LocationAddress } | null> {
-  if (!GOOGLE_GEOCODING_API_KEY || !placeId) return null;
+  if (!placeId) return null;
+
+  // 1. Primary: Check backend place details
+  try {
+    const res = await apiFetch<any>(`/location/search/details?placeId=${encodeURIComponent(placeId)}`, {
+      method: 'GET',
+      timeoutMs: 3000,
+    });
+
+    if (res.ok && res.data && res.data.latitude && res.data.longitude) {
+      const d = res.data;
+      return {
+        coords: { latitude: d.latitude, longitude: d.longitude },
+        address: {
+          formatted: `${d.name}, ${d.address}`,
+          shortLabel: d.name,
+          street: '',
+          area: d.address,
+          city: d.city || '',
+          state: d.state || '',
+          country: 'India',
+          postalCode: d.postalCode || '',
+          landmark: d.name,
+        },
+      };
+    }
+  } catch {
+    // Fall through to Google API
+  }
+
+  if (!GOOGLE_GEOCODING_API_KEY) return null;
 
   try {
     // Places API (New v1) Place Details endpoint
@@ -307,10 +338,52 @@ export async function searchPlacePredictions(
   query: string,
   biasCoords?: Coordinates | null,
   biasCity?: string | null,
-  sessionToken?: string
+  sessionToken?: string,
+  signal?: AbortSignal,
 ): Promise<LocationPrediction[]> {
   const trimmed = query.trim();
   if (trimmed.length < 1) return [];
+
+  // 1. Primary Engine: Backend Location Search Gateway (Multi-Signal Ranked with Redis Caching)
+  try {
+    const params = new URLSearchParams();
+    params.set('q', trimmed);
+    if (biasCoords?.latitude && biasCoords?.longitude) {
+      params.set('lat', String(biasCoords.latitude));
+      params.set('lng', String(biasCoords.longitude));
+    }
+    if (sessionToken) {
+      params.set('sessionToken', sessionToken);
+    }
+
+    const res = await apiFetch<any>(`/location/search?${params.toString()}`, {
+      method: 'GET',
+      signal,
+      timeoutMs: 4000,
+    });
+
+    if (res.ok && res.data && Array.isArray(res.data.results) && res.data.results.length > 0) {
+      return res.data.results.map((r: any) => ({
+        id: r.placeId,
+        placeId: r.placeId,
+        mainText: r.name,
+        secondaryText: r.address,
+        formattedAddress: `${r.name}, ${r.address}`,
+        latitude: r.latitude,
+        longitude: r.longitude,
+        city: r.city,
+        state: r.state,
+        postalCode: r.postalCode,
+        distanceKm: r.distanceKm,
+        distanceLabel: r.distanceKm ? `${r.distanceKm} km` : undefined,
+      }));
+    }
+  } catch (err: any) {
+    if (err?.name === 'AbortError' || signal?.aborted) {
+      throw err;
+    }
+    // Network or server error -> fall through to client-side fallback engines
+  }
 
   const rawPredictions: LocationPrediction[] = [];
 

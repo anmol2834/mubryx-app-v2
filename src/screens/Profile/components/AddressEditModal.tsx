@@ -23,6 +23,8 @@ import {
   searchPlacePredictions,
   fetchGooglePlaceDetails,
   generateSessionToken,
+  getCurrentCoordinates,
+  reverseGeocode,
   type LocationPrediction,
   type Coordinates,
 } from '@/services/locationService';
@@ -44,10 +46,12 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
     // Form State
     const [tag, setTag] = useState<Tag>('Home');
     const [fullAddress, setFullAddress] = useState('');
+    const [landmark, setLandmark] = useState('');
     const [postalCode, setPostalCode] = useState('');
     const [city, setCity] = useState<string | undefined>();
     const [state, setState] = useState<string | undefined>();
     const [isDefault, setIsDefault] = useState(false);
+    const [isLocatingCurrent, setIsLocatingCurrent] = useState(false);
 
     // Coordinates State (Locked on location selection)
     const [selectedCoords, setSelectedCoords] = useState<Coordinates | null>(null);
@@ -59,6 +63,15 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
     const [isSearching, setIsSearching] = useState(false);
     const sessionTokenRef = useRef<string>(generateSessionToken());
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const abortControllerRef = useRef<AbortController | null>(null);
+    const searchSeqRef = useRef<number>(0);
+
+    useEffect(() => {
+      return () => {
+        if (debounceRef.current) clearTimeout(debounceRef.current);
+        if (abortControllerRef.current) abortControllerRef.current.abort();
+      };
+    }, []);
 
     // Reset or Pre-fill form when `address` prop changes
     useEffect(() => {
@@ -66,6 +79,7 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
         const existingTag = (address.label as Tag) || 'Home';
         setTag(existingTag);
         setFullAddress(address.completeAddress || (address as any).address || '');
+        setLandmark(address.landmark || '');
         setPostalCode(address.postalCode || '');
         setCity(address.city || undefined);
         setState(address.state || undefined);
@@ -76,12 +90,13 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
           setIsLocationSelected(true);
         } else {
           setSelectedCoords(null);
-          setIsLocationSelected(true);
+          setIsLocationSelected(Boolean(address.completeAddress || (address as any).address));
         }
       } else {
         // Creating a new address
         setTag((address?.label as Tag) || 'Home');
         setFullAddress('');
+        setLandmark('');
         setPostalCode('');
         setCity(undefined);
         setState(undefined);
@@ -94,11 +109,15 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
       }
     }, [address]);
 
-    // Handle debounced search query change with location bias & 300ms debounce
+    // Handle debounced search query change with location bias, 250ms debounce, and stale request cancellation
     const handleSearchChange = useCallback(
       (text: string) => {
         setSearchQuery(text);
         if (debounceRef.current) clearTimeout(debounceRef.current);
+        if (abortControllerRef.current) {
+          abortControllerRef.current.abort();
+          abortControllerRef.current = null;
+        }
 
         if (text.trim().length < 1) {
           setPredictions([]);
@@ -107,18 +126,34 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
         }
 
         setIsSearching(true);
+        const currentSeq = ++searchSeqRef.current;
+
         debounceRef.current = setTimeout(async () => {
-          const userCoords = location.coordinates;
-          const userCity = location.address?.city;
-          const results = await searchPlacePredictions(
-            text,
-            userCoords,
-            userCity,
-            sessionTokenRef.current
-          );
-          setPredictions(results);
-          setIsSearching(false);
-        }, 300);
+          const controller = new AbortController();
+          abortControllerRef.current = controller;
+
+          try {
+            const userCoords = location.coordinates;
+            const userCity = location.address?.city;
+            const results = await searchPlacePredictions(
+              text,
+              userCoords,
+              userCity,
+              sessionTokenRef.current,
+              controller.signal,
+            );
+
+            // Stale request guard: only apply if this request matches latest input sequence
+            if (currentSeq === searchSeqRef.current) {
+              setPredictions(results);
+              setIsSearching(false);
+            }
+          } catch (err: any) {
+            if (err?.name !== 'AbortError' && currentSeq === searchSeqRef.current) {
+              setIsSearching(false);
+            }
+          }
+        }, 250);
       },
       [location.coordinates, location.address?.city]
     );
@@ -160,20 +195,45 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
       sessionTokenRef.current = generateSessionToken();
     }, []);
 
-    // Handle using current GPS location
+    // Handle using current GPS location (fetches live fix and reverse geocodes if needed)
     const handleUseCurrentLocation = useCallback(async () => {
       Keyboard.dismiss();
-      if (location.coordinates && location.address) {
-        setSelectedCoords(location.coordinates);
-        setFullAddress(location.address.formatted);
-        if (location.address.city) setCity(location.address.city);
-        if (location.address.state) setState(location.address.state);
-        if (location.address.postalCode) setPostalCode(location.address.postalCode);
-        setIsLocationSelected(true);
+      setIsLocatingCurrent(true);
+      try {
+        if (location.coordinates && location.address) {
+          setSelectedCoords(location.coordinates);
+          setFullAddress(location.address.formatted);
+          if (location.address.city) setCity(location.address.city);
+          if (location.address.state) setState(location.address.state);
+          if (location.address.postalCode) setPostalCode(location.address.postalCode);
+          setIsLocationSelected(true);
+        } else {
+          const freshCoords = await getCurrentCoordinates();
+          const freshAddress = await reverseGeocode(freshCoords);
+          setSelectedCoords(freshCoords);
+          setFullAddress(freshAddress.formatted);
+          if (freshAddress.city) setCity(freshAddress.city);
+          if (freshAddress.state) setState(freshAddress.state);
+          if (freshAddress.postalCode) setPostalCode(freshAddress.postalCode);
+          setIsLocationSelected(true);
+        }
+      } catch (err: any) {
+        console.warn('[AddressEditModal] Failed to obtain current location:', err);
+      } finally {
+        setIsLocatingCurrent(false);
       }
-    }, [location]);
+    }, [location.coordinates, location.address]);
 
-    const snapPoints = useMemo(() => ['92%'], []);
+    const snapPoints = useMemo(() => ['100%'], []);
+    const scrollViewRef = useRef<any>(null);
+
+    // Auto-scroll the focused landmark field safely above the software keyboard
+    const handleLandmarkFocus = useCallback(() => {
+      // Smoothly scroll down so landmark and save button remain fully in view
+      setTimeout(() => {
+        scrollViewRef.current?.scrollToEnd({ animated: true });
+      }, 150);
+    }, []);
 
     const renderBackdrop = useCallback(
       (props: any) => (
@@ -187,8 +247,13 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
       []
     );
 
+    const [landmarkTouched, setLandmarkTouched] = useState(false);
+    const isLandmarkValid = landmark.trim().length > 0;
+    const canSave = fullAddress.trim().length > 0 && isLandmarkValid;
+
     const handleSave = () => {
-      if (!fullAddress.trim()) return;
+      setLandmarkTouched(true);
+      if (!canSave) return;
 
       Keyboard.dismiss();
 
@@ -200,6 +265,7 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
         label: tag,
         completeAddress: fullAddress.trim(),
         address: fullAddress.trim(),
+        landmark: landmark.trim(),
         postalCode: postalCode.trim() || undefined,
         city: city || address?.city || location.address?.city || undefined,
         state: state || address?.state || location.address?.state || undefined,
@@ -215,28 +281,41 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
         ref={ref}
         index={0}
         snapPoints={snapPoints}
+        topInset={insets.top}
         backdropComponent={renderBackdrop}
         onDismiss={onClose}
         handleIndicatorStyle={styles.indicator}
         backgroundStyle={styles.sheetBackground}
         enablePanDownToClose
-        keyboardBehavior="interactive"
+        keyboardBehavior="extend"
         keyboardBlurBehavior="restore"
         android_keyboardInputMode="adjustResize">
         <BottomSheetScrollView
+          ref={scrollViewRef}
           contentContainerStyle={[
             styles.contentContainer,
-            { paddingBottom: insets.bottom + Spacing.xl + 40 },
+            { paddingBottom: insets.bottom + Spacing.xxl + 180 },
           ]}
           keyboardShouldPersistTaps="handled">
-          <Text style={styles.title}>
-            {address && address.id !== 'new' ? 'Edit Address' : 'Add New Address'}
-          </Text>
-          <Text style={styles.subtitle}>
-            {address && address.id !== 'new'
-              ? 'Update the details for this saved location.'
-              : 'Search your location to auto-fill address details.'}
-          </Text>
+          {/* Header with Title and Close Button */}
+          <View style={styles.modalHeaderRow}>
+            <View style={styles.modalHeaderTitleWrap}>
+              <Text style={styles.title}>
+                {address && address.id !== 'new' ? 'Edit Address' : 'Add New Address'}
+              </Text>
+              <Text style={styles.subtitle}>
+                {address && address.id !== 'new'
+                  ? 'Select or search a location, and customize your landmark.'
+                  : 'Search your location or use GPS to auto-fill address details.'}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.closeBtn}
+              onPress={() => (ref as any)?.current?.dismiss()}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
+              <Text style={styles.closeBtnText}>✕</Text>
+            </TouchableOpacity>
+          </View>
 
           <View style={styles.form}>
             {/* 1. Address Search Bar */}
@@ -283,11 +362,19 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
               )}
 
               {/* Use Current GPS Location Button */}
-              {!isLocationSelected && location.coordinates && (
-                <TouchableOpacity style={styles.currentLocBtn} onPress={handleUseCurrentLocation}>
+              <TouchableOpacity
+                style={[styles.currentLocBtn, isLocatingCurrent && styles.currentLocBtnLoading]}
+                onPress={handleUseCurrentLocation}
+                disabled={isLocatingCurrent}>
+                {isLocatingCurrent ? (
+                  <View style={styles.locatingRow}>
+                    <ActivityIndicator size="small" color={Brand.primary} />
+                    <Text style={styles.currentLocText}>Fetching Current Location...</Text>
+                  </View>
+                ) : (
                   <Text style={styles.currentLocText}>🎯 Use My Current Location</Text>
-                </TouchableOpacity>
-              )}
+                )}
+              </TouchableOpacity>
             </View>
 
             {/* 2. Revealed Form Section — Only shown after location selected or when editing */}
@@ -312,34 +399,58 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
                   </View>
                 </View>
 
+                {/* Complete Address — View Only Card */}
                 <View style={styles.fieldGroup}>
-                  <Text style={styles.label}>Complete Address (House / Flat / Floor / Building)</Text>
-                  <View style={styles.inputWrap}>
-                    <BottomSheetTextInput
-                      style={[styles.input, styles.textArea]}
-                      placeholder="e.g. Flat 402, Sunshine Heights, Main Street"
-                      placeholderTextColor={Brand.textMuted}
-                      value={fullAddress}
-                      onChangeText={setFullAddress}
-                      multiline
-                      textAlignVertical="top"
-                    />
+                  <View style={styles.labelRow}>
+                    <Text style={styles.label}>Complete Address (View Only)</Text>
+                    {postalCode ? (
+                      <View style={styles.pincodeBadge}>
+                        <Text style={styles.pincodeBadgeText}>PIN: {postalCode}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <View style={styles.readOnlyCard}>
+                    <View style={styles.readOnlyIconWrap}>
+                      <Text style={styles.readOnlyPinIcon}>📍</Text>
+                    </View>
+                    <View style={styles.readOnlyTextWrap}>
+                      <Text style={styles.readOnlyAddressText}>
+                        {fullAddress || 'No address details available. Please select a location.'}
+                      </Text>
+                      <Text style={styles.readOnlyHint}>
+                        Auto-filled from selected location. To change address, search above or use current location.
+                      </Text>
+                    </View>
                   </View>
                 </View>
 
+                {/* Landmark Input — Compulsory */}
                 <View style={styles.fieldGroup}>
-                  <Text style={styles.label}>Pincode / Postal Code</Text>
-                  <View style={styles.inputWrap}>
+                  <View style={styles.labelRow}>
+                    <Text style={styles.label}>
+                      Landmark (House / Flat / Floor / Nearby point) <Text style={styles.requiredStar}>*</Text>
+                    </Text>
+                    <Text style={styles.requiredBadge}>Required</Text>
+                  </View>
+                  <View style={[styles.inputWrap, landmarkTouched && !isLandmarkValid && styles.inputWrapError]}>
                     <BottomSheetTextInput
                       style={styles.input}
-                      placeholder="e.g. 380001"
+                      placeholder="e.g. Near Sola Bridge, Flat 402, 4th Floor"
                       placeholderTextColor={Brand.textMuted}
-                      value={postalCode}
-                      onChangeText={setPostalCode}
-                      keyboardType="numeric"
-                      maxLength={6}
+                      value={landmark}
+                      onChangeText={(val) => {
+                        setLandmark(val);
+                        if (!landmarkTouched) setLandmarkTouched(true);
+                      }}
+                      onBlur={() => setLandmarkTouched(true)}
+                      onFocus={handleLandmarkFocus}
                     />
                   </View>
+                  {landmarkTouched && !isLandmarkValid && (
+                    <Text style={styles.errorText}>
+                      ⚠️ Please enter a landmark, house/flat number or floor to help the technician reach you.
+                    </Text>
+                  )}
                 </View>
 
                 <View style={styles.switchRow}>
@@ -359,11 +470,13 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
                   style={({ pressed }) => [
                     styles.saveBtn,
                     pressed && { opacity: 0.8 },
-                    !fullAddress.trim() && styles.saveBtnDisabled,
+                    !canSave && styles.saveBtnDisabled,
                   ]}
                   onPress={handleSave}
-                  disabled={!fullAddress.trim()}>
-                  <Text style={styles.saveBtnText}>Save Address</Text>
+                  disabled={!canSave}>
+                  <Text style={[styles.saveBtnText, !canSave && styles.saveBtnTextDisabled]}>
+                    {isLandmarkValid ? 'Save Address' : 'Enter Landmark to Save'}
+                  </Text>
                 </Pressable>
               </>
             )}
@@ -390,6 +503,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.screen,
     paddingTop: Spacing.md,
   },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.md,
+    gap: 12,
+  },
+  modalHeaderTitleWrap: {
+    flex: 1,
+  },
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  closeBtnText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: Brand.textSecondary,
+    lineHeight: 18,
+  },
   title: {
     ...Typography.h3,
     color: Brand.textPrimary,
@@ -398,7 +536,6 @@ const styles = StyleSheet.create({
   subtitle: {
     ...Typography.body,
     color: Brand.textSecondary,
-    marginBottom: Spacing.lg,
   },
   form: {
     gap: Spacing.lg,
@@ -494,15 +631,78 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 14,
     alignItems: 'center',
-    marginTop: 4,
+    marginTop: 6,
+  },
+  currentLocBtnLoading: {
+    opacity: 0.85,
+  },
+  locatingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   currentLocText: {
     ...Typography.bodyMedium,
     color: Brand.primary,
     fontWeight: '700',
   },
-  textArea: {
-    height: 90,
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  pincodeBadge: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: Radius.sm,
+    borderWidth: 1,
+    borderColor: Brand.borderLight,
+  },
+  pincodeBadgeText: {
+    ...Typography.caption,
+    fontSize: 11,
+    fontWeight: '700',
+    color: Brand.textSecondary,
+  },
+  readOnlyCard: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: Brand.borderLight,
+    borderRadius: Radius.md,
+    padding: 14,
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'flex-start',
+  },
+  readOnlyIconWrap: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#EFF6FF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 2,
+  },
+  readOnlyPinIcon: {
+    fontSize: 16,
+  },
+  readOnlyTextWrap: {
+    flex: 1,
+    gap: 4,
+  },
+  readOnlyAddressText: {
+    ...Typography.bodyMedium,
+    color: Brand.textPrimary,
+    lineHeight: 22,
+    fontWeight: '500',
+  },
+  readOnlyHint: {
+    ...Typography.caption,
+    fontSize: 11,
+    color: Brand.textMuted,
+    lineHeight: 16,
+    marginTop: 2,
   },
   tagRow: {
     flexDirection: 'row',
@@ -548,6 +748,31 @@ const styles = StyleSheet.create({
     ...Typography.caption,
     color: Brand.textSecondary,
   },
+  requiredStar: {
+    color: '#EF4444',
+    fontWeight: '700',
+  },
+  requiredBadge: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#DC2626',
+    backgroundColor: '#FEF2F2',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: Radius.xs,
+    overflow: 'hidden',
+  },
+  inputWrapError: {
+    borderColor: '#EF4444',
+    borderWidth: 1.5,
+  },
+  errorText: {
+    ...Typography.caption,
+    color: '#EF4444',
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 2,
+  },
   saveBtn: {
     backgroundColor: Brand.primary,
     paddingVertical: 16,
@@ -557,7 +782,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.sm,
   },
   saveBtnDisabled: {
-    backgroundColor: Brand.surface,
+    backgroundColor: '#F1F5F9',
     borderColor: Brand.borderLight,
     borderWidth: 1,
   },
@@ -565,5 +790,8 @@ const styles = StyleSheet.create({
     ...Typography.h4,
     color: Brand.white,
     fontWeight: '700',
+  },
+  saveBtnTextDisabled: {
+    color: Brand.textMuted,
   },
 });

@@ -14,4 +14,4 @@ export const GOOGLE_GEOCODING_API_KEY = process.env.EXPO_PUBLIC_GOOGLE_API_KEY ?
 export const GEOCODING_BASE_URL = 'https://maps.googleapis.com/maps/api/geocode/json';
 export const PLACES_AUTOCOMPLETE_URL = 'https://places.googleapis.com/v1/places:autocomplete';
 export const PLACE_DETAILS_URL = 'https://places.googleapis.com/v1/places/';
-export const SEARCH_DEBOUNCE_MS = 800;
+export const SEARCH_DEBOUNCE_MS = 250;
