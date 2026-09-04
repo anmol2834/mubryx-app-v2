@@ -253,18 +253,25 @@ export async function fetchGooglePlaceDetails(
 
     if (res.ok && res.data && res.data.latitude && res.data.longitude) {
       const d = res.data;
+      const cleanFormatted =
+        d.address && d.name && d.address.toLowerCase().includes(d.name.toLowerCase())
+          ? d.address
+          : d.name && d.address
+          ? `${d.name}, ${d.address}`
+          : d.address || d.name || 'Selected Location';
+
       return {
         coords: { latitude: d.latitude, longitude: d.longitude },
         address: {
-          formatted: `${d.name}, ${d.address}`,
-          shortLabel: d.name,
+          formatted: cleanFormatted,
+          shortLabel: d.name || d.city || 'Selected Location',
           street: '',
-          area: d.address,
+          area: d.address || '',
           city: d.city || '',
           state: d.state || '',
           country: 'India',
           postalCode: d.postalCode || '',
-          landmark: d.name,
+          landmark: d.name || '',
         },
       };
     }
