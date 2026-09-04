@@ -18,7 +18,7 @@ import { HeroCarousel } from '@/components/home/HeroCarousel';
 import { SpecialOffers } from '@/components/home/Offers';
 import { PopularProblems } from '@/components/home/PopularProblems';
 import { QuickServices } from '@/components/home/QuickServices';
-import { LocationMovedBanner } from '@/components/location/LocationMovedBanner';
+import { useLocation } from '@/context/LocationContext';
 import { BottomNavigation, TabName } from '@/components/navigation/BottomNavigation';
 import { Brand } from '@/constants/brand';
 import { NotificationsScreen } from '@/screens/Notifications';
@@ -43,6 +43,7 @@ export default function HomeScreen() {
 
   const { isRefetching: isCatRefetching, refetch: refetchCategories } = useCategoriesQuery();
   const { isRefetching: isCartRefetching, refetch: refetchCart } = useCartQuery();
+  const { refreshLocation } = useLocation();
   const isRefreshing = isCatRefetching || isCartRefetching;
 
   useEffect(() => {
@@ -65,7 +66,8 @@ export default function HomeScreen() {
   const handleHomeRefresh = useCallback(() => {
     refetchCategories();
     refetchCart();
-  }, [refetchCategories, refetchCart]);
+    refreshLocation(true);
+  }, [refetchCategories, refetchCart, refreshLocation]);
 
   const [targetTrackBookingId, setTargetTrackBookingId] = useState<string | null>(null);
 
@@ -154,7 +156,6 @@ export default function HomeScreen() {
           {/* <SpecialOffers /> */}
           <FooterPadding />
         </ScrollView>
-        <LocationMovedBanner />
         </View>
       </View>
 

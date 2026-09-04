@@ -3,37 +3,48 @@ import { useCartItemCount } from '@/hooks/queries/useCartQuery';
 import { useNotificationsQuery } from '@/hooks/queries/useNotificationsQuery';
 import { useLocation } from '@/context/LocationContext';
 import { useRouter } from 'expo-router';
-import { memo, useCallback } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo, useCallback, useMemo } from 'react';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Line, Path, Polyline } from 'react-native-svg';
+import Svg, { Circle, Line, Path } from 'react-native-svg';
 
 function LocationPinIcon() {
   return (
     <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
       <Path
         d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"
-        stroke={Brand.primary} strokeWidth={1.8} strokeLinejoin="round"
+        stroke={Brand.primary}
+        strokeWidth={1.8}
+        strokeLinejoin="round"
       />
       <Circle cx="12" cy="9" r="2.5" stroke={Brand.primary} strokeWidth={1.8} />
     </Svg>
   );
 }
 
-
-
 function BellIcon() {
   return (
     <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
       <Path
         d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"
-        stroke={Brand.textPrimary} strokeWidth={1.8}
-        strokeLinecap="round" strokeLinejoin="round"
+        stroke={Brand.textPrimary}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
       <Path
         d="M13.73 21a2 2 0 0 1-3.46 0"
-        stroke={Brand.textPrimary} strokeWidth={1.8}
-        strokeLinecap="round" strokeLinejoin="round"
+        stroke={Brand.textPrimary}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </Svg>
   );
@@ -44,17 +55,25 @@ function CartIcon() {
     <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
       <Path
         d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"
-        stroke={Brand.textPrimary} strokeWidth={1.8}
-        strokeLinecap="round" strokeLinejoin="round"
+        stroke={Brand.textPrimary}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
       <Line
-        x1="3" y1="6" x2="21" y2="6"
-        stroke={Brand.textPrimary} strokeWidth={1.8} strokeLinecap="round"
+        x1="3"
+        y1="6"
+        x2="21"
+        y2="6"
+        stroke={Brand.textPrimary}
+        strokeWidth={1.8}
+        strokeLinecap="round"
       />
       <Path
         d="M16 10a4 4 0 0 1-8 0"
-        stroke={Brand.textPrimary} strokeWidth={1.8}
-        strokeLinecap="round" strokeLinejoin="round"
+        stroke={Brand.textPrimary}
+        strokeWidth={1.8}
+        strokeLinecap="round"
       />
     </Svg>
   );
@@ -66,17 +85,29 @@ export const HomeHeader = memo(function HomeHeader({ onNotifPress }: { onNotifPr
   const itemCount = useCartItemCount();
   const { data: notifications } = useNotificationsQuery();
   const unreadCount = notifications ? notifications.filter((n) => !n.isRead).length : 0;
-  const { address } = useLocation();
+  const { address, isFetchingGPS, refreshLocation } = useLocation();
 
   const handleCartPress = useCallback(() => {
     router.push('/cart');
   }, [router]);
 
-  const locationLabel = address?.shortLabel || address?.area || address?.city || 'Current Location';
+  const handleLocationPress = useCallback(() => {
+    refreshLocation(true);
+  }, [refreshLocation]);
+
+  const locationLabel = useMemo(() => {
+    if (address?.shortLabel) return address.shortLabel;
+    if (address?.area) {
+      return address.city ? `${address.area}, ${address.city}` : address.area;
+    }
+    if (address?.city) return address.city;
+    if (isFetchingGPS) return 'Detecting location...';
+    return 'Current Location';
+  }, [address, isFetchingGPS]);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top + 8 }]}>
-      {/* Left: Logo + Location */}
+      {/* Left: Logo + Live Auto-updating Location */}
       <View style={styles.left}>
         <View style={styles.logoRow}>
           <View style={styles.logoMark}>
@@ -84,12 +115,28 @@ export const HomeHeader = memo(function HomeHeader({ onNotifPress }: { onNotifPr
           </View>
           <Text style={styles.logoText}>mubryx</Text>
         </View>
-        <View style={styles.locationClip}>
+
+        <Pressable
+          style={styles.locationClip}
+          onPress={handleLocationPress}
+          hitSlop={8}
+          accessibilityLabel={`Current location: ${locationLabel}. Tap to refresh`}
+          accessibilityRole="button"
+          android_ripple={{ color: Brand.primarySoft, borderless: false }}>
           <View style={styles.locationRow}>
-            <LocationPinIcon />
-            <Text style={styles.locationText} numberOfLines={1}>{locationLabel}</Text>
+            {isFetchingGPS && !address ? (
+              <ActivityIndicator size="small" color={Brand.primary} style={styles.spinner} />
+            ) : (
+              <LocationPinIcon />
+            )}
+            <Text style={styles.locationText} numberOfLines={1} ellipsizeMode="tail">
+              {locationLabel}
+            </Text>
+            {isFetchingGPS && !!address && (
+              <ActivityIndicator size="small" color={Brand.primary} style={styles.miniSpinner} />
+            )}
           </View>
-        </View>
+        </Pressable>
       </View>
 
       {/* Right: Bell + Cart */}
@@ -178,6 +225,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignSelf: 'flex-start',
     marginTop: 2,
+    paddingVertical: 2,
+    paddingRight: 4,
   },
   locationRow: {
     flexDirection: 'row',
@@ -188,7 +237,19 @@ const styles = StyleSheet.create({
   locationText: {
     ...Typography.smallMedium,
     color: Brand.textSecondary,
-    maxWidth: 160,
+    maxWidth: 180,
+    flexShrink: 1,
+  },
+  spinner: {
+    width: 14,
+    height: 14,
+    transform: [{ scale: 0.7 }],
+  },
+  miniSpinner: {
+    width: 12,
+    height: 12,
+    marginLeft: 2,
+    transform: [{ scale: 0.6 }],
   },
   actions: {
     flexDirection: 'row',

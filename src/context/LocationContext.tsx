@@ -2,7 +2,6 @@ import * as ExpoLocation from 'expo-location';
 import {
   checkLocationPermission,
   getCurrentCoordinates,
-  isSignificantLocationChange,
   loadPersistedLocation,
   loadRecentLocations,
   persistLocation,
@@ -25,6 +24,7 @@ import React, {
   useReducer,
   useRef,
 } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 
 // ─── State ────────────────────────────────────────────────────────────────────
 
@@ -35,6 +35,7 @@ interface LocationState {
   recentLocations: RecentLocation[];
   isFetchingGPS: boolean;
   isInitializing: boolean;
+  // Kept for backward compatibility
   showMovedBanner: boolean;
   pendingCoordinates: Coordinates | null;
   pendingAddress: LocationAddress | null;
@@ -43,13 +44,9 @@ interface LocationState {
 type LocationAction =
   | { type: 'BOOT_DONE'; permission: PermissionStatus; coordinates: Coordinates | null; address: LocationAddress | null; recents: RecentLocation[] }
   | { type: 'PERMISSION_UPDATED'; permission: PermissionStatus }
-  | { type: 'GPS_SILENT_UPDATE'; coordinates: Coordinates; address: LocationAddress; recents: RecentLocation[] }
-  | { type: 'GPS_MOVED'; coordinates: Coordinates; address: LocationAddress }
-  | { type: 'LOCATION_CONFIRMED'; coordinates: Coordinates; address: LocationAddress }
+  | { type: 'SET_FETCHING_GPS'; isFetching: boolean }
+  | { type: 'LOCATION_UPDATED'; coordinates: Coordinates; address: LocationAddress; recents: RecentLocation[] }
   | { type: 'RECENTS_UPDATED'; recents: RecentLocation[] }
-  | { type: 'ACCEPT_MOVED'; coordinates: Coordinates; address: LocationAddress; recents: RecentLocation[] }
-  | { type: 'DISMISS_MOVED' }
-  | { type: 'FETCHING_GPS' }
   | { type: 'CLEAR_LOCATION' };
 
 const INITIAL: LocationState = {
@@ -77,48 +74,21 @@ function reducer(state: LocationState, action: LocationAction): LocationState {
       };
     case 'PERMISSION_UPDATED':
       return { ...state, permissionStatus: action.permission };
-    case 'FETCHING_GPS':
-      return { ...state, isFetchingGPS: true };
-    case 'GPS_SILENT_UPDATE':
+    case 'SET_FETCHING_GPS':
+      return { ...state, isFetchingGPS: action.isFetching };
+    case 'LOCATION_UPDATED':
       return {
         ...state,
         isFetchingGPS: false,
         coordinates: action.coordinates,
         address: action.address,
         recentLocations: action.recents,
-      };
-    case 'GPS_MOVED':
-      return {
-        ...state,
-        isFetchingGPS: false,
-        showMovedBanner: true,
-        pendingCoordinates: action.coordinates,
-        pendingAddress: action.address,
-      };
-    case 'LOCATION_CONFIRMED':
-      return {
-        ...state,
-        coordinates: action.coordinates,
-        address: action.address,
         showMovedBanner: false,
         pendingCoordinates: null,
         pendingAddress: null,
-        isFetchingGPS: false,
       };
     case 'RECENTS_UPDATED':
       return { ...state, recentLocations: action.recents };
-    case 'ACCEPT_MOVED':
-      return {
-        ...state,
-        coordinates: action.coordinates,
-        address: action.address,
-        recentLocations: action.recents,
-        showMovedBanner: false,
-        pendingCoordinates: null,
-        pendingAddress: null,
-      };
-    case 'DISMISS_MOVED':
-      return { ...state, showMovedBanner: false, pendingCoordinates: null, pendingAddress: null };
     case 'CLEAR_LOCATION':
       return { ...state, coordinates: null, address: null, recentLocations: [] };
     default:
@@ -126,10 +96,32 @@ function reducer(state: LocationState, action: LocationAction): LocationState {
   }
 }
 
+// ─── Backend Sync Helper ──────────────────────────────────────────────────────
+
+async function syncBackendDefaultAddress(coords: Coordinates, address: LocationAddress) {
+  try {
+    const authUser = useAuthStore.getState().user;
+    if (!authUser?.id) return;
+    const defaultRes = await addressService.getDefaultAddress();
+    if (defaultRes.ok && defaultRes.data) {
+      await addressService.updateAddress(defaultRes.data.id, {
+        latitude: coords.latitude,
+        longitude: coords.longitude,
+        city: address.city || defaultRes.data.city || undefined,
+        state: address.state || defaultRes.data.state || undefined,
+        postalCode: address.postalCode || defaultRes.data.postalCode || undefined,
+      });
+    }
+  } catch {
+    // Ignore background sync errors silently
+  }
+}
+
 // ─── Context value ────────────────────────────────────────────────────────────
 
 interface LocationContextValue extends LocationState {
   requestLocationPermission: () => Promise<void>;
+  refreshLocation: (force?: boolean) => Promise<void>;
   dismissMovedBanner: () => void;
   acceptMovedLocation: () => Promise<void>;
 }
@@ -145,6 +137,7 @@ export const LocationProvider = memo(function LocationProvider({
 }) {
   const [state, dispatch] = useReducer(reducer, INITIAL);
   const mountedRef = useRef(true);
+  const lastFetchTimeRef = useRef<number>(0);
   const user = useAuthStore((s) => s.user);
   const isLoading = useAuthStore((s) => s.isLoading);
 
@@ -160,6 +153,54 @@ export const LocationProvider = memo(function LocationProvider({
       dispatch({ type: 'CLEAR_LOCATION' });
     }
   }, [user, isLoading, state.isInitializing]);
+
+  // ── Core Automatic Refresh ────────────────────────────────────────────────
+  const refreshLocation = useCallback(async (force = false) => {
+    if (!mountedRef.current) return;
+    const now = Date.now();
+    // Throttle automatic refreshes to once every 15 seconds unless forced
+    if (!force && now - lastFetchTimeRef.current < 15000) {
+      return;
+    }
+    lastFetchTimeRef.current = now;
+
+    dispatch({ type: 'SET_FETCHING_GPS', isFetching: true });
+
+    try {
+      const perm = await checkLocationPermission();
+      if (!mountedRef.current) return;
+
+      if (perm !== 'granted') {
+        dispatch({ type: 'SET_FETCHING_GPS', isFetching: false });
+        return;
+      }
+
+      const coords = await getCurrentCoordinates();
+      if (!mountedRef.current) return;
+
+      const geo = await reverseGeocode(coords);
+      if (!mountedRef.current) return;
+
+      await persistLocation(coords, geo);
+      await saveRecentLocation(coords, geo);
+      const updatedRecents = await loadRecentLocations();
+      if (!mountedRef.current) return;
+
+      dispatch({
+        type: 'LOCATION_UPDATED',
+        coordinates: coords,
+        address: geo,
+        recents: updatedRecents,
+      });
+
+      // Background sync default address for authenticated users
+      syncBackendDefaultAddress(coords, geo);
+    } catch {
+      if (mountedRef.current) {
+        dispatch({ type: 'SET_FETCHING_GPS', isFetching: false });
+      }
+    }
+  }, []);
 
   // ── Boot sequence ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -180,105 +221,55 @@ export const LocationProvider = memo(function LocationProvider({
         recents,
       });
 
-      if (permission !== 'granted') return;
-
-      try {
-        dispatch({ type: 'FETCHING_GPS' });
-        const coords = await getCurrentCoordinates();
-        if (!mountedRef.current) return;
-
-        const geo = await reverseGeocode(coords);
-        if (!mountedRef.current) return;
-
-        if (persisted && isSignificantLocationChange(persisted.coordinates, coords)) {
-          dispatch({ type: 'GPS_MOVED', coordinates: coords, address: geo });
-        } else {
-          await persistLocation(coords, geo);
-          await saveRecentLocation(coords, geo);
-          const updatedRecents = await loadRecentLocations();
-          if (!mountedRef.current) return;
-          dispatch({
-            type: 'GPS_SILENT_UPDATE',
-            coordinates: coords,
-            address: geo,
-            recents: updatedRecents,
-          });
-        }
-      } catch {
-        if (mountedRef.current) dispatch({ type: 'FETCHING_GPS' });
+      if (permission === 'granted') {
+        // Automatically fetch and update live location immediately on launch
+        await refreshLocation(true);
       }
     })();
-  }, []);
+  }, [refreshLocation]);
+
+  // ── AppState Listener (Silent Auto-Update on Foreground) ───────────────────
+  useEffect(() => {
+    const handleAppStateChange = (nextAppState: AppStateStatus) => {
+      if (nextAppState === 'active') {
+        refreshLocation(false);
+      }
+    };
+    const subscription = AppState.addEventListener('change', handleAppStateChange);
+    return () => subscription.remove();
+  }, [refreshLocation]);
 
   // ── Mandatory Permission Prompt ──────────────────────────────────────────
   const requestLocationPermission = useCallback(async () => {
     try {
       const { status } = await ExpoLocation.requestForegroundPermissionsAsync();
       const perm: PermissionStatus = status === 'granted' ? 'granted' : 'denied';
+      if (!mountedRef.current) return;
       dispatch({ type: 'PERMISSION_UPDATED', permission: perm });
 
       if (perm === 'granted') {
-        dispatch({ type: 'FETCHING_GPS' });
-        const coords = await getCurrentCoordinates();
-        const geo = await reverseGeocode(coords);
-        await persistLocation(coords, geo);
-        await saveRecentLocation(coords, geo);
-        const recents = await loadRecentLocations();
-
-        if (mountedRef.current) {
-          dispatch({
-            type: 'GPS_SILENT_UPDATE',
-            coordinates: coords,
-            address: geo,
-            recents,
-          });
-        }
+        await refreshLocation(true);
       }
     } catch {
       // Permission request failed
     }
-  }, []);
+  }, [refreshLocation]);
 
-  const dismissMovedBanner = useCallback(() => {
-    dispatch({ type: 'DISMISS_MOVED' });
-  }, []);
-
+  // Backwards compatibility stubs
+  const dismissMovedBanner = useCallback(() => {}, []);
   const acceptMovedLocation = useCallback(async () => {
-    if (!state.pendingCoordinates || !state.pendingAddress) return;
-    const { pendingCoordinates: coords, pendingAddress: address } = state;
-    dispatch({ type: 'LOCATION_CONFIRMED', coordinates: coords, address });
-    try {
-      await persistLocation(coords, address);
-      await saveRecentLocation(coords, address);
-      const recents = await loadRecentLocations();
-      if (mountedRef.current) dispatch({ type: 'RECENTS_UPDATED', recents });
-
-      const authUser = useAuthStore.getState().user;
-      if (authUser?.id) {
-        const defaultRes = await addressService.getDefaultAddress();
-        if (defaultRes.ok && defaultRes.data) {
-          await addressService.updateAddress(defaultRes.data.id, {
-            latitude: coords.latitude,
-            longitude: coords.longitude,
-            city: address.city || defaultRes.data.city || undefined,
-            state: address.state || defaultRes.data.state || undefined,
-            postalCode: address.postalCode || defaultRes.data.postalCode || undefined,
-          });
-        }
-      }
-    } catch {
-      // Ignore background sync errors
-    }
-  }, [state.pendingCoordinates, state.pendingAddress]);
+    await refreshLocation(true);
+  }, [refreshLocation]);
 
   const value = useMemo<LocationContextValue>(
     () => ({
       ...state,
       requestLocationPermission,
+      refreshLocation,
       dismissMovedBanner,
       acceptMovedLocation,
     }),
-    [state, requestLocationPermission, dismissMovedBanner, acceptMovedLocation]
+    [state, requestLocationPermission, refreshLocation, dismissMovedBanner, acceptMovedLocation]
   );
 
   return <LocationContext.Provider value={value}>{children}</LocationContext.Provider>;
