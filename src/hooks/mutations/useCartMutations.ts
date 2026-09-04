@@ -328,26 +328,18 @@ export function useCartMutations() {
     },
   });
 
-  // CHECKOUT MUTATION
+  // CHECKOUT MUTATION (Strictly Server-Authoritative)
   const checkoutMutation = useMutation({
     mutationFn: async (payload: any) => {
-      if (isAuthenticated) {
-        const res = await cartService.checkout(payload);
-        if (res.ok && res.data) {
-          queryClient.setQueryData(cartQueryKey, null);
-          return res.data;
-        }
+      if (!isAuthenticated) {
+        throw new Error('Please sign in to complete your booking.');
+      }
+      const res = await cartService.checkout(payload);
+      if (!res.ok || !res.data) {
+        throw new Error(res.error || 'Failed to complete booking. Please try again.');
       }
       queryClient.setQueryData(cartQueryKey, null);
-      return {
-        message: 'Booking confirmed',
-        booking: {
-          id: `bk_${Date.now()}`,
-          userId: user?.id || 'guest',
-          items: [],
-          total: 0,
-        } as any,
-      };
+      return res.data;
     },
   });
 

@@ -67,6 +67,16 @@ export function setTokenRefreshHandler(handler: OnTokenRefreshHandler | null) {
   tokenRefreshHandler = handler;
 }
 
+type TokenGetter = () => string | null | undefined;
+let inMemoryTokenGetter: TokenGetter | null = null;
+
+/**
+ * Register an in-memory token getter (e.g. from Zustand store) to bypass disk reads on every request.
+ */
+export function setAuthTokenGetter(getter: TokenGetter | null) {
+  inMemoryTokenGetter = getter;
+}
+
 export async function apiFetch<T = any>(
   endpoint: string,
   options: {
@@ -83,11 +93,13 @@ export async function apiFetch<T = any>(
   const { method = 'GET', body, token, headers = {}, signal, timeoutMs = DEFAULT_TIMEOUT_MS, silent = false, _isRetry = false } = options;
 
   const url = `${API_BASE_URL.replace(/\/$/, '')}/${endpoint.replace(/^\//, '')}`;
+  const requestId = headers['x-request-id'] || `req_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 
   const requestHeaders: Record<string, string> = {
     Accept: 'application/json',
     'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
     Pragma: 'no-cache',
+    'x-request-id': requestId,
     ...headers,
   };
 
@@ -96,6 +108,9 @@ export async function apiFetch<T = any>(
   }
 
   let authToken = token;
+  if (!authToken && inMemoryTokenGetter) {
+    authToken = inMemoryTokenGetter() || null;
+  }
   if (!authToken) {
     authToken = await Storage.getItem('mubryx_access_token');
   }

@@ -49,14 +49,24 @@ function GlobalBackHandler() {
 
 function GlobalAppStateSync() {
   useEffect(() => {
+    // When real-time socket synchronizes, refresh active dynamic queries
+    const unsubscribeSync = socketManager.onSync(() => {
+      queryClient.invalidateQueries({ queryKey: ['cart'], refetchType: 'active' });
+      queryClient.invalidateQueries({ queryKey: ['bookings'], refetchType: 'active' });
+    });
+
     const sub = AppState.addEventListener('change', (nextAppState) => {
       if (nextAppState === 'active') {
-        console.log('[GlobalAppStateSync] Customer app resumed -> reconnecting socket & invalidating queries');
         socketManager.connect();
-        queryClient.invalidateQueries();
+        queryClient.invalidateQueries({ queryKey: ['cart'], refetchType: 'active' });
+        queryClient.invalidateQueries({ queryKey: ['bookings'], refetchType: 'active' });
       }
     });
-    return () => sub.remove();
+
+    return () => {
+      unsubscribeSync();
+      sub.remove();
+    };
   }, []);
   return null;
 }

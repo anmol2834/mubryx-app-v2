@@ -11,7 +11,7 @@ export function useAddressMutations() {
 
   const queryKey = isAuthenticated ? ['customer', 'addresses', user.id] : ['customer', 'addresses', 'guest'];
 
-  // CREATE ADDRESS
+  // CREATE ADDRESS (Optimistic with Automatic Rollback)
   const createAddressMutation = useMutation({
     mutationFn: async (payload: CreateAddressPayload) => {
       if (!isAuthenticated) {
@@ -31,20 +31,54 @@ export function useAddressMutations() {
       if (!res.ok || !res.data) throw res;
       return res.data;
     },
+    onMutate: async (payload: CreateAddressPayload) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previousAddresses = queryClient.getQueryData<SavedAddress[]>(queryKey) || [];
+
+      const optimisticAddr: SavedAddress = {
+        id: `optimistic_${Date.now()}`,
+        label: payload.label || 'Home',
+        completeAddress: payload.completeAddress,
+        landmark: payload.landmark,
+        city: payload.city,
+        state: payload.state,
+        postalCode: payload.postalCode,
+        latitude: payload.latitude,
+        longitude: payload.longitude,
+        isDefault: payload.isDefault ?? (previousAddresses.length === 0),
+      };
+
+      const filtered = previousAddresses.filter(
+        (a) => a.label.toLowerCase() !== optimisticAddr.label.toLowerCase(),
+      );
+      const updated = optimisticAddr.isDefault
+        ? filtered.map((a) => ({ ...a, isDefault: false }))
+        : filtered;
+
+      queryClient.setQueryData<SavedAddress[]>(queryKey, [...updated, optimisticAddr]);
+      return { previousAddresses };
+    },
+    onError: (_err, _variables, context) => {
+      if (context?.previousAddresses) {
+        queryClient.setQueryData(queryKey, context.previousAddresses);
+      }
+    },
     onSuccess: (newAddr) => {
       queryClient.setQueryData<SavedAddress[]>(queryKey, (old = []) => {
-        // Filter out existing address matching the same tag/label (tag replacement!)
-        const filteredOld = old.filter((a) => a.label.toLowerCase() !== newAddr.label.toLowerCase());
+        // Replace optimistic entry with real server record
+        const cleanOld = old.filter(
+          (a) => !a.id.startsWith('optimistic_') && a.label.toLowerCase() !== newAddr.label.toLowerCase(),
+        );
         const updated = newAddr.isDefault
-          ? filteredOld.map((a) => ({ ...a, isDefault: false }))
-          : filteredOld;
+          ? cleanOld.map((a) => ({ ...a, isDefault: false }))
+          : cleanOld;
         return [...updated, newAddr];
       });
       queryClient.invalidateQueries({ queryKey });
     },
   });
 
-  // UPDATE ADDRESS
+  // UPDATE ADDRESS (Optimistic with Automatic Rollback)
   const updateAddressMutation = useMutation({
     mutationFn: async ({ id, payload }: { id: string; payload: UpdateAddressPayload }) => {
       if (!isAuthenticated) {
@@ -63,6 +97,32 @@ export function useAddressMutations() {
       if (!res.ok || !res.data) throw res;
       return res.data;
     },
+    onMutate: async ({ id, payload }) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previousAddresses = queryClient.getQueryData<SavedAddress[]>(queryKey) || [];
+
+      queryClient.setQueryData<SavedAddress[]>(queryKey, (old = []) => {
+        return old.map((addr) => {
+          if (addr.id !== id) {
+            return payload.isDefault ? { ...addr, isDefault: false } : addr;
+          }
+          return {
+            ...addr,
+            ...payload,
+            label: payload.label ?? addr.label,
+            completeAddress: payload.completeAddress ?? addr.completeAddress,
+            isDefault: payload.isDefault ?? addr.isDefault,
+          };
+        });
+      });
+
+      return { previousAddresses };
+    },
+    onError: (_err, _variables, context) => {
+      if (context?.previousAddresses) {
+        queryClient.setQueryData(queryKey, context.previousAddresses);
+      }
+    },
     onSuccess: (updatedAddr) => {
       queryClient.setQueryData<SavedAddress[]>(queryKey, (old = []) => {
         return old.map((addr) => {
@@ -75,13 +135,28 @@ export function useAddressMutations() {
     },
   });
 
-  // DELETE ADDRESS
+  // DELETE ADDRESS (Optimistic with Automatic Rollback)
   const deleteAddressMutation = useMutation({
     mutationFn: async (id: string) => {
       if (!isAuthenticated) return { id, success: true };
       const res = await addressService.deleteAddress(id);
       if (!res.ok) throw res;
       return { id, success: true };
+    },
+    onMutate: async (id: string) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previousAddresses = queryClient.getQueryData<SavedAddress[]>(queryKey) || [];
+
+      queryClient.setQueryData<SavedAddress[]>(queryKey, (old = []) => {
+        return old.filter((a) => a.id !== id);
+      });
+
+      return { previousAddresses };
+    },
+    onError: (_err, _variables, context) => {
+      if (context?.previousAddresses) {
+        queryClient.setQueryData(queryKey, context.previousAddresses);
+      }
     },
     onSuccess: ({ id }) => {
       queryClient.setQueryData<SavedAddress[]>(queryKey, (old = []) => {
@@ -91,13 +166,31 @@ export function useAddressMutations() {
     },
   });
 
-  // SET DEFAULT ADDRESS
+  // SET DEFAULT ADDRESS (Optimistic with Automatic Rollback)
   const setDefaultAddressMutation = useMutation({
     mutationFn: async (id: string) => {
       if (!isAuthenticated) return id;
       const res = await addressService.setDefaultAddress(id);
       if (!res.ok) throw res;
       return id;
+    },
+    onMutate: async (id: string) => {
+      await queryClient.cancelQueries({ queryKey });
+      const previousAddresses = queryClient.getQueryData<SavedAddress[]>(queryKey) || [];
+
+      queryClient.setQueryData<SavedAddress[]>(queryKey, (old = []) => {
+        return old.map((a) => ({
+          ...a,
+          isDefault: a.id === id,
+        }));
+      });
+
+      return { previousAddresses };
+    },
+    onError: (_err, _variables, context) => {
+      if (context?.previousAddresses) {
+        queryClient.setQueryData(queryKey, context.previousAddresses);
+      }
     },
     onSuccess: (defaultId) => {
       queryClient.setQueryData<SavedAddress[]>(queryKey, (old = []) => {
