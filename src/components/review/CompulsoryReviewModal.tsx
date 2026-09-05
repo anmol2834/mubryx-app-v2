@@ -11,6 +11,7 @@ import {
   Dimensions,
   Platform,
   Clipboard,
+  Keyboard,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -134,6 +135,7 @@ export const CompulsoryReviewModal = memo(function CompulsoryReviewModal() {
   const handleSubmitReview = useCallback(async () => {
     if (!pendingBooking?.bookingId || !isValidToSubmit || isSubmitting) return;
 
+    Keyboard.dismiss();
     setIsSubmitting(true);
     setErrorMessage('');
 
@@ -194,7 +196,11 @@ export const CompulsoryReviewModal = memo(function CompulsoryReviewModal() {
             /* ─────────────────────────────────────────────────────────────
              * REVEALED HAPPY CODE STATE (After Successful Review Submission)
              * ───────────────────────────────────────────────────────────── */
-            <ScrollView contentContainerStyle={styles.happyCodeContainer} showsVerticalScrollIndicator={false}>
+            <ScrollView
+              style={{ width: '100%' }}
+              contentContainerStyle={styles.happyCodeContainer}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}>
               <View style={styles.successBadgeWrap}>
                 <CheckCircleIcon />
               </View>
@@ -214,7 +220,11 @@ export const CompulsoryReviewModal = memo(function CompulsoryReviewModal() {
                     </View>
                   ))}
                 </View>
-                <TouchableOpacity style={styles.copyBtn} onPress={handleCopyHappyCode} activeOpacity={0.85}>
+                <TouchableOpacity
+                  style={styles.copyBtn}
+                  onPress={handleCopyHappyCode}
+                  activeOpacity={0.85}
+                  hitSlop={{ top: 8, bottom: 8, left: 16, right: 16 }}>
                   <CopyIcon />
                   <Text style={styles.copyBtnText}>{copied ? 'Copied to Clipboard!' : 'Copy Happy Code'}</Text>
                 </TouchableOpacity>
@@ -226,7 +236,11 @@ export const CompulsoryReviewModal = memo(function CompulsoryReviewModal() {
                 </Text>
               </View>
 
-              <TouchableOpacity style={styles.doneBtn} onPress={handleDone} activeOpacity={0.85}>
+              <TouchableOpacity
+                style={styles.doneBtn}
+                onPress={handleDone}
+                activeOpacity={0.85}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
                 <Text style={styles.doneBtnText}>Done</Text>
               </TouchableOpacity>
             </ScrollView>
@@ -260,7 +274,7 @@ export const CompulsoryReviewModal = memo(function CompulsoryReviewModal() {
                 <View style={styles.section}>
                   <Text style={styles.sectionLabel}>SMART SUGGESTIONS (TAP TO AUTO-FILL)</Text>
                   <View style={styles.chipsWrap}>
-                    {suggestions.map((chip, idx) => {
+                    {suggestions.map((chip: string, idx: number) => {
                       const isSelected = selectedSuggestion === chip;
                       return (
                         <TouchableOpacity
@@ -477,6 +491,7 @@ const styles = StyleSheet.create({
 
   // ── Happy Code Revealed State Styles ──
   happyCodeContainer: {
+    width: '100%',
     paddingHorizontal: Spacing.screen,
     paddingTop: Spacing.md,
     paddingBottom: Spacing.xl,
@@ -568,14 +583,18 @@ const styles = StyleSheet.create({
   },
   doneBtn: {
     width: '100%',
+    alignSelf: 'stretch',
     backgroundColor: Brand.primary,
     paddingVertical: 16,
     borderRadius: Radius.xl,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   doneBtnText: {
     ...Typography.bodyMedium,
     color: Brand.white,
     fontWeight: '700',
+    textAlign: 'center',
+    width: '100%',
   },
 });

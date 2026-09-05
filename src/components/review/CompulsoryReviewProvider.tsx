@@ -23,10 +23,26 @@ export function CompulsoryReviewProvider({ children }: { children: React.ReactNo
       const res = await apiFetch<any[]>('/bookings?tab=upcoming', { method: 'GET' });
       if (res.ok && Array.isArray(res.data)) {
         const bookings = res.data;
+        const dismissedBookingIds = useCompulsoryReviewStore.getState().dismissedBookingIds;
+        const currentRevealed = useCompulsoryReviewStore.getState().revealedHappyCode;
+        const currentPending = useCompulsoryReviewStore.getState().pendingBooking;
+
         // Find booking in SERVICE_STARTED where technician has requested review (happyCode exists) but review is not yet submitted
-        const pendingBooking = bookings.find((b: any) => b.status === 'SERVICE_STARTED' && Boolean(b.happyCode) && !b.review);
+        const pendingBooking = bookings.find(
+          (b: any) =>
+            b.status === 'SERVICE_STARTED' &&
+            Boolean(b.happyCode) &&
+            !b.review &&
+            !b.isReviewed &&
+            !dismissedBookingIds.includes(b.id)
+        );
 
         if (pendingBooking) {
+          // If the user already has this booking open and happy code is revealed, don't reset
+          if (currentPending?.bookingId === pendingBooking.id && currentRevealed) {
+            return;
+          }
+
           console.log('[CompulsoryReviewProvider] Pending review booking detected:', pendingBooking.id);
           const techName = pendingBooking.technician?.fullName || pendingBooking.technician?.user?.name || 'Your Technician';
           const serviceTitle = pendingBooking.items?.[0]?.serviceTitleSnapshot || 'Service Request';

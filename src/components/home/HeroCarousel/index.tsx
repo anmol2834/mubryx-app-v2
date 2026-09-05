@@ -2,6 +2,7 @@ import { Brand, Radius, Shadow, Spacing } from '@/constants/brand';
 import { HERO_BANNERS } from '@/constants/homeData';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AppState,
   Dimensions,
   FlatList,
   Image,
@@ -98,11 +99,24 @@ export const HeroCarousel = memo(function HeroCarousel() {
   // ── Autoplay ───────────────────────────────────────────────────────────────
   const startTimer = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
+    if (COUNT <= 1) return;
+
     timerRef.current = setInterval(() => {
-      const next = loopIndexRef.current + 1;
-      loopIndexRef.current = next;
-      flatRef.current?.scrollToIndex({ index: next, animated: true });
-      setRealIndex(next % COUNT);
+      let current = loopIndexRef.current;
+      // If we are at or past the end of the middle segment, jump back to middle copy first
+      if (current >= COUNT * 2 - 1) {
+        const resetIndex = MID_OFFSET + (current % COUNT);
+        flatRef.current?.scrollToIndex({ index: resetIndex, animated: false });
+        current = resetIndex;
+        loopIndexRef.current = current;
+      }
+
+      const next = current + 1;
+      if (next < LOOP_DATA.length) {
+        loopIndexRef.current = next;
+        flatRef.current?.scrollToIndex({ index: next, animated: true });
+        setRealIndex(next % COUNT);
+      }
     }, 3500);
   }, []);
 
@@ -117,8 +131,20 @@ export const HeroCarousel = memo(function HeroCarousel() {
     // Start positioned at the first item of the middle copy (no animation)
     jumpTo(MID_OFFSET);
     startTimer();
-    return stopTimer;
-  }, []);
+
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        startTimer();
+      } else {
+        stopTimer();
+      }
+    });
+
+    return () => {
+      stopTimer();
+      subscription.remove();
+    };
+  }, [jumpTo, startTimer, stopTimer]);
 
   // ── Scroll handler: detect edge proximity and teleport ─────────────────────
   const onScroll = useCallback(
@@ -166,6 +192,12 @@ export const HeroCarousel = memo(function HeroCarousel() {
           offset: ITEM_W * index,
           index,
         })}
+        onScrollToIndexFailed={(info) => {
+          flatRef.current?.scrollToOffset({
+            offset: ITEM_W * info.index,
+            animated: false,
+          });
+        }}
         // Memory-optimized windowing for smooth Android image rendering
         windowSize={3}
         initialNumToRender={3}
