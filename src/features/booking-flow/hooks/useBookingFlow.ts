@@ -249,7 +249,7 @@ export function useBookingFlow(): UseBookingFlowReturn {
     if (!bookingId || activeSheet !== 'assigned') return;
 
     // If engineer details are already loaded, no extra fetch needed
-    if (bookingResult?.engineer?.phone) return;
+    if (bookingResult?.engineer?.name || bookingResult?.engineer?.phone) return;
 
     let isMounted = true;
 
@@ -318,13 +318,15 @@ export function useBookingFlow(): UseBookingFlowReturn {
 
     setActiveSheet('finding');
 
-    let backendResult: BookingResult | null = null;
     let backendDone = false;
-    let animationDone = false;
 
     const checkAndTransition = () => {
       if (cancelledRef.current) return;
-      if (backendDone && animationDone) {
+      if (backendDone) {
+        clearTimers();
+        setMatchingSteps((prev) => prev.map((s) => ({ ...s, status: 'done' })));
+        setMatchingProgress(1);
+        setMatchingMetrics(FINAL_METRICS);
         setActiveSheet('assigned');
       }
     };
@@ -332,7 +334,6 @@ export function useBookingFlow(): UseBookingFlowReturn {
     // 1. Kick off UI animation sequence
     runMatchingSequence(
       () => {
-        animationDone = true;
         checkAndTransition();
       },
       (errorMsg) => {
@@ -346,7 +347,6 @@ export function useBookingFlow(): UseBookingFlowReturn {
     createBooking(payload)
       .then((result) => {
         if (cancelledRef.current) return;
-        backendResult = result;
         backendDone = true;
         setBookingResult(result);
 

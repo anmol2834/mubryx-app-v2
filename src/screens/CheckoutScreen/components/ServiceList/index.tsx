@@ -1,7 +1,7 @@
 import { Brand, Radius, Spacing, Typography } from '@/constants/brand';
 import type { CartItem } from '@/types/cart';
-import { memo, useCallback } from 'react';
-import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { memo, useCallback } from 'react';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Polyline } from 'react-native-svg';
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
@@ -257,14 +257,14 @@ export const ServiceList = memo(function ServiceList({
       {items.length === 0 ? (
         <EmptyServices onBrowse={onBrowse} />
       ) : (
-        <FlatList
-          data={items}
-          renderItem={renderItem}
-          keyExtractor={keyExtractor}
-          ItemSeparatorComponent={Separator}
-          scrollEnabled={false}
-          removeClippedSubviews={false}
-        />
+        <View style={styles.listContainer}>
+          {items.map((item, index) => (
+            <React.Fragment key={item.id}>
+              {index > 0 && <Separator />}
+              <ServiceRow item={item} onRemove={onRemove} />
+            </React.Fragment>
+          ))}
+        </View>
       )}
     </View>
   );
@@ -302,5 +302,8 @@ const styles = StyleSheet.create({
     ...Typography.caption,
     color: Brand.primary,
     fontWeight: '700',
+  },
+  listContainer: {
+    width: '100%',
   },
 });
