@@ -6,6 +6,8 @@ import { customerNotificationService } from '@/services/notifications/customerNo
 import { useSafeLastNotificationResponse } from '@/services/notifications/safeNotifications';
 import { socketManager } from '@/lib/socket';
 
+import { applyBookingRealtimeUpdate } from '@/services/booking/bookingCacheReconciler';
+
 export function CustomerNotificationProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -25,13 +27,9 @@ export function CustomerNotificationProvider({ children }: { children: React.Rea
 
     console.log('[CustomerNotifications] User tapped notification:', { type, bookingId });
 
-    // Invalidate customer booking queries for fresh real-time state
     if (bookingId) {
-      queryClient.invalidateQueries({ queryKey: ['booking', bookingId] });
-      queryClient.invalidateQueries({ queryKey: ['booking'] });
+      applyBookingRealtimeUpdate(queryClient, rawData, 'NotificationTap');
     }
-    queryClient.invalidateQueries({ queryKey: ['bookings'] });
-    queryClient.invalidateQueries({ queryKey: ['activeBooking'] });
 
     if (type === 'REVIEW_REQUESTED' && bookingId) {
       const { useCompulsoryReviewStore } = require('@/store/compulsoryReviewStore');
@@ -74,15 +72,10 @@ export function CustomerNotificationProvider({ children }: { children: React.Rea
     const cleanupListeners = customerNotificationService.setupNotificationListeners({
       onNotificationReceived: (notification: any) => {
         const data = notification?.request?.content?.data;
-        const bookingId = data?.bookingId || data?.id;
-
         console.log('[CustomerNotifications] Foreground notification received:', data);
-
-        if (bookingId) {
-          queryClient.invalidateQueries({ queryKey: ['booking', String(bookingId)] });
+        if (data) {
+          applyBookingRealtimeUpdate(queryClient, data, 'ForegroundNotification');
         }
-        queryClient.invalidateQueries({ queryKey: ['bookings'] });
-        queryClient.invalidateQueries({ queryKey: ['activeBooking'] });
       },
       onNotificationResponse: (response: any) => {
         const identifier = response?.notification?.request?.identifier;
@@ -117,28 +110,10 @@ export function CustomerNotificationProvider({ children }: { children: React.Rea
     const socket = socketManager.connect();
     if (!socket) return;
 
-    const debounceTimerRef = { current: null as any };
-
     const onRealtimeBookingEvent = (envelope: any) => {
       const payload = envelope?.data || envelope;
-      const bookingId = String(payload?.bookingId || payload?.id || '').trim();
-      console.log('[CustomerNotificationProvider] Real-time booking event received:', {
-        event: envelope?.event,
-        bookingId,
-      });
-
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
-
-      debounceTimerRef.current = setTimeout(() => {
-        if (bookingId) {
-          queryClient.invalidateQueries({ queryKey: ['booking', bookingId] });
-        }
-        queryClient.invalidateQueries({ queryKey: ['booking'] });
-        queryClient.invalidateQueries({ queryKey: ['bookings'] });
-        queryClient.invalidateQueries({ queryKey: ['activeBooking'] });
-      }, 200);
+      // In-place server-state cache reconciliation: ZERO redundant REST fetches!
+      applyBookingRealtimeUpdate(queryClient, payload, 'CustomerNotificationProvider');
     };
 
     socket.on('booking:assigned', onRealtimeBookingEvent);
@@ -148,9 +123,6 @@ export function CustomerNotificationProvider({ children }: { children: React.Rea
     socket.on('booking:review_requested', onRealtimeBookingEvent);
 
     return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
       socket.off('booking:assigned', onRealtimeBookingEvent);
       socket.off('booking:status_changed', onRealtimeBookingEvent);
       socket.off('booking:completed', onRealtimeBookingEvent);

@@ -1,20 +1,10 @@
-/**
- * useTrackRouter — decides which Track view to show based on live booking count.
- *
- * Rules:
- *   0 bookings → view = 'empty'
- *   1 booking  → view = 'detail' (skip list, go straight to detail)
- *   2+ bookings → view = 'list'
- *
- * The hook is driven by `isActive` so data is only fetched when the Track tab
- * is visible — same pattern as useNotifications.
- */
-
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { CURRENT_USER_ID } from '../constants';
-import { getActiveBookings, getTrackingByBookingId } from '../services/trackingService';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useBookingsQuery } from '@/hooks/queries/useBookingsQuery';
+import { mapApiBookingToActiveBooking } from '../services/trackingService';
+import { isLiveBooking, sortBookingsByProgress } from '../utils';
 import { socketManager } from '@/lib/socket';
-import { isLiveBooking } from '../utils';
+import { applyBookingRealtimeUpdate } from '@/services/booking/bookingCacheReconciler';
 import type { ActiveBooking, TrackView } from '../types';
 
 export interface UseTrackRouterReturn {
@@ -30,110 +20,60 @@ export interface UseTrackRouterReturn {
 }
 
 export function useTrackRouter(isActive: boolean, targetBookingId?: string | null): UseTrackRouterReturn {
-  const [view, setView]       = useState<TrackView>({ kind: 'loading' });
-  const [bookings, setBookings] = useState<ActiveBooking[]>([]);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const cameFromList = useRef(false);
-  const hasLoaded    = useRef(false);
+  const queryClient = useQueryClient();
+  const [manualDetailId, setManualDetailId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setView((current) => (current.kind === 'detail' ? current : { kind: 'loading' }));
-    try {
-      const active = await getActiveBookings(CURRENT_USER_ID);
-      setBookings(active);
+  // Authoritative server-state for upcoming bookings cached by TanStack Query
+  const upcomingQuery = useBookingsQuery('upcoming');
 
-      if (targetBookingId) {
-        const found = active.find((b) => b.id === targetBookingId || b.bookingId === targetBookingId);
-        if (found) {
-          setView({ kind: 'detail', bookingId: targetBookingId });
-          cameFromList.current = false;
-        } else {
-          try {
-            const single = await getTrackingByBookingId(targetBookingId);
-            if (single) {
-              setBookings((prev) => [
-                single,
-                ...prev.filter((b) => b.id !== single.id && b.bookingId !== single.id),
-              ]);
-            }
-          } catch {
-            // ignore fallback
-          }
-          setView({ kind: 'detail', bookingId: targetBookingId });
-          cameFromList.current = false;
-        }
-        return;
-      }
+  const bookings = useMemo<ActiveBooking[]>(() => {
+    const rawList = upcomingQuery.data;
+    if (!rawList || !Array.isArray(rawList)) return [];
+    const active = rawList.map(mapApiBookingToActiveBooking).filter(isLiveBooking);
+    return sortBookingsByProgress(active);
+  }, [upcomingQuery.data]);
 
-      setView((current) => {
-        // If user is currently inspecting a detail view, keep them on detail view
-        if (current.kind === 'detail') {
-          return current;
-        }
-        if (active.length === 0) {
-          return { kind: 'empty' };
-        } else if (active.length === 1) {
-          return { kind: 'detail', bookingId: active[0].id };
-        } else {
-          return { kind: 'list' };
-        }
-      });
-    } catch {
-      setView((current) => (current.kind === 'detail' ? current : { kind: 'empty' }));
+  const view = useMemo<TrackView>(() => {
+    if (upcomingQuery.isLoading && bookings.length === 0) {
+      return { kind: 'loading' };
     }
-  }, [targetBookingId]);
 
-  const handleRefresh = useCallback(async () => {
-    setIsRefreshing(true);
-    try {
-      const active = await getActiveBookings(CURRENT_USER_ID);
-      setBookings(active);
-
-      setView((currentView) => {
-        // If user is currently inspecting a detail view, NEVER kick them back to list or empty
-        if (currentView.kind === 'detail') {
-          return currentView;
-        }
-        if (active.length === 0) {
-          return { kind: 'empty' };
-        } else if (active.length === 1) {
-          return { kind: 'detail', bookingId: active[0].id };
-        } else {
-          return { kind: 'list' };
-        }
-      });
-    } catch {
-      // Keep existing state on error
-    } finally {
-      setIsRefreshing(false);
+    const explicitId = targetBookingId || manualDetailId;
+    if (explicitId) {
+      return { kind: 'detail', bookingId: explicitId };
     }
+
+    if (bookings.length === 0) {
+      return { kind: 'empty' };
+    }
+    return { kind: 'list' };
+  }, [upcomingQuery.isLoading, bookings, targetBookingId, manualDetailId]);
+
+  const onRefresh = useCallback(async () => {
+    await upcomingQuery.refetch();
+  }, [upcomingQuery]);
+
+  const retry = useCallback(() => {
+    upcomingQuery.refetch();
+  }, [upcomingQuery]);
+
+  const openDetail = useCallback((bookingId: string) => {
+    setManualDetailId(bookingId);
   }, []);
 
-  // Load when tab becomes active or when targetBookingId changes
-  useEffect(() => {
-    if (targetBookingId) {
-      load();
-      return;
-    }
-    if (!isActive) return;
-    load();
-  }, [isActive, targetBookingId, load]);
+  const backFromDetail = useCallback(() => {
+    setManualDetailId(null);
+  }, []);
 
-  // Real-Time Socket event listener for active tracking updates
+  // ─── Real-Time Socket Synchronization ──────────────────────────────────────
   useEffect(() => {
     const socket = socketManager.connect();
     if (!socket) return;
 
-    const debounceTimerRef = { current: null as any };
-
-    const onRealtimeUpdate = () => {
-      console.log('[useTrackRouter] Live socket event received -> refreshing track state');
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
-      debounceTimerRef.current = setTimeout(() => {
-        handleRefresh();
-      }, 250);
+    const onRealtimeUpdate = (envelope: any) => {
+      const payload = envelope?.data || envelope;
+      // In-place server-state cache update: ZERO redundant REST fetches!
+      applyBookingRealtimeUpdate(queryClient, payload, 'useTrackRouter');
     };
 
     socket.on('booking:status_changed', onRealtimeUpdate);
@@ -143,42 +83,21 @@ export function useTrackRouter(isActive: boolean, targetBookingId?: string | nul
     socket.on('booking:completed', onRealtimeUpdate);
 
     return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
       socket.off('booking:status_changed', onRealtimeUpdate);
       socket.off('booking:assigned', onRealtimeUpdate);
       socket.off('booking:review_requested', onRealtimeUpdate);
       socket.off('booking:happy_code_generated', onRealtimeUpdate);
       socket.off('booking:completed', onRealtimeUpdate);
     };
-  }, [handleRefresh]);
+  }, [queryClient]);
 
-  const openDetail = useCallback((bookingId: string) => {
-    setView({ kind: 'detail', bookingId });
-  }, []);
-
-  const backFromDetail = useCallback(async () => {
-    try {
-      const active = await getActiveBookings(CURRENT_USER_ID);
-      setBookings(active);
-
-      if (active.length === 0) {
-        setView({ kind: 'empty' });
-      } else if (active.length === 1) {
-        setView({ kind: 'detail', bookingId: active[0].id });
-      } else {
-        setView({ kind: 'list' });
-      }
-    } catch {
-      setView({ kind: 'empty' });
-    }
-  }, []);
-
-  const retry = useCallback(() => {
-    hasLoaded.current = false;
-    load();
-  }, [load]);
-
-  return { view, bookings, isRefreshing, onRefresh: handleRefresh, openDetail, backFromDetail, retry };
+  return {
+    view,
+    bookings,
+    isRefreshing: upcomingQuery.isRefetching,
+    onRefresh,
+    openDetail,
+    backFromDetail,
+    retry,
+  };
 }

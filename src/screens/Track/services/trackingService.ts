@@ -50,20 +50,93 @@ export function mapApiBookingToActiveBooking(b: any): ActiveBooking {
   const isStarted = ['started', 'completed'].includes(currentStage);
   const isCompleted = currentStage === 'completed';
 
+  // Format scheduled date nicely matching "Today, 26 Jul 2026" or "Tomorrow, 27 Jul 2026" or "22 Jul 2026"
+  let formattedDate = b.scheduledDate || 'Today';
+  if (b.scheduledAt) {
+    try {
+      const d = new Date(b.scheduledAt);
+      const now = new Date();
+      const isToday =
+        d.getDate() === now.getDate() &&
+        d.getMonth() === now.getMonth() &&
+        d.getFullYear() === now.getFullYear();
+
+      const tomorrow = new Date(now);
+      tomorrow.setDate(now.getDate() + 1);
+      const isTomorrow =
+        d.getDate() === tomorrow.getDate() &&
+        d.getMonth() === tomorrow.getMonth() &&
+        d.getFullYear() === tomorrow.getFullYear();
+
+      const dayMonthYear = d.toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      });
+
+      if (isToday) {
+        formattedDate = `Today, ${dayMonthYear}`;
+      } else if (isTomorrow) {
+        formattedDate = `Tomorrow, ${dayMonthYear}`;
+      } else {
+        formattedDate = dayMonthYear;
+      }
+    } catch {
+      formattedDate = b.scheduledDate || 'Today';
+    }
+  }
+
+  // Format scheduled time slot
+  let formattedTime = b.scheduledSlot || b.slot || '';
+  if (!formattedTime && b.scheduledAt) {
+    try {
+      const start = new Date(b.scheduledAt);
+      const end = new Date(start.getTime() + 2 * 60 * 60 * 1000); // 2 hr window
+      const formatT = (date: Date) =>
+        date.toLocaleTimeString('en-US', {
+          hour: 'numeric',
+          minute: '2-digit',
+          hour12: true,
+        });
+      formattedTime = `${formatT(start)} - ${formatT(end)}`;
+    } catch {
+      formattedTime = '11:00 AM - 1:00 PM';
+    }
+  }
+  if (!formattedTime) {
+    formattedTime = '11:00 AM - 1:00 PM';
+  }
+
+  const rawBookingId = b.bookingId || b.id || b._id;
+  const bookingNumber =
+    b.bookingNumber ||
+    (rawBookingId
+      ? rawBookingId.startsWith('MBX')
+        ? rawBookingId
+        : `MBX-${String(rawBookingId).slice(-6).toUpperCase()}`
+      : 'MBX-784512');
+
+  const serviceImage = firstItem.serviceImage || b.serviceImage || firstItem.service?.image || null;
+  const categoryImage = firstItem.categoryImage || b.categoryImage || firstItem.service?.Category?.image || null;
+  const categorySlug = firstItem.categorySlug || b.categorySlug || firstItem.service?.Category?.slug || null;
+  const categoryName = firstItem.categoryName || b.categoryName || firstItem.service?.Category?.name || firstItem.category || b.category || null;
+
   return {
-    id: b.bookingId || b.id || b._id,
-    bookingId: b.bookingId || b.id || b._id,
+    id: rawBookingId,
+    bookingId: rawBookingId,
+    bookingNumber,
     serviceName: serviceTitle,
     serviceIcon: '🔧',
-    applianceName: firstItem.category || b.category || serviceTitle,
+    applianceName: categoryName || firstItem.category || b.category || serviceTitle,
+    serviceImage,
+    categoryImage,
+    categorySlug,
+    categoryName,
+    statusRaw: b.status,
     currentStage,
     eta: b.eta || (currentStage === 'journey' ? '15 mins' : currentStage === 'arrived' ? 'Arrived' : '30 mins'),
-    scheduledDate: b.scheduledAt
-      ? new Date(b.scheduledAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
-      : b.scheduledDate || 'Today',
-    scheduledTime: b.scheduledAt
-      ? new Date(b.scheduledAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })
-      : b.scheduledSlot || 'As scheduled',
+    scheduledDate: formattedDate,
+    scheduledTime: formattedTime,
     price: extractedPrice,
     paymentMethod: b.paymentMethod || 'Online',
     warranty: b.warranty || '30 Days Warranty',
@@ -73,12 +146,13 @@ export function mapApiBookingToActiveBooking(b: any): ActiveBooking {
       name: techName,
       avatarInitials: techName.slice(0, 2).toUpperCase(),
       avatarColor: '#1565C0',
-      rating: String(techObj?.rating || 4.9),
+      rating: techObj?.rating ? Number(techObj.rating).toFixed(1) : '4.8',
       experience: techObj?.experience || '5+ Yrs',
       isVerified: true,
       phone: techPhone,
       photo: techObj?.photo || techObj?.profilePhoto || null,
       profilePhoto: techObj?.profilePhoto || techObj?.photo || null,
+      completedJobs: techObj?.completedJobs || techObj?.completedBookingsCount || techObj?.jobsCount || techObj?.totalRatings || '320',
     } : null,
     address: b.serviceAddress?.completeAddress || b.address?.completeAddress || b.address?.address || 'Service Location',
     landmark: b.serviceAddress?.landmark || b.address?.landmark || '',

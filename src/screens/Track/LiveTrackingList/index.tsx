@@ -7,19 +7,20 @@ import { LiveBookingCard } from './components/LiveBookingCard';
 import { TrackEmptyState } from './components/TrackEmptyState';
 import { TrackListSkeleton } from './components/TrackListSkeleton';
 
+import { HeaderIllustration } from './components/HeaderIllustration';
+
 // ─── Header ───────────────────────────────────────────────────────────────────
 
-const ListHeader = memo(function ListHeader({ count }: { count: number }) {
+const ListHeader = memo(function ListHeader() {
   return (
     <View style={s.listHeader}>
       <View style={s.listHeaderText}>
-        <Text style={s.listTitle}>Live Services</Text>
-        <Text style={s.listSubtitle}>Track your ongoing bookings</Text>
+        <Text style={s.listTitle}>Track Your Services</Text>
+        <Text style={s.listSubtitle}>
+          Live updates and real-time tracking{'\n'}of your booked services.
+        </Text>
       </View>
-      <View style={s.countBadge}>
-        <View style={s.countDot} />
-        <Text style={s.countText}>{count} Active</Text>
-      </View>
+      <HeaderIllustration />
     </View>
   );
 });
@@ -94,14 +95,14 @@ export const LiveTrackingList = memo(function LiveTrackingList({
         data={bookings}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
-        ListHeaderComponent={<ListHeader count={bookings.length} />}
+        ListHeaderComponent={<ListHeader />}
         ListFooterComponent={<ListFooter />}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
         showsVerticalScrollIndicator={false}
         removeClippedSubviews={false}
-        initialNumToRender={4}
-        maxToRenderPerBatch={4}
-        windowSize={5}
+        initialNumToRender={5}
+        maxToRenderPerBatch={5}
+        windowSize={7}
         refreshControl={
           onRefresh ? (
             <RefreshControl
@@ -120,7 +121,7 @@ export const LiveTrackingList = memo(function LiveTrackingList({
 const s = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: Brand.offWhite,
+    backgroundColor: '#F8FAFC',
     ...Platform.select({
       android: { paddingTop: 0 },
     }),
@@ -129,45 +130,29 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: Spacing.screen,
-    paddingTop: Spacing.base,
-    paddingBottom: Spacing.lg,
-    backgroundColor: Brand.white,
+    paddingHorizontal: 14,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.base,
+    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: Brand.borderLight,
+    borderBottomColor: '#F1F5F9',
     marginBottom: Spacing.base,
   },
-  listHeaderText: { gap: 3 },
+  listHeaderText: {
+    flex: 1,
+    paddingRight: 8,
+    gap: 4,
+  },
   listTitle: {
     fontSize: 22,
-    fontWeight: '700' as const,
-    color: Brand.textPrimary,
+    fontWeight: '800' as const,
+    color: '#0F172A',
     letterSpacing: -0.4,
   },
   listSubtitle: {
-    ...Typography.small,
-    color: Brand.textMuted,
-  },
-  countBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: Brand.primarySoft,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    borderColor: Brand.primary + '30',
-  },
-  countDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: '#00C853',
-  },
-  countText: {
-    ...Typography.smallMedium,
-    color: Brand.primary,
-    fontWeight: '700' as const,
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: '#64748B',
+    fontWeight: '400' as const,
   },
 });

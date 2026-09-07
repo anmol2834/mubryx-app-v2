@@ -17,6 +17,7 @@ import { TrackBottomActions } from '../../TrackService/components/TrackActions';
 import { TrackHeader } from '../../TrackService/components/TrackHeader';
 import { TrackTimeline } from '../../TrackService/components/TrackTimeline';
 
+import { useQueryClient } from '@tanstack/react-query';
 import { bookingService } from '@/services/bookingService';
 import { useTrackDetail } from '../hooks/useTrackDetail';
 import type { ActiveBooking } from '../types';
@@ -56,6 +57,7 @@ export const TrackDetails = memo(function TrackDetails({
   onBack = () => {},
 }: Props) {
   const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
   const { booking, isLoading, isRefreshing, hasError, onRefresh, retry } = useTrackDetail(bookingId, prefetchedBooking);
 
   const handleLiveLocation = useCallback(() => {
@@ -73,11 +75,17 @@ export const TrackDetails = memo(function TrackDetails({
 
     const targetBookingId = booking?.id || booking?.bookingId || bookingId;
     if (targetBookingId) {
+      // Check in-memory query cache first to avoid redundant network call
+      const cached = queryClient.getQueryData<any>(['booking', targetBookingId]);
+      const tech = cached?.technician || cached?.engineer;
+      const cachedPhone = tech?.phone || tech?.user?.phone;
+      if (cachedPhone) return String(cachedPhone);
+
       try {
         const res = await bookingService.getBookingById(targetBookingId);
         if (res.ok && res.data) {
-          const tech = (res.data as any).technician || (res.data as any).engineer;
-          const fetchedPhone = tech?.phone || tech?.user?.phone;
+          const fetchedTech = (res.data as any).technician || (res.data as any).engineer;
+          const fetchedPhone = fetchedTech?.phone || fetchedTech?.user?.phone;
           if (fetchedPhone) return String(fetchedPhone);
         }
       } catch {
@@ -85,7 +93,7 @@ export const TrackDetails = memo(function TrackDetails({
       }
     }
     return null;
-  }, [booking, bookingId]);
+  }, [booking, bookingId, queryClient]);
 
   const handleCall = useCallback(async () => {
     const rawPhone = await getPhone();
@@ -141,7 +149,16 @@ export const TrackDetails = memo(function TrackDetails({
       <StatusBar barStyle="dark-content" backgroundColor={Brand.white} translucent={false} />
 
       <TrackHeader
-        bookingId={isLoading ? '...' : (booking?.bookingId ?? bookingId)}
+        bookingId={
+          isLoading
+            ? '...'
+            : (booking?.bookingNumber ||
+               (booking?.bookingId && booking.bookingId.startsWith('MBX')
+                 ? booking.bookingId
+                 : (bookingId.startsWith('MBX')
+                     ? bookingId
+                     : `MBX-${String(booking?.id || bookingId).slice(-6).toUpperCase()}`)))
+        }
         onBack={onBack}
       />
 

@@ -18,6 +18,13 @@ interface Props {
 }
 
 export const TrackHeader = memo(function TrackHeader({ bookingId, onBack }: Props) {
+  const displayId =
+    bookingId && bookingId !== '...'
+      ? bookingId.startsWith('MBX') || bookingId.startsWith('#MBX')
+        ? bookingId
+        : `MBX-${bookingId.slice(-6).toUpperCase()}`
+      : bookingId;
+
   return (
     <View style={s.container}>
       <Pressable style={s.backBtn} onPress={onBack} hitSlop={12}
@@ -26,7 +33,7 @@ export const TrackHeader = memo(function TrackHeader({ bookingId, onBack }: Prop
       </Pressable>
       <View style={s.center}>
         <Text style={s.title}>Track Service</Text>
-        <Text style={s.bookingId}>{bookingId}</Text>
+        <Text style={s.bookingId}>{displayId}</Text>
       </View>
       <View style={s.placeholder} />
     </View>

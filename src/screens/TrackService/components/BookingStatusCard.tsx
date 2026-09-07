@@ -25,13 +25,6 @@ function ClockMetaIcon() {
   );
 }
 
-function RupeeIcon() {
-  return (
-    <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
-      <Path d="M6 3h12M6 8h12M6 13l6 8M6 8c0 3.314 2.686 5 6 5s6-1.686 6-5" stroke="rgba(255,255,255,0.75)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
 
 // Service type icon — rendered inside the gradient card top-left
 function ServiceTypeIcon({ serviceIcon }: { serviceIcon: string }) {
@@ -129,11 +122,6 @@ export const BookingStatusCard = memo(function BookingStatusCard({ booking }: Pr
           <View style={s.metaItem}>
             <ClockMetaIcon />
             <Text style={s.metaValue}>{booking.scheduledTime}</Text>
-          </View>
-          <View style={s.metaDivider} />
-          <View style={s.metaItem}>
-            <RupeeIcon />
-            <Text style={s.metaValue}>₹{booking.price}</Text>
           </View>
         </View>
         {/* OTP / Happy Code Display */}

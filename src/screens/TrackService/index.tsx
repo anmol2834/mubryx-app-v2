@@ -118,7 +118,7 @@ export const TrackServiceScreen = memo(function TrackServiceScreen({
     <View style={[s.root, { paddingTop: insets.top }]}>
       <StatusBar barStyle="dark-content" backgroundColor={Brand.white} translucent={false} />
 
-      <TrackHeader bookingId={booking.bookingId} onBack={onBack} />
+      <TrackHeader bookingId={booking.bookingNumber || booking.bookingId} onBack={onBack} />
 
       <ScrollView
         style={s.scroll}

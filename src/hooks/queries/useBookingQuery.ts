@@ -19,8 +19,10 @@ export function useBookingQuery(bookingId: string | null | undefined) {
       return res.data;
     },
     enabled: isAuthenticated && !!bookingId,
-    staleTime: 30 * 1000,
-    gcTime: 5 * 60 * 1000,
-    refetchOnMount: true,
+    staleTime: 5 * 60 * 1000, // 5 minutes fresh
+    gcTime: 30 * 60 * 1000, // 30 minutes retention
+    refetchOnMount: false, // Use cache if within stale duration
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 }

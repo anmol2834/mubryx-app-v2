@@ -58,6 +58,13 @@ interface Props {
 }
 
 export const UpcomingBookingCard = memo(function UpcomingBookingCard({ booking, onTrack }: Props) {
+  const displayBookingId = booking
+    ? booking.bookingNumber ||
+      (booking.bookingId && (booking.bookingId.startsWith('MBX') || booking.bookingId.startsWith('#MBX'))
+        ? booking.bookingId
+        : `MBX-${booking.bookingId.slice(-6).toUpperCase()}`)
+    : '';
+
   return (
     <View style={s.container}>
       <View style={s.header}>
@@ -86,7 +93,7 @@ export const UpcomingBookingCard = memo(function UpcomingBookingCard({ booking, 
             </View>
             <View style={s.bookingIdWrap}>
               <Text style={s.bookingIdLabel}>Booking ID</Text>
-              <Text style={s.bookingId}>{booking.bookingId}</Text>
+              <Text style={s.bookingId}>{displayBookingId}</Text>
             </View>
           </View>
 

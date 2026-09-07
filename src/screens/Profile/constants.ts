@@ -63,14 +63,21 @@ export interface Engineer {
   phone: string;
   photo?: string | null;
   profilePhoto?: string | null;
+  completedJobs?: number | string;
 }
 
 export interface ActiveBooking {
   id: string;
   bookingId: string;
+  bookingNumber?: string;
   serviceName: string;
   serviceIcon: string;
   applianceName: string;
+  serviceImage?: string | null;
+  categoryImage?: string | null;
+  categorySlug?: string | null;
+  categoryName?: string | null;
+  statusRaw?: string;
   currentStage: TrackStageId;
   eta: string;
   scheduledDate: string;

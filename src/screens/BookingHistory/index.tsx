@@ -30,6 +30,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useBookingsQuery } from '@/hooks/queries/useBookingsQuery';
 import { mapBookingToCompleted, mapBookingToUpcoming } from './mapper';
+import { applyBookingRealtimeUpdate } from '@/services/booking/bookingCacheReconciler';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -100,17 +101,19 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
   const completedQuery = useBookingsQuery('completed');
 
   const handleRefresh = useCallback(() => {
-    queryClient.invalidateQueries({ queryKey: ['bookings'] });
-  }, [queryClient]);
+    upcomingQuery.refetch();
+    completedQuery.refetch();
+  }, [upcomingQuery, completedQuery]);
 
   // Real-time socket sync for instant status changes & completed tab movement
   useEffect(() => {
     const socket = socketManager.connect();
     if (!socket) return;
 
-    const onStatusUpdate = () => {
-      console.log('[BookingHistory] Socket status update received -> refetching bookings');
-      handleRefresh();
+    const onStatusUpdate = (envelope: any) => {
+      const payload = envelope?.data || envelope;
+      // In-place server-state cache reconciliation: ZERO redundant REST refetches!
+      applyBookingRealtimeUpdate(queryClient, payload, 'BookingHistory');
     };
 
     socket.on('booking:assigned', onStatusUpdate);
@@ -124,7 +127,7 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
       socket.off('booking:review_submitted', onStatusUpdate);
       socket.off('booking:completed', onStatusUpdate);
     };
-  }, [handleRefresh]);
+  }, [queryClient]);
 
   const isLoading = upcomingQuery.isLoading || completedQuery.isLoading;
   const isError = upcomingQuery.isError || completedQuery.isError;
