@@ -68,6 +68,9 @@ export function getCategoryAssetSource(
   if (term.includes('plumb') || term.includes('pipe') || term.includes('tap')) {
     return require('@/assets/images/Plumbing-Services.webp');
   }
+  if (term.includes('clean') || term.includes('sanitize') || term.includes('maid')) {
+    return { uri: 'https://res.cloudinary.com/dxkjxauun/image/upload/v1788862655/ChatGPT_Image_Sep_8_2026_03_45_16_PM_ki3kfr.png' };
+  }
 
   return DEFAULT_PLACEHOLDER;
 }

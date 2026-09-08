@@ -3,7 +3,7 @@ import { useCategoriesQuery } from '@/hooks/queries/useCategoriesQuery';
 import { useRouter } from 'expo-router';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { SvgXml } from 'react-native-svg';
+import { CategoryIcon } from '@/components/common/CategoryIcon';
 import { QuickServicesSkeleton } from '../Skeletons/HomeServiceSkeleton';
 
 const ServiceCard = memo(function ServiceCard({
@@ -23,7 +23,7 @@ const ServiceCard = memo(function ServiceCard({
         android_ripple={{ color: 'rgba(0, 82, 204, 0.08)', foreground: true }}
         accessibilityLabel={item.title}>
         <View style={[styles.iconContainer, { backgroundColor: item.iconBg }]}>
-          <SvgXml xml={item.svgType} width="24" height="24" color={item.iconColor} />
+          <CategoryIcon icon={item.svgType} slug={item.slug} size={24} color={item.iconColor} />
         </View>
         <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
       </Pressable>
