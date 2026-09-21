@@ -107,6 +107,27 @@ export const CategoryIcon = memo(function CategoryIcon({
         </Svg>
       );
 
+    case 'bedroom-cleaning':
+    case 'bedroom':
+      return (
+        <Svg {...s}>
+          <Path d="M2 4v16" />
+          <Path d="M2 8h18a2 2 0 0 1 2 2v10" />
+          <Path d="M2 17h20" />
+          <Path d="M6 8v9" />
+        </Svg>
+      );
+
+    case 'living-room-cleaning':
+    case 'living-room':
+      return (
+        <Svg {...s}>
+          <Path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+          <Polyline points="9 22 9 12 15 12 15 22" />
+        </Svg>
+      );
+
+    case 'mattress-bed-cleaning':
     case 'mattress-cleaning':
     case 'mattress':
     case 'bed':
@@ -116,6 +137,24 @@ export const CategoryIcon = memo(function CategoryIcon({
           <Path d="M2 8h18a2 2 0 0 1 2 2v10" />
           <Path d="M2 17h20" />
           <Path d="M6 8v9" />
+        </Svg>
+      );
+
+    case 'curtain-cleaning':
+    case 'curtain':
+      return (
+        <Svg {...s}>
+          <Path d="M4 4h16M4 4v16M20 4v16M9 4c0 6-3 10-5 12M15 4c0 6 3 10 5 12" />
+        </Svg>
+      );
+
+    case 'furniture-cleaning':
+    case 'furniture':
+      return (
+        <Svg {...s}>
+          <Path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3" />
+          <Path d="M2 11a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5z" />
+          <Path d="M4 18v2M20 18v2" />
         </Svg>
       );
 
@@ -129,6 +168,7 @@ export const CategoryIcon = memo(function CategoryIcon({
         </Svg>
       );
 
+    case 'window-glass-cleaning':
     case 'window-cleaning':
     case 'window':
     case 'glass':
@@ -139,6 +179,7 @@ export const CategoryIcon = memo(function CategoryIcon({
         </Svg>
       );
 
+    case 'floor-tile-cleaning':
     case 'floor-cleaning':
     case 'floor':
     case 'tile':
@@ -148,6 +189,26 @@ export const CategoryIcon = memo(function CategoryIcon({
           <Rect x="13" y="3" width="8" height="8" rx="1" />
           <Rect x="3" y="13" width="8" height="8" rx="1" />
           <Rect x="13" y="13" width="8" height="8" rx="1" />
+        </Svg>
+      );
+
+    case 'balcony-outdoor-cleaning':
+    case 'balcony-cleaning':
+    case 'balcony':
+    case 'outdoor':
+      return (
+        <Svg {...s}>
+          <Path d="M3 12h18M3 18h18M5 12v8M19 12v8M12 12v8M8 6h8" />
+        </Svg>
+      );
+
+    case 'water-tank-cleaning':
+    case 'watertank-cleaning':
+    case 'watertank':
+    case 'water-tank':
+      return (
+        <Svg {...s}>
+          <Path d="M6 9a6 6 0 0 1 12 0v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V9zM6 14h12M12 3v3" />
         </Svg>
       );
 
@@ -163,11 +224,51 @@ export const CategoryIcon = memo(function CategoryIcon({
 
     case 'commercial-cleaning':
     case 'commercial':
-    case 'retail':
       return (
         <Svg {...s}>
           <Path d="M3 3h18v18H3z" />
           <Path d="M9 3v18M14 9h4M14 15h4" />
+        </Svg>
+      );
+
+    case 'retail-showroom-cleaning':
+    case 'showroom-cleaning':
+    case 'showroom':
+    case 'retail':
+      return (
+        <Svg {...s}>
+          <Path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+          <Rect x="8" y="13" width="8" height="8" rx="1" />
+        </Svg>
+      );
+
+    case 'restaurant-cafe-cleaning':
+    case 'restaurant-cleaning':
+    case 'restaurant':
+    case 'cafe':
+      return (
+        <Svg {...s}>
+          <Path d="M18 8h1a4 4 0 0 1 0 8h-1M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8zM6 1v3M10 1v3M14 1v3" />
+        </Svg>
+      );
+
+    case 'industrial-warehouse-cleaning':
+    case 'warehouse-cleaning':
+    case 'warehouse':
+    case 'industrial':
+      return (
+        <Svg {...s}>
+          <Path d="M3 21V9l9-5 9 5v12H3zM9 21v-7h6v7" />
+        </Svg>
+      );
+
+    case 'event-venue-cleaning':
+    case 'event-cleaning':
+    case 'event':
+    case 'venue':
+      return (
+        <Svg {...s}>
+          <Path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z" />
         </Svg>
       );
 

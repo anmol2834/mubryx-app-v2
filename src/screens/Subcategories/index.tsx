@@ -120,7 +120,6 @@ export function SubcategoriesScreen() {
           s.includes('sofa') ||
           s.includes('kitchen') ||
           s.includes('bathroom') ||
-          s.includes('mattress') ||
           s.includes('carpet') ||
           s.includes('bedroom') ||
           s.includes('living')
