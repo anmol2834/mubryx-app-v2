@@ -1,4 +1,6 @@
-const API_BASE = process.env.EXPO_PUBLIC_API_URL ? process.env.EXPO_PUBLIC_API_URL.replace('/v1', '') : 'http://10.0.2.2:3000';
+const RAW_API = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
+// Strip /api/v1 or /v1 suffix to obtain root server origin (e.g., http://10.111.209.103:3000)
+const SERVER_ORIGIN = RAW_API.replace(/\/api\/v1\/?$/, '').replace(/\/v1\/?$/, '').replace(/\/$/, '');
 
 const WEBP_FALLBACKS: Record<string, string> = {
   'ac-service.webp': 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?q=80&w=800&auto=format&fit=crop',
@@ -32,5 +34,5 @@ export function getImageUrl(imagePath?: string | null, fallback = 'https://image
 
   // Handle leading slashes for relative backend asset paths
   const relativePath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
-  return `${API_BASE}${relativePath}`;
+  return `${SERVER_ORIGIN}${relativePath}`;
 }

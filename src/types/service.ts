@@ -4,6 +4,7 @@ import { ServiceReviewApiDto, ServiceReviewModel } from './review';
 export interface ServiceApiDto {
   id: string;
   categoryId: string;
+  subCategoryId?: string | null;
   title: string;
   description: string;
   price: number;
@@ -22,12 +23,19 @@ export interface ServiceApiDto {
   iconBg?: string;
   svgType?: string;
   category?: CategoryApiDto;
+  subCategory?: {
+    id: string;
+    name: string;
+    slug: string;
+    image?: string;
+  } | null;
   reviews?: ServiceReviewApiDto[];
 }
 
 export interface ServiceModel {
   id: string;
   categoryId: string;
+  subCategoryId?: string | null;
   title: string;
   description: string;
   price: number;
@@ -46,5 +54,11 @@ export interface ServiceModel {
   iconBg: string;
   svgType: string;
   category?: CategoryModel;
+  subCategory?: {
+    id: string;
+    name: string;
+    slug: string;
+    image?: string;
+  } | null;
   reviews?: ServiceReviewModel[];
 }

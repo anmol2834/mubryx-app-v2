@@ -74,6 +74,112 @@ export const CategoryIcon = memo(function CategoryIcon({
         </Svg>
       );
 
+    case 'sofa-cleaning':
+    case 'sofa':
+    case 'couch':
+      return (
+        <Svg {...s}>
+          <Path d="M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3" />
+          <Path d="M2 11a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5z" />
+          <Path d="M4 18v2M20 18v2" />
+        </Svg>
+      );
+
+    case 'kitchen-cleaning':
+    case 'kitchen':
+    case 'chimney':
+      return (
+        <Svg {...s}>
+          <Rect x="3" y="3" width="18" height="18" rx="2" />
+          <Circle cx="8.5" cy="8.5" r="1.5" />
+          <Circle cx="15.5" cy="8.5" r="1.5" />
+          <Path d="M3 14h18" />
+        </Svg>
+      );
+
+    case 'bathroom-cleaning':
+    case 'bathroom':
+    case 'toilet':
+      return (
+        <Svg {...s}>
+          <Path d="M7 12h10a4 4 0 0 1 4 4v2H3v-2a4 4 0 0 1 4-4z" />
+          <Path d="M12 4v8M9 4h6" />
+        </Svg>
+      );
+
+    case 'mattress-cleaning':
+    case 'mattress':
+    case 'bed':
+      return (
+        <Svg {...s}>
+          <Path d="M2 4v16" />
+          <Path d="M2 8h18a2 2 0 0 1 2 2v10" />
+          <Path d="M2 17h20" />
+          <Path d="M6 8v9" />
+        </Svg>
+      );
+
+    case 'carpet-cleaning':
+    case 'carpet':
+    case 'rug':
+      return (
+        <Svg {...s}>
+          <Rect x="4" y="4" width="16" height="16" rx="2" />
+          <Path d="M4 9h16M4 15h16M9 4v16M15 4v16" />
+        </Svg>
+      );
+
+    case 'window-cleaning':
+    case 'window':
+    case 'glass':
+      return (
+        <Svg {...s}>
+          <Rect x="3" y="3" width="18" height="18" rx="2" />
+          <Path d="M3 12h18M12 3v18" />
+        </Svg>
+      );
+
+    case 'floor-cleaning':
+    case 'floor':
+    case 'tile':
+      return (
+        <Svg {...s}>
+          <Rect x="3" y="3" width="8" height="8" rx="1" />
+          <Rect x="13" y="3" width="8" height="8" rx="1" />
+          <Rect x="3" y="13" width="8" height="8" rx="1" />
+          <Rect x="13" y="13" width="8" height="8" rx="1" />
+        </Svg>
+      );
+
+    case 'full-home-cleaning':
+    case 'home-cleaning':
+    case 'full-home':
+      return (
+        <Svg {...s}>
+          <Path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+          <Polyline points="9 22 9 12 15 12 15 22" />
+        </Svg>
+      );
+
+    case 'commercial-cleaning':
+    case 'commercial':
+    case 'retail':
+      return (
+        <Svg {...s}>
+          <Path d="M3 3h18v18H3z" />
+          <Path d="M9 3v18M14 9h4M14 15h4" />
+        </Svg>
+      );
+
+    case 'office-cleaning':
+    case 'office':
+      return (
+        <Svg {...s}>
+          <Rect x="4" y="2" width="16" height="20" rx="2" />
+          <Path d="M9 6h.01M15 6h.01M9 10h.01M15 10h.01M9 14h.01M15 14h.01M10 22v-4h4v4" />
+        </Svg>
+      );
+
     case 'washing-machine':
     case 'washing':
       return (

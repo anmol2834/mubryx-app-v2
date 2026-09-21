@@ -5,12 +5,12 @@ import {
   AppState,
   Dimensions,
   FlatList,
-  Image,
   NativeScrollEvent,
   NativeSyntheticEvent,
   StyleSheet,
   View,
 } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 const { width: SCREEN_W } = Dimensions.get('window');
@@ -41,11 +41,12 @@ const HeroBannerItem = memo(function HeroBannerItem({ item }: { item: BannerItem
   return (
     <View style={styles.bannerCard}>
       <View style={styles.bannerClip}>
-        <Image
+        <ExpoImage
           source={item.image}
           style={styles.image}
-          resizeMode="cover"
-          fadeDuration={0}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          transition={150}
           accessibilityIgnoresInvertColors
         />
       </View>

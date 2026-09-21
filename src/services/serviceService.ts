@@ -3,6 +3,9 @@ import { ServiceApiDto } from '@/types/service';
 
 export interface GetServicesParams {
   categoryId?: string;
+  categorySlug?: string;
+  subCategoryId?: string;
+  subCategorySlug?: string;
   search?: string;
   page?: number;
   limit?: number;
@@ -23,14 +26,23 @@ export interface PaginatedServiceResponse {
 
 export const serviceService = {
   /**
-   * Fetch services with optional categoryId filter, search query, and pagination parameters
+   * Fetch services with optional category, subcategory filters, search query, and pagination parameters
    */
   async getServices(params: GetServicesParams = {}): Promise<ApiResponse<PaginatedServiceResponse>> {
-    const { categoryId, search, page, limit, isPopular, signal } = params;
+    const { categoryId, categorySlug, subCategoryId, subCategorySlug, search, page, limit, isPopular, signal } = params;
     const searchParams = new URLSearchParams();
 
     if (categoryId) {
       searchParams.append('categoryId', categoryId);
+    }
+    if (categorySlug) {
+      searchParams.append('categorySlug', categorySlug);
+    }
+    if (subCategoryId) {
+      searchParams.append('subCategoryId', subCategoryId);
+    }
+    if (subCategorySlug) {
+      searchParams.append('subCategorySlug', subCategorySlug);
     }
     if (search) {
       searchParams.append('search', search);

@@ -3,7 +3,8 @@ import { useCategoriesQuery } from '@/hooks/queries/useCategoriesQuery';
 import { getCategoryAssetSource } from '@/utils/categoryImages';
 import { useRouter } from 'expo-router';
 import { memo, useCallback, useMemo, useRef, useEffect, useState } from 'react';
-import { Dimensions, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Dimensions, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { BrowseApplianceSkeleton } from '../Skeletons/HomeServiceSkeleton';
 
 const { width: SCREEN_W } = Dimensions.get('window');
@@ -34,7 +35,13 @@ const ApplianceCard = memo(function ApplianceCard({
           android_ripple={{ color: 'rgba(0, 82, 204, 0.08)', foreground: true }}
           accessibilityLabel={`${item.name} service`}>
           <View style={[styles.imageArea, { backgroundColor: item.bgColor }]}>
-            <Image source={imageSource} style={styles.image} resizeMode="cover" />
+            <ExpoImage
+              source={imageSource}
+              style={styles.image}
+              contentFit="cover"
+              cachePolicy="disk"
+              transition={150}
+            />
           </View>
           <View style={styles.info}>
             <Text style={styles.name} numberOfLines={1}>{item.name}</Text>

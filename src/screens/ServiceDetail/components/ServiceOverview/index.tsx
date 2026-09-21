@@ -2,25 +2,37 @@
 
 import { Brand, Radius, Spacing } from '@/constants/brand';
 import { ServiceDetailData } from '@/constants/serviceDetail';
-import { memo } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { getCategoryAssetSource } from '@/utils/categoryImages';
+import { Image } from 'expo-image';
+import { memo, useMemo } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+const DEFAULT_PLACEHOLDER = require('@/assets/images/service-placeholder.png');
 
 interface ServiceOverviewProps {
   data: ServiceDetailData;
 }
 
 export const ServiceOverview = memo(function ServiceOverview({ data }: ServiceOverviewProps) {
+  const imageSource = useMemo(
+    () => getCategoryAssetSource(data.image, null, data.title),
+    [data.image, data.title]
+  );
+
   return (
     <View style={styles.wrapper}>
       <View style={styles.content}>
         <Text style={styles.title}>{data.title}</Text>
         <Text style={styles.description} numberOfLines={3}>{data.description}</Text>
       </View>
-      <View style={[styles.imageBox, { backgroundColor: data.bgColor }]}>
+      <View style={[styles.imageBox, { backgroundColor: data.bgColor || '#EEF6FF' }]}>
         <Image 
-          source={typeof data.image === 'string' ? { uri: data.image } : data.image} 
+          source={imageSource} 
+          placeholder={DEFAULT_PLACEHOLDER}
+          contentFit="cover"
+          transition={150}
+          cachePolicy="disk"
           style={styles.image} 
-          resizeMode="cover" 
         />
       </View>
     </View>

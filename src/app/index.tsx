@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 
 import { BrowseAppliance } from '@/components/home/BrowseAppliance';
+import { CleaningServices } from '@/components/home/CleaningServices';
 import { HomeHeader } from '@/components/home/Header';
 import { HeroCarousel } from '@/components/home/HeroCarousel';
 import { SpecialOffers } from '@/components/home/Offers';
@@ -42,16 +43,28 @@ export default function HomeScreen() {
   const [activeTab, setActiveTab] = useState<TabName>(() => params.tab || 'home');
   const [notifVisible, setNotifVisible] = useState(false);
   const [targetTrackBookingId, setTargetTrackBookingId] = useState<string | null>(() => params.bookingId || null);
+  const [visitedTabs, setVisitedTabs] = useState<Set<string>>(() => new Set(['home', params.tab || 'home']));
+  const [hasOpenedNotifs, setHasOpenedNotifs] = useState(false);
+
+  const markTabVisited = useCallback((tab: TabName) => {
+    setVisitedTabs((prev) => {
+      if (prev.has(tab)) return prev;
+      const next = new Set(prev);
+      next.add(tab);
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     if (params.tab) {
       setActiveTab(params.tab);
+      markTabVisited(params.tab);
       setNotifVisible(false);
     }
     if (params.bookingId) {
       setTargetTrackBookingId(params.bookingId);
     }
-  }, [params.tab, params.bookingId]);
+  }, [params.tab, params.bookingId, markTabVisited]);
 
   const { isRefetching: isCatRefetching, refetch: refetchCategories } = useCategoriesQuery();
   const { isRefetching: isCartRefetching, refetch: refetchCart } = useCartQuery();
@@ -84,16 +97,18 @@ export default function HomeScreen() {
 
   const handleTabChange = useCallback((tab: TabName) => {
     setActiveTab(tab);
+    markTabVisited(tab);
     setNotifVisible(false);
-  }, []);
+  }, [markTabVisited]);
 
   const handleNavigateToTrack = useCallback((bookingId?: string) => {
     if (bookingId) {
       setTargetTrackBookingId(bookingId);
     }
     setActiveTab('track');
+    markTabVisited('track');
     setNotifVisible(false);
-  }, []);
+  }, [markTabVisited]);
 
   const handleTrackBack = useCallback(() => {
     setTargetTrackBookingId(null);
@@ -106,6 +121,7 @@ export default function HomeScreen() {
 
   const handleNotifOpen = useCallback(() => {
     setNotifVisible(true);
+    setHasOpenedNotifs(true);
   }, []);
 
   const handleNotifBack = useCallback(() => {
@@ -115,7 +131,8 @@ export default function HomeScreen() {
   const handleNotifReview = useCallback(() => {
     setNotifVisible(false);
     setActiveTab('review');
-  }, []);
+    markTabVisited('review');
+  }, [markTabVisited]);
 
   if (isLoading) {
     return null;
@@ -162,6 +179,8 @@ export default function HomeScreen() {
           <SectionDivider />
           <BrowseAppliance />
           <SectionDivider />
+          <CleaningServices />
+          <SectionDivider />
           <PopularProblems />
           {/* <SectionDivider /> */}
           {/* <SpecialOffers /> */}
@@ -170,40 +189,50 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      {/* History tab */}
-      <View style={[styles.tabScreen, activeTab !== 'history' && styles.hidden]}>
-        <BookingHistoryScreen />
-      </View>
+      {/* History tab — lazily mounted on first access */}
+      {visitedTabs.has('history') && (
+        <View style={[styles.tabScreen, activeTab !== 'history' && styles.hidden]}>
+          <BookingHistoryScreen />
+        </View>
+      )}
 
-      {/* Profile tab */}
-      <View style={[styles.tabScreen, !profileVisible && styles.hidden]}>
-        <ProfileScreen onNavigateToTrack={handleNavigateToTrack} />
-      </View>
+      {/* Profile tab — lazily mounted on first access */}
+      {visitedTabs.has('profile') && (
+        <View style={[styles.tabScreen, !profileVisible && styles.hidden]}>
+          <ProfileScreen onNavigateToTrack={handleNavigateToTrack} />
+        </View>
+      )}
 
-      {/* Track tab */}
-      <View style={[styles.tabScreen, !trackVisible && styles.hidden]}>
-        <TrackScreen
-          isActive={trackVisible}
-          targetBookingId={targetTrackBookingId}
-          onBack={handleTrackBack}
-          onBookService={handleBookService}
-        />
-      </View>
+      {/* Track tab — lazily mounted on first access */}
+      {visitedTabs.has('track') && (
+        <View style={[styles.tabScreen, !trackVisible && styles.hidden]}>
+          <TrackScreen
+            isActive={trackVisible}
+            targetBookingId={targetTrackBookingId}
+            onBack={handleTrackBack}
+            onBookService={handleBookService}
+          />
+        </View>
+      )}
 
-      {/* Reviews tab */}
-      <View style={[styles.tabScreen, !reviewVisible && styles.hidden]}>
-        <ReviewsScreen isActive={reviewVisible} />
-      </View>
+      {/* Reviews tab — lazily mounted on first access */}
+      {visitedTabs.has('review') && (
+        <View style={[styles.tabScreen, !reviewVisible && styles.hidden]}>
+          <ReviewsScreen isActive={reviewVisible} />
+        </View>
+      )}
 
       {/* Notifications overlay — mounts on first open, hidden when not active */}
-      <View style={[styles.tabScreen, styles.notifOverlay, !notifVisible && styles.hidden]}>
-        <NotificationsScreen
-          isActive={notifVisible}
-          onBack={handleNotifBack}
-          onNavigateToTrack={handleNavigateToTrack}
-          onNavigateToReview={handleNotifReview}
-        />
-      </View>
+      {hasOpenedNotifs && (
+        <View style={[styles.tabScreen, styles.notifOverlay, !notifVisible && styles.hidden]}>
+          <NotificationsScreen
+            isActive={notifVisible}
+            onBack={handleNotifBack}
+            onNavigateToTrack={handleNavigateToTrack}
+            onNavigateToReview={handleNotifReview}
+          />
+        </View>
+      )}
 
       <BottomNavigation activeTab={activeTab} onTabChange={handleTabChange} />
     </View>

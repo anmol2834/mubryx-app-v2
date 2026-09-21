@@ -6,9 +6,13 @@
 
 import { Brand, Radius, Spacing } from '@/constants/brand';
 import { ServiceItem } from '@/constants/serviceDetail';
-import { memo, useCallback } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { getCategoryAssetSource } from '@/utils/categoryImages';
+import { Image } from 'expo-image';
+import { memo, useCallback, useMemo } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Polyline } from 'react-native-svg';
+
+const DEFAULT_PLACEHOLDER = require('@/assets/images/service-placeholder.png');
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
@@ -142,6 +146,11 @@ export const ServiceCard = memo(function ServiceCard({
   const handleToggle = useCallback(() => onToggle(item.id), [item.id, onToggle]);
   const handleViewReviews = useCallback(() => onViewReviews?.(item), [item, onViewReviews]);
 
+  const imageSource = useMemo(
+    () => getCategoryAssetSource(item.image, null, item.name),
+    [item.image, item.name]
+  );
+
   const discountPct = item.originalPrice
     ? Math.round((1 - item.price / item.originalPrice) * 100)
     : null;
@@ -159,9 +168,12 @@ export const ServiceCard = memo(function ServiceCard({
           {/* Left: thumbnail */}
           <View style={styles.thumbWrap}>
             <Image 
-              source={typeof item.image === 'string' ? { uri: item.image } : item.image} 
+              source={imageSource} 
+              placeholder={DEFAULT_PLACEHOLDER}
+              contentFit="cover"
+              transition={150}
+              cachePolicy="disk"
               style={styles.thumb} 
-              resizeMode="cover" 
             />
           </View>
 

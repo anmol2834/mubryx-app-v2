@@ -43,6 +43,7 @@ export const QuickServices = memo(function QuickServices() {
       return [];
     }
     return [...apiCategories]
+      .filter((cat: any) => cat.placement !== 'CLEANING')
       .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
       .map((cat) => ({
         id: cat.id,
