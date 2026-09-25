@@ -4,6 +4,7 @@ import { useCartMutations } from '@/hooks/mutations/useCartMutations';
 import { useCartQuery } from '@/hooks/queries/useCartQuery';
 import { useServicesQuery } from '@/hooks/queries/useServicesQuery';
 import { useCategory } from '@/hooks/useCategory';
+import { getCategoryAssetSource } from '@/utils/categoryImages';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -90,7 +91,9 @@ export default function ServiceDetailScreen() {
     const title = subCategoryTitle ? `${subCategoryTitle}` : baseTitle;
     const description =
       apiCategory?.description ?? `Professional ${title} services by certified technicians.`;
-    const image = apiCategory?.image;
+    const image = subCategorySlug
+      ? getCategoryAssetSource(null, subCategorySlug, subCategoryTitle)
+      : (apiCategory?.image ? getCategoryAssetSource(apiCategory.image, slug, baseTitle) : null);
     const bgColor = apiCategory?.bgColor ?? '#EEF6FF';
 
     // Defensive Subcategory Filter: Ensure only services belonging to the selected subcategory are rendered
@@ -108,7 +111,7 @@ export default function ServiceDetailScreen() {
       });
     }
 
-    const mappedServices: (ServiceItem & { categoryId?: string })[] = targetServices.map((apiService) => ({
+    const mappedServices: (ServiceItem & { categoryId?: string; subCategorySlug?: string })[] = targetServices.map((apiService) => ({
       id: apiService.id,
       categoryId: apiService.categoryId,
       name: apiService.title,
@@ -119,7 +122,8 @@ export default function ServiceDetailScreen() {
       price: apiService.discountPrice ?? apiService.price,
       originalPrice: apiService.discountPrice ? apiService.price : undefined,
       successHighlight: '30-Day Warranty Included',
-      image: apiService.image,
+      image: apiService.image || apiService.subCategory?.image,
+      subCategorySlug: apiService.subCategory?.slug || subCategorySlug,
     }));
 
     return {
@@ -130,7 +134,9 @@ export default function ServiceDetailScreen() {
       image,
       bgColor,
       services: mappedServices,
-    };
+      subCategorySlug,
+      slug,
+    } as ServiceDetailData;
   }, [apiServices, slug, categoryId, apiCategory, subCategorySlug, subCategoryId]);
 
   // Derive selected services directly from centralized cart query state (Single Source of Truth)

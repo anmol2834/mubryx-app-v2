@@ -1,5 +1,6 @@
 import { Brand, Radius, Spacing, Typography } from '@/constants/brand';
 import type { CartItem } from '@/types/cart';
+import { getCategoryAssetSource } from '@/utils/categoryImages';
 import React, { memo, useCallback } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Polyline } from 'react-native-svg';
@@ -89,9 +90,11 @@ const ServiceRow = memo(function ServiceRow({ item, onRemove }: ServiceRowProps)
   const title = item.service?.title || 'Service';
   const price = item.pricing?.unitPrice ?? item.pricing?.lineTotal ?? 0;
   const duration = item.service?.duration || '45–60 min';
-  const imageProp = item.service?.image
-    ? { uri: item.service.image }
-    : require('@/assets/images/service-placeholder.png');
+  const imageProp = getCategoryAssetSource(
+    item.service?.image,
+    (item.service as any)?.subCategorySlug || (item.service as any)?.slug,
+    item.service?.title
+  );
 
   return (
     <View style={rowStyles.card}>

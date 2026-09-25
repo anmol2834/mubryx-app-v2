@@ -1,5 +1,6 @@
 import { Brand, Radius, Shadow, Spacing } from '@/constants/brand';
 import type { CartItem } from '@/types/cart';
+import { getCategoryAssetSource } from '@/utils/categoryImages';
 import { memo, useCallback } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Polyline } from 'react-native-svg';
@@ -116,10 +117,11 @@ export const CartItemCard = memo(function CartItemCard({
     }
   }, [disabled, item.id, item.quantity, onRemove, onUpdateQuantity]);
 
-  const imageSource =
-    typeof item.service.image === 'string'
-      ? { uri: item.service.image }
-      : item.service.image || require('@/assets/images/service-placeholder.png');
+  const imageSource = getCategoryAssetSource(
+    item.service.image,
+    (item.service as any).subCategorySlug || (item.service as any).slug,
+    item.service.title
+  );
 
   return (
     <View style={styles.cardOuter}>

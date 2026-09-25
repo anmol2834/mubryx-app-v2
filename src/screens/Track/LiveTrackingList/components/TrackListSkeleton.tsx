@@ -1,5 +1,5 @@
 import { Brand, Radius, Spacing } from '@/constants/brand';
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 
 function SkeletonBox({
@@ -13,7 +13,7 @@ function SkeletonBox({
   borderRadius?: number;
   style?: object;
 }) {
-  const opacity = useRef(new Animated.Value(0.4)).current;
+  const opacity = useMemo(() => new Animated.Value(0.4), []);
 
   useEffect(() => {
     const anim = Animated.loop(

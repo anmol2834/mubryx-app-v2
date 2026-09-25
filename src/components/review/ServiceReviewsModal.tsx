@@ -17,11 +17,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import Svg, { Path, Circle, Polyline } from 'react-native-svg';
 import { Brand, Typography, Spacing, Radius } from '@/constants/brand';
+import { getCategoryAssetSource } from '@/utils/categoryImages';
 import { fetchServiceReviews } from '@/screens/Reviews/services/reviewService';
 import type { ServiceReviewModel } from '@/types/review';
 
 const { height: SCREEN_H } = Dimensions.get('window');
-const DEFAULT_SERVICE_BANNER = require('@/assets/images/ac-service.webp');
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
@@ -154,11 +154,12 @@ export const ServiceReviewsModal = memo(function ServiceReviewsModal({
 
   // Extracted Database Service Fields
   const bannerSource = useMemo(() => {
-    if (service?.image) {
-      return typeof service.image === 'string' ? { uri: service.image } : service.image;
-    }
-    return DEFAULT_SERVICE_BANNER;
-  }, [service?.image]);
+    return getCategoryAssetSource(
+      service?.image,
+      (service as any)?.subCategorySlug || (service as any)?.slug,
+      service?.title || service?.name
+    );
+  }, [service]);
 
   const displayPrice = service?.price ?? service?.basePrice ?? service?.discountPrice ?? 549;
   const originalPrice = service?.originalPrice ?? service?.price ?? undefined;

@@ -15,6 +15,7 @@ const LOCAL_WEBP_MAP: Record<string, ImageSourcePropType> = {
   'Dispenser-Service.webp': require('@/assets/images/Dispenser-Service.webp'),
 
   // Cleaning Category & Subcategory local assets (19 WebP/JPG files)
+  'hero-cleaning-exact.webp': require('@/assets/images/cleaning/hero-cleaning-exact.webp'),
   'hero-cleaning.jpg': require('@/assets/images/cleaning/hero-cleaning.jpg'),
   'balcony-outdoor-cleaning.webp': require('@/assets/images/cleaning/balcony-outdoor-cleaning.webp'),
   'bathroom-cleaning.webp': require('@/assets/images/cleaning/bathroom-cleaning.webp'),
@@ -65,9 +66,10 @@ const CLEANING_SLUG_MAP: Record<string, ImageSourcePropType> = {
   'warehouse-cleaning': LOCAL_WEBP_MAP['warehouse-cleaning.webp'],
   'event-venue-cleaning': LOCAL_WEBP_MAP['event-cleaning.webp'],
   'event-cleaning': LOCAL_WEBP_MAP['event-cleaning.webp'],
-  'cleaning-services': LOCAL_WEBP_MAP['hero-cleaning.jpg'],
+  'cleaning-services': LOCAL_WEBP_MAP['hero-cleaning-exact.webp'],
 };
 
+const DEFAULT_CLEANING_FALLBACK = LOCAL_WEBP_MAP['hero-cleaning-exact.webp'];
 const DEFAULT_PLACEHOLDER = require('@/assets/images/service-placeholder.png');
 
 /**
@@ -79,39 +81,59 @@ export function getCategoryAssetSource(
   slug?: string | null,
   name?: string | null
 ): ImageSourcePropType {
-  // 1. Direct match on local asset file name or path
-  if (imagePath && typeof imagePath === 'string' && imagePath.trim() !== '') {
-    const raw = imagePath.trim();
-    if (/^(http|https|data):/i.test(raw)) {
-      return { uri: raw };
-    }
-
-    const filename = raw.replace(/^(\/|images\/|images\/cleaning\/)/, '');
-    const basename = raw.split('/').pop() || '';
-
-    if (LOCAL_WEBP_MAP[basename]) {
-      return LOCAL_WEBP_MAP[basename];
-    }
-    if (LOCAL_WEBP_MAP[filename]) {
-      return LOCAL_WEBP_MAP[filename];
-    }
-    if (CLEANING_SLUG_MAP[basename]) {
-      return CLEANING_SLUG_MAP[basename];
-    }
-    if (CLEANING_SLUG_MAP[filename]) {
-      return CLEANING_SLUG_MAP[filename];
-    }
-  }
-
-  // 2. Exact match on Subcategory slug
   const normalizedSlug = (slug || '').trim().toLowerCase();
+  const term = (normalizedSlug || (name || '')).toLowerCase().trim();
+  const isCleaningContext =
+    term.includes('clean') ||
+    term.includes('sanitize') ||
+    term.includes('sparkle') ||
+    term.includes('maid') ||
+    term.includes('housekeep') ||
+    term.includes('disinfect') ||
+    term.includes('hygiene') ||
+    term.includes('scrub') ||
+    term.includes('vacuum') ||
+    term.includes('tank') ||
+    term.includes('sofa') ||
+    term.includes('carpet') ||
+    term.includes('curtain') ||
+    term.includes('balcony') ||
+    term.includes('floor') ||
+    term.includes('tile') ||
+    term.includes('outdoor') ||
+    normalizedSlug.startsWith('cleaning');
+
+  // 1. Direct match on Subcategory slug for instant 0ms offline bundle resolution
   if (normalizedSlug && CLEANING_SLUG_MAP[normalizedSlug]) {
     return CLEANING_SLUG_MAP[normalizedSlug];
   }
 
-  // 3. Keyword heuristic match on Subcategory slug or name
-  const term = (normalizedSlug || (name || '')).toLowerCase().trim();
+  // 2. Direct match on local asset file name or path
+  if (imagePath && typeof imagePath === 'string' && imagePath.trim() !== '') {
+    const raw = imagePath.trim();
+    const cleanRaw = raw.split('?')[0];
+    const basename = cleanRaw.split('/').pop()?.toLowerCase() || '';
+    const baseSlug = basename.replace(/\.[^/.]+$/, '');
 
+    if (LOCAL_WEBP_MAP[basename]) {
+      return LOCAL_WEBP_MAP[basename];
+    }
+    if (CLEANING_SLUG_MAP[baseSlug]) {
+      return CLEANING_SLUG_MAP[baseSlug];
+    }
+
+    if (/^(http|https|data):/i.test(raw)) {
+      // Check if remote URL mentions any known cleaning asset slug
+      for (const [sKey, sAsset] of Object.entries(CLEANING_SLUG_MAP)) {
+        if (cleanRaw.toLowerCase().includes(sKey)) {
+          return sAsset;
+        }
+      }
+      return { uri: raw };
+    }
+  }
+
+  // 3. Keyword heuristic match on Subcategory slug or name
   if (term.includes('balcony') || term.includes('outdoor')) {
     return LOCAL_WEBP_MAP['balcony-outdoor-cleaning.webp'];
   }
@@ -146,7 +168,8 @@ export function getCategoryAssetSource(
     term.includes('full-home') ||
     term.includes('whole-home') ||
     term.includes('apartment') ||
-    term.includes('bungalow')
+    term.includes('bungalow') ||
+    term.includes('villa')
   ) {
     return LOCAL_WEBP_MAP['full-home-cleaning.webp'];
   }
@@ -171,8 +194,8 @@ export function getCategoryAssetSource(
   if (term.includes('commercial')) {
     return LOCAL_WEBP_MAP['commercial-cleaning.webp'];
   }
-  if (term.includes('clean') || term.includes('sanitize') || term.includes('maid') || term.includes('sparkle')) {
-    return LOCAL_WEBP_MAP['hero-cleaning.jpg'];
+  if (isCleaningContext) {
+    return DEFAULT_CLEANING_FALLBACK;
   }
 
   // 4. Home Appliances & General Services

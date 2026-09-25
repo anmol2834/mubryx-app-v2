@@ -12,7 +12,6 @@ import { memo, useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path, Polyline } from 'react-native-svg';
 
-const DEFAULT_PLACEHOLDER = require('@/assets/images/service-placeholder.png');
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
 
@@ -147,8 +146,13 @@ export const ServiceCard = memo(function ServiceCard({
   const handleViewReviews = useCallback(() => onViewReviews?.(item), [item, onViewReviews]);
 
   const imageSource = useMemo(
-    () => getCategoryAssetSource(item.image, null, item.name),
-    [item.image, item.name]
+    () =>
+      getCategoryAssetSource(
+        item.image,
+        (item as any).subCategorySlug || (item as any).slug,
+        item.name
+      ),
+    [item.image, (item as any).subCategorySlug, (item as any).slug, item.name]
   );
 
   const discountPct = item.originalPrice
@@ -169,10 +173,8 @@ export const ServiceCard = memo(function ServiceCard({
           <View style={styles.thumbWrap}>
             <Image 
               source={imageSource} 
-              placeholder={DEFAULT_PLACEHOLDER}
               contentFit="cover"
               transition={150}
-              cachePolicy="disk"
               style={styles.thumb} 
             />
           </View>

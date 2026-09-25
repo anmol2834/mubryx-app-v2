@@ -33,7 +33,7 @@ const DetailError = memo(function DetailError({ onRetry }: { onRetry: () => void
   return (
     <View style={s.errorState}>
       <Text style={s.errorEmoji}>📡</Text>
-      <Text style={s.errorTitle}>Couldn't load booking</Text>
+      <Text style={s.errorTitle}>Couldn&apos;t load booking</Text>
       <Text style={s.errorSub}>Check your connection and try again.</Text>
       <Pressable onPress={onRetry}><Text style={s.errorRetry}>Retry</Text></Pressable>
     </View>

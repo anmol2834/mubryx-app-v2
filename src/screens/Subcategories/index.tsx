@@ -22,7 +22,6 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Path, Polyline, Rect } from 'react-native-svg';
 
-const DEFAULT_PLACEHOLDER = require('@/assets/images/service-placeholder.png');
 const { width: SCREEN_W } = Dimensions.get('window');
 const COLUMN_W = (SCREEN_W - Spacing.screen * 2 - Spacing.md) / 2;
 
@@ -61,10 +60,8 @@ const SubCategoryGridCard = memo(function SubCategoryGridCard({
         <View style={styles.imageWrap}>
           <Image
             source={imageSource}
-            placeholder={DEFAULT_PLACEHOLDER}
             contentFit="cover"
             transition={150}
-            cachePolicy="disk"
             style={styles.cardImage}
           />
           <View style={styles.badgeOverlay}>
@@ -284,10 +281,23 @@ export function SubcategoriesScreen() {
         <View style={styles.topBarRightPlaceholder} />
       </View>
 
-      {isLoading ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={Brand.primary} />
-          <Text style={styles.loadingText}>Loading services...</Text>
+      {isLoading && subCategories.length === 0 ? (
+        <View style={styles.scroll}>
+          {listHeader}
+          <View style={styles.skeletonGrid}>
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <View key={i} style={styles.cardWrap}>
+                <View style={styles.card}>
+                  <View style={[styles.imageWrap, { backgroundColor: '#F1F5F9' }]} />
+                  <View style={styles.cardContent}>
+                    <View style={{ width: '80%', height: 16, backgroundColor: '#E2E8F0', borderRadius: 4, marginBottom: 8 }} />
+                    <View style={{ width: '95%', height: 12, backgroundColor: '#F1F5F9', borderRadius: 3, marginBottom: 4 }} />
+                    <View style={{ width: '60%', height: 12, backgroundColor: '#F1F5F9', borderRadius: 3 }} />
+                  </View>
+                </View>
+              </View>
+            ))}
+          </View>
         </View>
       ) : (
         <FlatList
@@ -546,5 +556,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: '#64748B',
     marginTop: 4,
+  },
+  skeletonGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.screen,
+    paddingTop: Spacing.sm,
   },
 });

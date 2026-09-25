@@ -7,16 +7,19 @@ import { Image } from 'expo-image';
 import { memo, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-const DEFAULT_PLACEHOLDER = require('@/assets/images/service-placeholder.png');
-
 interface ServiceOverviewProps {
   data: ServiceDetailData;
 }
 
 export const ServiceOverview = memo(function ServiceOverview({ data }: ServiceOverviewProps) {
   const imageSource = useMemo(
-    () => getCategoryAssetSource(data.image, null, data.title),
-    [data.image, data.title]
+    () =>
+      getCategoryAssetSource(
+        data.image,
+        (data as any).subCategorySlug || (data as any).slug,
+        data.title
+      ),
+    [data.image, (data as any).subCategorySlug, (data as any).slug, data.title]
   );
 
   return (
@@ -28,10 +31,8 @@ export const ServiceOverview = memo(function ServiceOverview({ data }: ServiceOv
       <View style={[styles.imageBox, { backgroundColor: data.bgColor || '#EEF6FF' }]}>
         <Image 
           source={imageSource} 
-          placeholder={DEFAULT_PLACEHOLDER}
           contentFit="cover"
           transition={150}
-          cachePolicy="disk"
           style={styles.image} 
         />
       </View>

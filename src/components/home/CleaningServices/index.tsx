@@ -50,7 +50,6 @@ const CleaningSubCategoryCard = memo(function CleaningSubCategoryCard({
               source={imageSource}
               style={styles.cardImage}
               contentFit="cover"
-              cachePolicy="disk"
               transition={150}
               onError={() => setImgError(true)}
             />
@@ -154,79 +153,21 @@ export const CleaningServices = memo(function CleaningServices() {
 
   return (
     <View style={styles.sectionContainer}>
-      {/* ── 1. Hero Banner ── */}
+      {/* ── 1. Hero Cleaning Service Banner ── */}
       <View style={styles.heroBannerWrap}>
-        <View style={styles.heroCard}>
-          {/* Top Sparkling Badge */}
-          <View style={styles.badgeRow}>
-            <View style={styles.badgePill}>
-              <Svg width={12} height={12} viewBox="0 0 24 24" fill="#0052CC">
-                <Polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-              </Svg>
-              <Text style={styles.badgeText}>MUBRYX CLEAN • SPARKLE GUARANTEED</Text>
-            </View>
-          </View>
-
-          {/* Headline & Subtitle */}
-          <Text style={styles.heroTitle}>Expert Home & Commercial Cleaning</Text>
-          <Text style={styles.heroSubtitle}>
-            Hospital-grade eco-friendly sanitization, spotless surfaces, and verified deep cleaning pros.
-          </Text>
-
-          {/* 3 Value Proposition Features */}
-          <View style={styles.featuresRow}>
-            {/* Feature 1 */}
-            <View style={styles.featureItem}>
-              <View style={[styles.featureIconWrap, { backgroundColor: '#ECFDF5' }]}>
-                <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-                  <Path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
-                  <Path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
-                </Svg>
-              </View>
-              <View>
-                <Text style={styles.featureTitle}>Eco-Friendly</Text>
-                <Text style={styles.featureDesc}>Safe Chemicals</Text>
-              </View>
-            </View>
-
-            {/* Feature 2 */}
-            <View style={styles.featureItem}>
-              <View style={[styles.featureIconWrap, { backgroundColor: '#EEF2FF' }]}>
-                <Svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="#4F46E5" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-                  <Circle cx={12} cy={12} r={10} />
-                  <Polyline points="12 6 12 12 16 14" />
-                </Svg>
-              </View>
-              <View>
-                <Text style={styles.featureTitle}>On-Time</Text>
-                <Text style={styles.featureDesc}>Guaranteed</Text>
-              </View>
-            </View>
-
-            {/* Feature 3 */}
-            <View style={styles.featureItem}>
-              <View style={[styles.featureIconWrap, { backgroundColor: '#FEF3C7' }]}>
-                <Svg width={14} height={14} viewBox="0 0 24 24" fill="#D97706">
-                  <Polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                </Svg>
-              </View>
-              <View>
-                <Text style={styles.featureTitle}>100% Satisfied</Text>
-                <Text style={styles.featureDesc}>Or Re-Cleaned</Text>
-              </View>
-            </View>
-          </View>
-
-          {/* Explore CTA Button */}
-          <Pressable
-            style={({ pressed }) => [styles.exploreBtn, pressed && styles.exploreBtnPressed]}
-            onPress={handleExploreAll}
-            accessibilityLabel="Explore Cleaning Services"
-          >
-            <Text style={styles.exploreBtnText}>Explore Cleaning Services</Text>
-            <Text style={styles.exploreArrow}>→</Text>
-          </Pressable>
-        </View>
+        <Pressable
+          style={({ pressed }) => [styles.bannerCard, pressed && styles.bannerCardPressed]}
+          onPress={handleExploreAll}
+          accessibilityLabel="Explore Cleaning Services Banner"
+          accessibilityRole="button"
+        >
+          <ExpoImage
+            source={require('@/assets/images/cleaning/hero-cleaning-exact.webp')}
+            style={styles.bannerImage}
+            contentFit="cover"
+            transition={150}
+          />
+        </Pressable>
       </View>
 
       {/* ── 2. Subcategories Section Header ── */}
@@ -257,13 +198,31 @@ export const CleaningServices = memo(function CleaningServices() {
         snapToInterval={CARD_W + Spacing.md}
         decelerationRate="fast"
       >
-        {subCategories.map((item: any) => (
-          <CleaningSubCategoryCard
-            key={item.id}
-            item={item}
-            onPress={handleNavigateToSubCategory}
-          />
-        ))}
+        {subCategories.length === 0 && isLoading ? (
+          <>
+            {[1, 2, 3].map((key) => (
+              <View key={key} style={styles.cardWrap}>
+                <View style={styles.card}>
+                  <View style={[styles.imageWrap, { backgroundColor: '#F1F5F9' }]} />
+                  <View style={styles.cardContent}>
+                    <View style={styles.cardMeta}>
+                      <View style={{ width: '75%', height: 14, backgroundColor: '#E2E8F0', borderRadius: 4, marginBottom: 6 }} />
+                      <View style={{ width: '90%', height: 10, backgroundColor: '#F1F5F9', borderRadius: 3 }} />
+                    </View>
+                  </View>
+                </View>
+              </View>
+            ))}
+          </>
+        ) : (
+          subCategories.map((item: any) => (
+            <CleaningSubCategoryCard
+              key={item.id}
+              item={item}
+              onPress={handleNavigateToSubCategory}
+            />
+          ))
+        )}
 
         {isFetchingNextPage && (
           <View style={styles.loadingFooter}>
@@ -296,102 +255,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.screen,
     marginBottom: Spacing.base,
   },
-  heroCard: {
-    backgroundColor: Brand.white,
-    borderRadius: Radius.xl,
-    padding: Spacing.lg,
+  bannerCard: {
+    width: '100%',
+    height: (SCREEN_W - Spacing.screen * 2) * 0.45,
+    borderRadius: Radius.lg,
+    overflow: 'hidden',
+    backgroundColor: '#F0FDF4',
     borderWidth: 1,
-    borderColor: '#E8EEF5',
+    borderColor: '#E2E8F0',
     ...Shadow.card,
   },
-  badgeRow: {
-    marginBottom: Spacing.sm,
+  bannerCardPressed: {
+    opacity: 0.94,
+    transform: [{ scale: 0.99 }],
   },
-  badgePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#EEF6FF',
-    paddingVertical: 5,
-    paddingHorizontal: 12,
-    borderRadius: Radius.full,
-    alignSelf: 'flex-start',
-  },
-  badgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#0052CC',
-    letterSpacing: 0.5,
-  },
-  heroTitle: {
-    ...Typography.h2,
-    color: '#0B132B',
-    marginBottom: 6,
-    letterSpacing: -0.3,
-  },
-  heroSubtitle: {
-    ...Typography.small,
-    color: '#546E7A',
-    lineHeight: 19,
-    marginBottom: Spacing.base,
-  },
-  featuresRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: Spacing.base,
-    paddingTop: Spacing.xs,
-    paddingBottom: Spacing.xs,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#F0F4FB',
-  },
-  featureItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  featureIconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: Radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  featureTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#0A1628',
-    lineHeight: 14,
-  },
-  featureDesc: {
-    fontSize: 10,
-    color: '#90A4AE',
-    lineHeight: 12,
-  },
-  exploreBtn: {
-    backgroundColor: '#0B132B',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-    borderRadius: Radius.full,
-    gap: 8,
-    ...Shadow.sm,
-  },
-  exploreBtnPressed: {
-    backgroundColor: '#1E293B',
-    opacity: 0.9,
-  },
-  exploreBtnText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: Brand.white,
-  },
-  exploreArrow: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Brand.white,
+  bannerImage: {
+    width: '100%',
+    height: '100%',
   },
 
   // ── Header ──
