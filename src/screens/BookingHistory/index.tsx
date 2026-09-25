@@ -129,8 +129,14 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
     };
   }, [queryClient]);
 
-  const isLoading = upcomingQuery.isLoading || completedQuery.isLoading;
-  const isError = upcomingQuery.isError || completedQuery.isError;
+  const isCurrentTabLoading =
+    activeTab === 'completed'
+      ? completedQuery.isLoading && !completedQuery.data
+      : upcomingQuery.isLoading && !upcomingQuery.data;
+  const isCurrentTabError =
+    activeTab === 'completed'
+      ? completedQuery.isError && !completedQuery.data
+      : upcomingQuery.isError && !upcomingQuery.data;
   const isRefreshing = upcomingQuery.isRefetching || completedQuery.isRefetching;
 
   const handleTabChange = useCallback((tab: TabKey) => {
@@ -193,9 +199,9 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
       />
 
       {/* Content */}
-      {isLoading ? (
+      {isCurrentTabLoading ? (
         <SkeletonList />
-      ) : isError ? (
+      ) : isCurrentTabError ? (
         <ErrorState onRetry={handleRetry} />
       ) : (
         <ScrollView
@@ -204,7 +210,6 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
           contentContainerStyle={[s.list, { paddingBottom: 100 + insets.bottom }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          scrollEventThrottle={16}
           refreshControl={
             <RefreshControl
               refreshing={isRefreshing}

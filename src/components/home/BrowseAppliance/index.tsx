@@ -108,6 +108,7 @@ export const BrowseAppliance = memo(function BrowseAppliance() {
       </View>
       <ScrollView
         horizontal
+        nestedScrollEnabled={true}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
         snapToInterval={CARD_W + Spacing.md}

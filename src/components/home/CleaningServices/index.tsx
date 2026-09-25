@@ -1,5 +1,5 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
-import { useInfiniteSubCategoriesQuery } from '@/hooks/queries/useInfiniteSubCategoriesQuery';
+import { useSubCategoriesQuery } from '@/hooks/queries/useSubCategoriesQuery';
 import { getCategoryAssetSource } from '@/utils/categoryImages';
 import { CategoryIcon } from '@/components/common/CategoryIcon';
 import { useRouter } from 'expo-router';
@@ -50,7 +50,6 @@ const CleaningSubCategoryCard = memo(function CleaningSubCategoryCard({
               source={imageSource}
               style={styles.cardImage}
               contentFit="cover"
-              transition={150}
               onError={() => setImgError(true)}
             />
           ) : (
@@ -84,23 +83,12 @@ export const CleaningServices = memo(function CleaningServices() {
   const router = useRouter();
   const isNavigatingRef = useRef(false);
 
-  const {
-    data: infiniteData,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-    isLoading,
-  } = useInfiniteSubCategoriesQuery('cleaning-services', 6);
+  const { data: apiSubCategories = [], isLoading } = useSubCategoriesQuery('cleaning-services');
 
   const subCategories = useMemo(() => {
-    if (!infiniteData?.pages) return [];
-    return infiniteData.pages.flatMap((page) => {
-      if (!page) return [];
-      if (Array.isArray(page)) return page;
-      if (Array.isArray(page.data)) return page.data;
-      return [];
-    });
-  }, [infiniteData]);
+    if (!apiSubCategories || !Array.isArray(apiSubCategories)) return [];
+    return [...apiSubCategories].sort((a: any, b: any) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+  }, [apiSubCategories]);
 
   const handleNavigateToSubCategory = useCallback(
     (item: any) => {
@@ -140,17 +128,6 @@ export const CleaningServices = memo(function CleaningServices() {
     });
   }, [router]);
 
-  const handleScroll = useCallback(
-    (e: any) => {
-      if (!hasNextPage || isFetchingNextPage) return;
-      const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
-      if (contentOffset.x + layoutMeasurement.width >= contentSize.width - 250) {
-        fetchNextPage();
-      }
-    },
-    [hasNextPage, isFetchingNextPage, fetchNextPage]
-  );
-
   return (
     <View style={styles.sectionContainer}>
       {/* ── 1. Hero Cleaning Service Banner ── */}
@@ -165,7 +142,6 @@ export const CleaningServices = memo(function CleaningServices() {
             source={require('@/assets/images/cleaning/hero-cleaning-exact.webp')}
             style={styles.bannerImage}
             contentFit="cover"
-            transition={150}
           />
         </Pressable>
       </View>
@@ -191,12 +167,13 @@ export const CleaningServices = memo(function CleaningServices() {
       {/* ── 3. Horizontal Scroll Track of Subcategory Cards ── */}
       <ScrollView
         horizontal
+        nestedScrollEnabled={true}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
-        onScroll={handleScroll}
-        scrollEventThrottle={32}
         snapToInterval={CARD_W + Spacing.md}
+        snapToAlignment="start"
         decelerationRate="fast"
+        disableIntervalMomentum={true}
       >
         {subCategories.length === 0 && isLoading ? (
           <>
@@ -222,12 +199,6 @@ export const CleaningServices = memo(function CleaningServices() {
               onPress={handleNavigateToSubCategory}
             />
           ))
-        )}
-
-        {isFetchingNextPage && (
-          <View style={styles.loadingFooter}>
-            <ActivityIndicator size="small" color={Brand.primary} />
-          </View>
         )}
       </ScrollView>
 

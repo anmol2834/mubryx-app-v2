@@ -43,15 +43,15 @@ export const QuickServices = memo(function QuickServices() {
       return [];
     }
     return [...apiCategories]
-      .filter((cat: any) => cat.placement !== 'CLEANING')
       .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
       .map((cat) => ({
         id: cat.id,
         title: cat.name,
-        svgType: cat.icon,
+        svgType: cat.icon || cat.slug,
         iconBg: cat.iconBg ?? '#EEF6FF',
         iconColor: cat.iconColor ?? '#0052CC',
         slug: cat.slug,
+        placement: cat.placement,
       }));
   }, [apiCategories]);
 
@@ -68,7 +68,14 @@ export const QuickServices = memo(function QuickServices() {
     isNavigatingRef.current = true;
 
     requestAnimationFrame(() => {
-      router.push({ pathname: '/service-detail', params: { categoryId: item.id, slug: item.slug } });
+      if (item.slug === 'cleaning-services' || item.placement === 'CLEANING') {
+        router.push({
+          pathname: '/subcategories' as any,
+          params: { slug: 'cleaning-services', categoryName: item.title || 'Cleaning Services' },
+        });
+      } else {
+        router.push({ pathname: '/service-detail', params: { categoryId: item.id, slug: item.slug } });
+      }
       setTimeout(() => {
         isNavigatingRef.current = false;
       }, 500);

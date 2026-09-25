@@ -135,6 +135,7 @@ export const PopularProblems = memo(function PopularProblems() {
       </View>
       <ScrollView
         horizontal
+        nestedScrollEnabled={true}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
         snapToInterval={CARD_W + Spacing.md}

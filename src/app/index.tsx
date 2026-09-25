@@ -5,6 +5,7 @@ import { Redirect, useLocalSearchParams } from 'expo-router';
 import { memo, useCallback, useEffect, useState } from 'react';
 import {
     BackHandler,
+    Platform,
     RefreshControl,
     ScrollView,
     StatusBar,
@@ -12,13 +13,12 @@ import {
     View,
 } from 'react-native';
 
-import { BrowseAppliance } from '@/components/home/BrowseAppliance';
-import { CleaningServices } from '@/components/home/CleaningServices';
+import { useQueryClient } from '@tanstack/react-query';
+import { bookingService } from '@/services/bookingService';
 import { HomeHeader } from '@/components/home/Header';
 import { HeroCarousel } from '@/components/home/HeroCarousel';
-import { SpecialOffers } from '@/components/home/Offers';
-import { PopularProblems } from '@/components/home/PopularProblems';
 import { QuickServices } from '@/components/home/QuickServices';
+import { HomeBottomShowcase } from '@/components/home/HomeBottomShowcase';
 import { useLocation } from '@/context/LocationContext';
 import { BottomNavigation, TabName } from '@/components/navigation/BottomNavigation';
 import { Brand } from '@/constants/brand';
@@ -38,13 +38,38 @@ const FooterPadding = memo(function FooterPadding() {
 
 export default function HomeScreen() {
   const user = useAuthStore(s => s.user);
+  const tokens = useAuthStore(s => s.tokens);
   const isLoading = useAuthStore(s => s.isLoading);
+  const queryClient = useQueryClient();
   const params = useLocalSearchParams<{ tab?: TabName; bookingId?: string }>();
   const [activeTab, setActiveTab] = useState<TabName>(() => params.tab || 'home');
   const [notifVisible, setNotifVisible] = useState(false);
   const [targetTrackBookingId, setTargetTrackBookingId] = useState<string | null>(() => params.bookingId || null);
   const [visitedTabs, setVisitedTabs] = useState<Set<string>>(() => new Set(['home', params.tab || 'home']));
   const [hasOpenedNotifs, setHasOpenedNotifs] = useState(false);
+
+  // ── Ultra-Fast Background Prefetch for Bookings ─────────────────────────────
+  // Loads bookings in the background so tapping History renders in 0ms!
+  useEffect(() => {
+    if (user?.id && tokens?.accessToken) {
+      queryClient.prefetchQuery({
+        queryKey: ['bookings', user.id, 'completed'],
+        queryFn: async () => {
+          const res = await bookingService.getBookings('completed');
+          return res.data || [];
+        },
+        staleTime: 5 * 60 * 1000,
+      });
+      queryClient.prefetchQuery({
+        queryKey: ['bookings', user.id, 'upcoming'],
+        queryFn: async () => {
+          const res = await bookingService.getBookings('upcoming');
+          return res.data || [];
+        },
+        staleTime: 5 * 60 * 1000,
+      });
+    }
+  }, [user?.id, tokens?.accessToken, queryClient]);
 
   const markTabVisited = useCallback((tab: TabName) => {
     setVisitedTabs((prev) => {
@@ -160,30 +185,25 @@ export default function HomeScreen() {
         <HomeHeader onNotifPress={handleNotifOpen} />
         <View style={styles.contentArea}>
           <ScrollView
-          style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          scrollEventThrottle={16}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefreshing}
-              onRefresh={handleHomeRefresh}
-              colors={[Brand.primary]}
-              tintColor={Brand.primary}
-            />
-          }>
+            style={styles.scroll}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled={true}
+            removeClippedSubviews={Platform.OS === 'android'}
+            refreshControl={
+              <RefreshControl
+                refreshing={isRefreshing}
+                onRefresh={handleHomeRefresh}
+                colors={[Brand.primary]}
+                tintColor={Brand.primary}
+              />
+            }>
           <HeroCarousel />
           <SectionDivider />
           <QuickServices />
           <SectionDivider />
-          <BrowseAppliance />
-          <SectionDivider />
-          <CleaningServices />
-          <SectionDivider />
-          <PopularProblems />
-          {/* <SectionDivider /> */}
-          {/* <SpecialOffers /> */}
+          <HomeBottomShowcase />
           <FooterPadding />
         </ScrollView>
         </View>
