@@ -49,28 +49,27 @@ const SkeletonBlock = memo(function SkeletonBlock({
 
 export const QuickServicesSkeleton = memo(function QuickServicesSkeleton() {
   const skeletonRows = [
-    [0, 1, 2],
-    [3, 4, 5],
-    [6, 7, 8],
+    [0, 1, 2, 3],
+    [4, 5, 6, 7],
   ];
 
   return (
     <View style={s.wrapper}>
       {/* Header skeleton */}
       <View style={s.header}>
-        <SkeletonBlock width={140} height={22} borderRadius={Radius.sm} />
+        <SkeletonBlock width={140} height={20} borderRadius={Radius.sm} />
         <SkeletonBlock width={60} height={16} borderRadius={Radius.sm} />
       </View>
 
-      {/* Grid skeleton — 3x3 layout covering all phone screen sizes */}
+      {/* Grid skeleton — 4 columns unboxed layout */}
       <View style={s.grid}>
         {skeletonRows.map((row, rowIndex) => (
           <View key={rowIndex} style={s.row}>
             {row.map((i) => (
               <View key={i} style={s.cardWrap}>
                 <View style={s.card}>
-                  <SkeletonBlock width={48} height={48} borderRadius={Radius.md} />
-                  <SkeletonBlock width="75%" height={12} borderRadius={Radius.sm} />
+                  <SkeletonBlock width={54} height={54} borderRadius={20} />
+                  <SkeletonBlock width="80%" height={10} borderRadius={Radius.sm} />
                 </View>
               </View>
             ))}
@@ -157,12 +156,9 @@ const s = StyleSheet.create({
   },
   cardWrap: {
     flex: 1,
-    borderRadius: Radius.lg,
-    backgroundColor: Brand.white,
-    borderWidth: 1,
-    borderColor: Brand.borderLight,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xs,
+    alignItems: 'center',
+    backgroundColor: 'transparent',
+    paddingVertical: Spacing.xs,
   },
   card: {
     alignItems: 'center',

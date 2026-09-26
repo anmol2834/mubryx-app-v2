@@ -1,31 +1,179 @@
-import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
+import { CategoryIcon } from '@/components/common/CategoryIcon';
 import { useCategoriesQuery } from '@/hooks/queries/useCategoriesQuery';
 import { useRouter } from 'expo-router';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { CategoryIcon } from '@/components/common/CategoryIcon';
+import React, { memo, useCallback, useMemo, useRef } from 'react';
+import {
+  Pressable,
+  Text,
+  View,
+} from 'react-native';
 import { QuickServicesSkeleton } from '../Skeletons/HomeServiceSkeleton';
+import { styles } from './quickServices.scss';
 
-const ServiceCard = memo(function ServiceCard({
-  item,
-  onPress,
-}: {
-  item: any;
+// ── Soft, modern, lightweight pastel tints (Flipkart / Amazon standard) ───────
+const CATEGORY_STYLE_MAP: Record<
+  string,
+  { icon: string; iconBg: string; iconColor: string; title: string; displayOrder: number; placement?: string }
+> = {
+  'ac-repair': {
+    title: 'AC Repair',
+    icon: 'ac-repair',
+    iconBg: '#F0F7FF',
+    iconColor: '#1D4ED8',
+    displayOrder: 1,
+    placement: 'QUICK_SERVICE',
+  },
+  'geyser-repair': {
+    title: 'Geyser Repair',
+    icon: 'geyser-repair',
+    iconBg: '#FFF7ED',
+    iconColor: '#EA580C',
+    displayOrder: 0,
+    placement: 'QUICK_SERVICE',
+  },
+  'plumbing': {
+    title: 'Plumbing',
+    icon: 'plumbing',
+    iconBg: '#FAF5FF',
+    iconColor: '#7C3AED',
+    displayOrder: 8,
+    placement: 'QUICK_SERVICE',
+  },
+  'cleaning-services': {
+    title: 'Cleaning Services',
+    icon: 'sparkles',
+    iconBg: '#ECFDF5',
+    iconColor: '#059669',
+    displayOrder: 11,
+    placement: 'CLEANING',
+  },
+  'washing-machine': {
+    title: 'Washing Machine',
+    icon: 'washing-machine',
+    iconBg: '#F0FDF4',
+    iconColor: '#16A34A',
+    displayOrder: 2,
+    placement: 'APPLIANCE',
+  },
+  'tv-repair': {
+    title: 'TV Repair',
+    icon: 'tv-repair',
+    iconBg: '#FFF1F2',
+    iconColor: '#E11D48',
+    displayOrder: 6,
+    placement: 'APPLIANCE',
+  },
+  'electrician': {
+    title: 'Electrician',
+    icon: 'electrician',
+    iconBg: '#FEFCE8',
+    iconColor: '#CA8A04',
+    displayOrder: 7,
+    placement: 'QUICK_SERVICE',
+  },
+  'water-purifier': {
+    title: 'Water Purifier',
+    icon: 'water-purifier',
+    iconBg: '#F5F3FF',
+    iconColor: '#4F46E5',
+    displayOrder: 5,
+    placement: 'APPLIANCE',
+  },
+  'microwave': {
+    title: 'Microwave',
+    icon: 'microwave',
+    iconBg: '#FFF8F1',
+    iconColor: '#E65100',
+    displayOrder: 4,
+    placement: 'APPLIANCE',
+  },
+  'air-cooler': {
+    title: 'Air Cooler',
+    icon: 'air-cooler',
+    iconBg: '#F0F9FF',
+    iconColor: '#0284C7',
+    displayOrder: 10,
+    placement: 'APPLIANCE',
+  },
+  'water-dispenser': {
+    title: 'Water Dispenser',
+    icon: 'water-dispenser',
+    iconBg: '#F0FDFA',
+    iconColor: '#0F766E',
+    displayOrder: 9,
+    placement: 'APPLIANCE',
+  },
+  'refrigerator': {
+    title: 'Refrigerator',
+    icon: 'refrigerator',
+    iconBg: '#F0FDFA',
+    iconColor: '#0D9488',
+    displayOrder: 3,
+    placement: 'APPLIANCE',
+  },
+};
+
+const DEFAULT_CATEGORIES = Object.entries(CATEGORY_STYLE_MAP)
+  .sort(([, a], [, b]) => a.displayOrder - b.displayOrder)
+  .map(([slug, meta]) => ({
+    id: slug,
+    title: meta.title,
+    slug,
+    icon: meta.icon,
+    iconBg: meta.iconBg,
+    iconColor: meta.iconColor,
+    placement: meta.placement,
+    displayOrder: meta.displayOrder,
+  }));
+
+interface ServiceCardProps {
+  item: {
+    id: string;
+    title: string;
+    slug: string;
+    placement?: string;
+    icon?: string;
+    iconBg?: string;
+    iconColor?: string;
+  };
   onPress: (item: any) => void;
-}) {
+}
+
+const ServiceCard = memo(function ServiceCard({ item, onPress }: ServiceCardProps) {
   const handlePress = useCallback(() => onPress(item), [item, onPress]);
+  const isCleaning = item.slug === 'cleaning-services' || item.placement === 'CLEANING';
+  const meta = CATEGORY_STYLE_MAP[item.slug];
+  const bg = meta?.iconBg || item.iconBg || '#F0F7FF';
+  const iconColor = meta?.iconColor || item.iconColor || '#0052CC';
+  const iconKey = item.icon || meta?.icon || item.slug;
+
   return (
-    <View style={styles.cardWrap}>
+    <View style={styles.itemWrap}>
       <Pressable
-        style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+        style={({ pressed }) => [styles.itemButton, pressed && styles.itemPressed]}
         onPress={handlePress}
-        unstable_pressDelay={0}
-        android_ripple={{ color: 'rgba(0, 82, 204, 0.08)', foreground: true }}
-        accessibilityLabel={item.title}>
-        <View style={[styles.iconContainer, { backgroundColor: item.iconBg }]}>
-          <CategoryIcon icon={item.svgType} slug={item.slug} size={24} color={item.iconColor} />
+        accessibilityRole="button"
+        accessibilityLabel={`${item.title} category`}
+      >
+        <View style={[styles.iconBadge, { backgroundColor: bg }]}>
+          <CategoryIcon
+            icon={iconKey}
+            slug={item.slug}
+            size={26}
+            color={iconColor}
+            strokeWidth={1.8}
+          />
+          {isCleaning && (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>TOP</Text>
+            </View>
+          )}
         </View>
-        <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
+        <View style={styles.titleContainer}>
+          <Text style={styles.title} numberOfLines={2}>
+            {item.title}
+          </Text>
+        </View>
       </Pressable>
     </View>
   );
@@ -40,42 +188,60 @@ export const QuickServices = memo(function QuickServices() {
 
   const displayServices = useMemo(() => {
     if (!apiCategories || apiCategories.length === 0) {
-      return [];
+      return DEFAULT_CATEGORIES;
     }
     return [...apiCategories]
       .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
-      .map((cat) => ({
-        id: cat.id,
-        title: cat.name,
-        svgType: cat.icon || cat.slug,
-        iconBg: cat.iconBg ?? '#EEF6FF',
-        iconColor: cat.iconColor ?? '#0052CC',
-        slug: cat.slug,
-        placement: cat.placement,
-      }));
+      .map((cat) => {
+        const meta = CATEGORY_STYLE_MAP[cat.slug];
+        return {
+          id: cat.id,
+          title: cat.name,
+          slug: cat.slug,
+          placement: cat.placement,
+          icon: cat.icon || meta?.icon || cat.slug,
+          iconBg: meta?.iconBg || cat.iconBg || '#F0F7FF',
+          iconColor: meta?.iconColor || cat.iconColor || '#0052CC',
+        };
+      });
   }, [apiCategories]);
 
-  const serviceRows = useMemo(() => {
-    const rows = [];
-    for (let i = 0; i < displayServices.length; i += 3) {
-      rows.push(displayServices.slice(i, i + 3));
-    }
-    return rows;
-  }, [displayServices]);
+  const handleCardPress = useCallback(
+    (item: any) => {
+      if (isNavigatingRef.current) return;
+      isNavigatingRef.current = true;
 
-  const handleCardPress = useCallback((item: any) => {
+      requestAnimationFrame(() => {
+        // Cleaning Services routes directly to the Cleaning Services subcategory page
+        if (item.slug === 'cleaning-services' || item.placement === 'CLEANING') {
+          router.push({
+            pathname: '/subcategories' as any,
+            params: {
+              slug: 'cleaning-services',
+              categoryName: item.title || 'Cleaning Services',
+            },
+          });
+        } else {
+          // All other services route to direct service detail page
+          router.push({
+            pathname: '/service-detail',
+            params: { categoryId: item.id, slug: item.slug },
+          });
+        }
+        setTimeout(() => {
+          isNavigatingRef.current = false;
+        }, 500);
+      });
+    },
+    [router]
+  );
+
+  const handleSeeAll = useCallback(() => {
     if (isNavigatingRef.current) return;
     isNavigatingRef.current = true;
 
     requestAnimationFrame(() => {
-      if (item.slug === 'cleaning-services' || item.placement === 'CLEANING') {
-        router.push({
-          pathname: '/subcategories' as any,
-          params: { slug: 'cleaning-services', categoryName: item.title || 'Cleaning Services' },
-        });
-      } else {
-        router.push({ pathname: '/service-detail', params: { categoryId: item.id, slug: item.slug } });
-      }
+      router.push('/subcategories');
       setTimeout(() => {
         isNavigatingRef.current = false;
       }, 500);
@@ -88,112 +254,35 @@ export const QuickServices = memo(function QuickServices() {
 
   return (
     <View style={styles.wrapper}>
+      {/* Section Header */}
       <View style={styles.header}>
-        <Text style={styles.sectionTitle}>Our Services</Text>
-        <View style={styles.seeAllClip}>
-          <Pressable
-            style={({ pressed }) => [styles.seeAllBtn, pressed && styles.seeAllPressed]}
-            android_ripple={null}
-            accessibilityLabel="View all services">
-            <Text style={styles.seeAll}>See All →</Text>
-          </Pressable>
+        <View style={styles.headerLeft}>
+          <Text style={styles.sectionTitle}>Our Services</Text>
+          <Text style={styles.sectionSubtitle}>
+            Certified doorstep repair & maintenance
+          </Text>
         </View>
+        <Pressable
+          style={({ pressed }) => [styles.seeAllBtn, pressed && styles.seeAllPressed]}
+          onPress={handleSeeAll}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="View all categories"
+        >
+          <Text style={styles.seeAllText}>See All →</Text>
+        </Pressable>
       </View>
+
+      {/* Modern 4-column Flipkart/Amazon category layout */}
       <View style={styles.grid}>
-        {serviceRows.map((row, rowIndex) => (
-          <View key={rowIndex} style={styles.row}>
-            {row.map((item) => (
-              <ServiceCard key={item.id} item={item} onPress={handleCardPress} />
-            ))}
-            {row.length < 3 &&
-              Array.from({ length: 3 - row.length }).map((_, idx) => (
-                <View key={`empty-${idx}`} style={styles.emptyCardSlot} />
-              ))}
-          </View>
+        {displayServices.map((item) => (
+          <ServiceCard
+            key={item.id}
+            item={item}
+            onPress={handleCardPress}
+          />
         ))}
       </View>
     </View>
   );
-});
-
-const styles = StyleSheet.create({
-  wrapper: {
-    paddingHorizontal: Spacing.screen,
-    paddingTop: Spacing.xl,
-    paddingBottom: Spacing.md,
-    backgroundColor: Brand.white,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: Spacing.base,
-  },
-  sectionTitle: {
-    ...Typography.h3,
-    color: Brand.textPrimary,
-  },
-  seeAllClip: {
-    borderRadius: Radius.sm,
-    overflow: 'hidden',
-  },
-  seeAllBtn: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 4,
-    borderRadius: Radius.sm,
-  },
-  seeAllPressed: {
-    opacity: 0.5,
-  },
-  seeAll: {
-    ...Typography.smallMedium,
-    color: Brand.primary,
-    fontWeight: '600',
-  },
-  grid: {
-    gap: Spacing.md,
-    paddingBottom: Spacing.md,
-  },
-  row: {
-    flexDirection: 'row',
-    gap: Spacing.md,
-  },
-  cardWrap: {
-    flex: 1,
-    borderRadius: Radius.lg,
-    backgroundColor: Brand.white,
-    borderWidth: 1,
-    borderColor: Brand.borderLight,
-    overflow: 'hidden',
-    ...Shadow.card,
-  },
-  emptyCardSlot: {
-    flex: 1,
-  },
-  card: {
-    flex: 1,
-    backgroundColor: Brand.white,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.xs,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.sm,
-  },
-  cardPressed: {
-    opacity: 0.7,
-  },
-  iconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: {
-    ...Typography.caption,
-    color: Brand.textPrimary,
-    fontWeight: '600',
-    textAlign: 'center',
-    lineHeight: 15,
-  },
 });

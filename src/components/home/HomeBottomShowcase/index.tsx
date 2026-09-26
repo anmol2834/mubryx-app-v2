@@ -1,6 +1,8 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
+import { useCategoriesQuery } from '@/hooks/queries/useCategoriesQuery';
+import { getCategoryAssetSource } from '@/utils/categoryImages';
 import { useRouter } from 'expo-router';
-import React, { memo, useCallback, useRef } from 'react';
+import React, { memo, useCallback, useMemo, useRef } from 'react';
 import {
   Dimensions,
   Image,
@@ -58,39 +60,146 @@ const FEATURED_CLEANING = [
   },
 ];
 
-// ── Static Featured Appliance Items (0ms Local WebP Assets) ───────────────────
-const FEATURED_APPLIANCES = [
+// ── Metadata & Badges for Appliance Categories (Flipkart / Amazon standard) ──
+const APPLIANCE_META: Record<
+  string,
+  { tag: string; rating: string; reviews: string; price: string; desc: string }
+> = {
+  'ac-repair': { tag: 'Bestseller', rating: '4.9', reviews: '2.4k', price: '₹399', desc: 'Jet foam & gas refill' },
+  'geyser-repair': { tag: 'Same Day', rating: '4.8', reviews: '850+', price: '₹199', desc: 'Water heater & geyser fix' },
+  'washing-machine': { tag: 'Verified Pro', rating: '4.8', reviews: '1.9k', price: '₹249', desc: 'Drum, motor & drain fix' },
+  'refrigerator': { tag: 'Fast Fix', rating: '4.9', reviews: '1.6k', price: '₹299', desc: 'Cooling & gas leak fix' },
+  'microwave': { tag: 'Certified', rating: '4.7', reviews: '920+', price: '₹249', desc: 'Heating & panel repair' },
+  'water-purifier': { tag: 'Genuine Parts', rating: '4.9', reviews: '3.1k', price: '₹299', desc: 'Filter change & tune-up' },
+  'tv-repair': { tag: 'Top Rated', rating: '4.8', reviews: '1.4k', price: '₹299', desc: 'Screen, board & mount fix' },
+  'electrician': { tag: '60-Min Arrival', rating: '4.9', reviews: '4.2k', price: '₹149', desc: 'Wiring, switch & MCB fix' },
+  'plumbing': { tag: 'Express', rating: '4.8', reviews: '3.8k', price: '₹149', desc: 'Taps, leakage & pipe repairs' },
+  'water-dispenser': { tag: 'Doorstep', rating: '4.7', reviews: '640+', price: '₹249', desc: 'Cooling & tap maintenance' },
+  'air-cooler': { tag: 'Seasonal', rating: '4.8', reviews: '780+', price: '₹249', desc: 'Motor, pump & pad replace' },
+};
+
+// ── Static Featured Appliance Items (0ms Local WebP Assets Fallback) ─────────
+const DEFAULT_APPLIANCES = [
   {
-    id: 'app-1',
+    id: '0e7a946e-bb86-46e4-a6c4-502bf4282da2',
+    name: 'Geyser Repair',
+    desc: 'Water heater & geyser fix',
+    rating: '4.8',
+    reviews: '850+',
+    price: '₹199',
+    image: require('@/assets/images/geyser-service.webp'),
+    slug: 'geyser-repair',
+    tag: 'Same Day',
+  },
+  {
+    id: '0b134137-26ca-482c-b92d-89aab6bd347e',
     name: 'AC Service & Repair',
     desc: 'Jet foam & gas refill',
+    rating: '4.9',
+    reviews: '2.4k',
+    price: '₹399',
     image: require('@/assets/images/ac-service.webp'),
     slug: 'ac-repair',
-    tag: 'Guaranteed',
+    tag: 'Bestseller',
   },
   {
-    id: 'app-2',
-    name: 'Refrigerator Care',
-    desc: 'Cooling & gas leak fix',
-    image: require('@/assets/images/fridge-service.webp'),
-    slug: 'refrigerator',
-    tag: 'Quick Fix',
-  },
-  {
-    id: 'app-3',
+    id: '4c64ac2a-df00-4c6f-9c8a-ae9ef2d3bc31',
     name: 'Washing Machine',
     desc: 'Drum, motor & drain fix',
+    rating: '4.8',
+    reviews: '1.9k',
+    price: '₹249',
     image: require('@/assets/images/washing-machine-service.webp'),
     slug: 'washing-machine',
-    tag: 'Doorstep',
+    tag: 'Verified Pro',
   },
   {
-    id: 'app-4',
+    id: 'cc52a098-4561-4a4f-afad-3466d451c297',
+    name: 'Refrigerator Care',
+    desc: 'Cooling & gas leak fix',
+    rating: '4.9',
+    reviews: '1.6k',
+    price: '₹299',
+    image: require('@/assets/images/fridge-service.webp'),
+    slug: 'refrigerator',
+    tag: 'Fast Fix',
+  },
+  {
+    id: '8ca52fc8-2aad-4cbf-86bc-f00dd2f733e7',
+    name: 'Microwave Repair',
+    desc: 'Heating & panel repair',
+    rating: '4.7',
+    reviews: '920+',
+    price: '₹249',
+    image: require('@/assets/images/microwave-service.webp'),
+    slug: 'microwave',
+    tag: 'Certified',
+  },
+  {
+    id: '64f803bb-3a21-4b80-a8c8-56d6ce3f3f4f',
     name: 'Water Purifier & RO',
     desc: 'Filter change & tune-up',
+    rating: '4.9',
+    reviews: '3.1k',
+    price: '₹299',
     image: require('@/assets/images/water-purifier-service.webp'),
     slug: 'water-purifier',
     tag: 'Genuine Parts',
+  },
+  {
+    id: '4fdfbf06-0db1-4576-a657-ff3dd034480e',
+    name: 'TV Repair & Mount',
+    desc: 'Screen, board & installation',
+    rating: '4.8',
+    reviews: '1.4k',
+    price: '₹299',
+    image: require('@/assets/images/tv-service.webp'),
+    slug: 'tv-repair',
+    tag: 'Top Rated',
+  },
+  {
+    id: '63a00900-7956-4697-92b8-c49cd1f4942f',
+    name: 'Electrician Services',
+    desc: 'Wiring, switches & MCB fix',
+    rating: '4.9',
+    reviews: '4.2k',
+    price: '₹149',
+    image: require('@/assets/images/Electrician-Services.webp'),
+    slug: 'electrician',
+    tag: '60-Min Arrival',
+  },
+  {
+    id: '2e3dcc9f-53e6-4d5f-ba07-61af4f00c242',
+    name: 'Plumbing Services',
+    desc: 'Taps, leakage & pipe repairs',
+    rating: '4.8',
+    reviews: '3.8k',
+    price: '₹149',
+    image: require('@/assets/images/Plumbing-Services.webp'),
+    slug: 'plumbing',
+    tag: 'Express',
+  },
+  {
+    id: 'ab5d57aa-a46c-43f1-bbec-6de21bf45c4a',
+    name: 'Water Dispenser',
+    desc: 'Cooling & tap maintenance',
+    rating: '4.7',
+    reviews: '640+',
+    price: '₹249',
+    image: require('@/assets/images/Dispenser-Service.webp'),
+    slug: 'water-dispenser',
+    tag: 'Doorstep',
+  },
+  {
+    id: '9608b9e7-3aca-4088-9e4b-ce2e3d755ec0',
+    name: 'Air Cooler Repair',
+    desc: 'Motor, pump & pad replacement',
+    rating: '4.8',
+    reviews: '780+',
+    price: '₹249',
+    image: require('@/assets/images/cooler-service.webp'),
+    slug: 'air-cooler',
+    tag: 'Seasonal Care',
   },
 ];
 
@@ -104,6 +213,31 @@ const TRUST_POINTS = [
 export const HomeBottomShowcase = memo(function HomeBottomShowcase() {
   const router = useRouter();
   const isNavigatingRef = useRef(false);
+  const { data: apiCategories = [] } = useCategoriesQuery();
+
+  // All appliance categories (strictly excluding cleaning-services / CLEANING placement)
+  const applianceCategories = useMemo(() => {
+    if (apiCategories && apiCategories.length > 0) {
+      return apiCategories
+        .filter((cat) => cat.slug !== 'cleaning-services' && cat.placement !== 'CLEANING')
+        .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0))
+        .map((cat) => {
+          const meta = APPLIANCE_META[cat.slug];
+          return {
+            id: cat.id,
+            name: cat.name,
+            desc: cat.description || meta?.desc || `${cat.name} repair & service`,
+            slug: cat.slug,
+            image: getCategoryAssetSource(cat.image, cat.slug, cat.name),
+            tag: meta?.tag || 'Certified Pro',
+            rating: meta?.rating || '4.8',
+            reviews: meta?.reviews || '1k+',
+            price: meta?.price || '₹199',
+          };
+        });
+    }
+    return DEFAULT_APPLIANCES;
+  }, [apiCategories]);
 
   const navigateSafely = useCallback((pathname: string, params: Record<string, string>) => {
     if (isNavigatingRef.current) return;
@@ -131,11 +265,15 @@ export const HomeBottomShowcase = memo(function HomeBottomShowcase() {
     });
   }, [navigateSafely]);
 
-  const handleApplianceCardPress = useCallback((item: typeof FEATURED_APPLIANCES[0]) => {
-    navigateSafely('/service-detail', {
-      slug: item.slug,
-    });
-  }, [navigateSafely]);
+  const handleApplianceCardPress = useCallback(
+    (item: { slug: string; id?: string }) => {
+      navigateSafely('/service-detail', {
+        slug: item.slug,
+        ...(item.id ? { categoryId: item.id } : {}),
+      });
+    },
+    [navigateSafely]
+  );
 
   return (
     <View style={styles.container}>
@@ -211,36 +349,67 @@ export const HomeBottomShowcase = memo(function HomeBottomShowcase() {
 
       <View style={styles.sectionDivider} />
 
-      {/* ── 3. Appliance Care Section ── */}
+      {/* ── 3. Appliance Care Section (Flipkart / Amazon modern layout) ── */}
       <View style={styles.sectionHeader}>
         <View style={styles.headerLeft}>
-          <Text style={styles.sectionTitle}>Appliance Care & Repair</Text>
-          <Text style={styles.sectionSubtitle}>Certified technicians for doorstep repair</Text>
+          <View style={styles.sectionHeaderTagRow}>
+            <Text style={styles.sectionTitle}>Appliance Care & Repair</Text>
+            <View style={styles.verifiedHeaderBadge}>
+              <Text style={styles.verifiedHeaderBadgeText}>✓ Certified Pros</Text>
+            </View>
+          </View>
+          <Text style={styles.sectionSubtitle}>
+            Verified technicians • Upfront pricing • 30-day warranty
+          </Text>
         </View>
       </View>
 
-      {/* 2x2 Native Vertical Grid for Appliance Cards */}
-      <View style={styles.grid}>
-        {FEATURED_APPLIANCES.map((app) => (
+      {/* 2-column Native Grid for Appliance Cards */}
+      <View style={styles.applianceGrid}>
+        {applianceCategories.map((app) => (
           <Pressable
-            key={app.id}
+            key={app.id || app.slug}
             style={({ pressed }) => [styles.applianceCard, pressed && styles.cardPressed]}
             onPress={() => handleApplianceCardPress(app)}
-            accessibilityLabel={app.name}
+            accessibilityRole="button"
+            accessibilityLabel={`${app.name} service`}
           >
-            <View style={styles.applianceImageWrap}>
+            {/* Visual Image Podium */}
+            <View style={styles.applianceImagePodium}>
               <Image source={app.image} style={styles.applianceImage} resizeMode="contain" />
-            </View>
-            <View style={styles.applianceContent}>
-              <View style={styles.applianceTagWrap}>
+              <View style={styles.applianceTagBadge}>
                 <Text style={styles.applianceTagText}>{app.tag}</Text>
               </View>
-              <Text style={styles.applianceTitle} numberOfLines={1}>
+            </View>
+
+            {/* Content Area */}
+            <View style={styles.applianceContent}>
+              <Text style={styles.applianceTitle} numberOfLines={2}>
                 {app.name}
               </Text>
               <Text style={styles.applianceSubtitle} numberOfLines={1}>
                 {app.desc}
               </Text>
+
+              {/* Rating & Review row */}
+              <View style={styles.applianceRatingRow}>
+                <View style={styles.ratingBadge}>
+                  <Text style={styles.ratingStar}>★</Text>
+                  <Text style={styles.ratingText}>{app.rating || '4.8'}</Text>
+                </View>
+                <Text style={styles.reviewText}>({app.reviews || '1k+'})</Text>
+              </View>
+
+              {/* Bottom Action / Price Row */}
+              <View style={styles.applianceBottomRow}>
+                <View>
+                  <Text style={styles.appliancePriceLabel}>Starts from</Text>
+                  <Text style={styles.appliancePriceValue}>{app.price || '₹199'}</Text>
+                </View>
+                <View style={styles.bookBtn}>
+                  <Text style={styles.bookBtnText}>Book →</Text>
+                </View>
+              </View>
             </View>
           </Pressable>
         ))}
@@ -425,55 +594,154 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     marginVertical: Spacing.md,
   },
+  sectionHeaderTagRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  verifiedHeaderBadge: {
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#DBEAFE',
+  },
+  verifiedHeaderBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#1D4ED8',
+  },
+  applianceGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: Spacing.screen,
+    justifyContent: 'space-between',
+  },
   applianceCard: {
     width: CARD_W,
     backgroundColor: Brand.white,
-    borderRadius: Radius.md,
+    borderRadius: 16,
     marginBottom: GRID_GAP,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    padding: Spacing.sm,
-    alignItems: 'center',
+    borderColor: '#F1F5F9',
+    overflow: 'hidden',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  applianceImageWrap: {
+  applianceImagePodium: {
     width: '100%',
-    height: CARD_W * 0.62,
+    height: CARD_W * 0.70,
     backgroundColor: '#F8FAFC',
-    borderRadius: Radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 6,
+    padding: 10,
+    position: 'relative',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
   },
   applianceImage: {
     width: '100%',
     height: '100%',
   },
-  applianceContent: {
-    width: '100%',
-    marginTop: 8,
-  },
-  applianceTagWrap: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#F0FDF4',
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 3,
-    marginBottom: 4,
+  applianceTagBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 2.5,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 0, 0, 0.06)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 2,
+    elevation: 1,
   },
   applianceTagText: {
     fontSize: 9,
     fontWeight: '700',
-    color: '#16A34A',
+    color: '#0F172A',
+    letterSpacing: 0.2,
+  },
+  applianceContent: {
+    padding: 10,
   },
   applianceTitle: {
     fontSize: 13,
     fontWeight: '700',
     color: Brand.textPrimary,
+    lineHeight: 16,
+    height: 32,
   },
   applianceSubtitle: {
     fontSize: 11,
     color: Brand.textMuted,
     marginTop: 2,
+    lineHeight: 14,
+  },
+  applianceRatingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 6,
+    gap: 4,
+  },
+  ratingBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 4,
+    gap: 2,
+  },
+  ratingStar: {
+    fontSize: 9,
+    color: '#059669',
+  },
+  ratingText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#059669',
+  },
+  reviewText: {
+    fontSize: 10,
+    color: '#94A3B8',
+  },
+  applianceBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#F8FAFC',
+  },
+  appliancePriceLabel: {
+    fontSize: 9,
+    color: Brand.textMuted,
+    fontWeight: '500',
+  },
+  appliancePriceValue: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: Brand.primary,
+  },
+  bookBtn: {
+    backgroundColor: '#EEF6FF',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  bookBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Brand.primary,
   },
   trustCard: {
     marginHorizontal: Spacing.screen,

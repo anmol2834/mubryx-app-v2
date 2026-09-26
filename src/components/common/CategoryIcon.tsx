@@ -6,6 +6,7 @@ export interface CategoryIconProps {
   slug?: string;
   size?: number;
   color?: string;
+  strokeWidth?: number;
 }
 
 /**
@@ -18,6 +19,7 @@ export const CategoryIcon = memo(function CategoryIcon({
   slug,
   size = 24,
   color = '#0052CC',
+  strokeWidth = 2,
 }: CategoryIconProps) {
   const rawKey = (icon || slug || '').trim().toLowerCase();
 
@@ -32,7 +34,7 @@ export const CategoryIcon = memo(function CategoryIcon({
     viewBox: '0 0 24 24',
     fill: 'none' as const,
     stroke: color,
-    strokeWidth: 1.8,
+    strokeWidth,
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
   };
