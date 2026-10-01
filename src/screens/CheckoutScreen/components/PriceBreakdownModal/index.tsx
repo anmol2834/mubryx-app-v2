@@ -1,5 +1,3 @@
-import { Brand, Radius, Spacing, Typography } from '@/constants/brand';
-import type { CartItem } from '@/types/cart';
 import { memo, useCallback, useEffect, useRef } from 'react';
 import {
   Animated,
@@ -15,38 +13,26 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
+import type { CartItem } from '@/types/cart';
+import { $variables, checkoutStyles } from '../../checkout.styles';
 
 const { height: SCREEN_H } = Dimensions.get('window');
-const SHEET_HEIGHT = SCREEN_H * 0.72;
+const SHEET_HEIGHT = SCREEN_H * 0.74;
 
-function XIcon() {
-  return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M18 6L6 18M6 6l12 12"
-        stroke={Brand.textSecondary}
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
-
-function ReceiptIcon({ color }: { color: string }) {
+function ReceiptIcon() {
   return (
     <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
       <Path
         d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1z"
-        stroke={color}
-        strokeWidth={1.8}
+        stroke={$variables.primary}
+        strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <Path
         d="M8 8h8M8 12h8M8 16h5"
-        stroke={color}
-        strokeWidth={1.8}
+        stroke={$variables.primary}
+        strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -86,12 +72,12 @@ export const PriceBreakdownModal = memo(function PriceBreakdownModal({
         Animated.spring(slideAnim, {
           toValue: 0,
           useNativeDriver: true,
-          damping: 20,
-          stiffness: 200,
+          damping: 24,
+          stiffness: 260,
         }),
         Animated.timing(backdropAnim, {
           toValue: 1,
-          duration: 220,
+          duration: 200,
           useNativeDriver: true,
         }),
       ]).start();
@@ -105,12 +91,12 @@ export const PriceBreakdownModal = memo(function PriceBreakdownModal({
     Animated.parallel([
       Animated.timing(slideAnim, {
         toValue: SHEET_HEIGHT,
-        duration: 240,
+        duration: 220,
         useNativeDriver: true,
       }),
       Animated.timing(backdropAnim, {
         toValue: 0,
-        duration: 200,
+        duration: 180,
         useNativeDriver: true,
       }),
     ]).start(() => onClose());
@@ -123,97 +109,99 @@ export const PriceBreakdownModal = memo(function PriceBreakdownModal({
       animationType="none"
       statusBarTranslucent
       onRequestClose={handleClose}>
-      {/* Backdrop */}
       <TouchableWithoutFeedback onPress={handleClose}>
-        <Animated.View style={[sheetS.backdrop, { opacity: backdropAnim }]} />
+        <Animated.View style={[checkoutStyles.modalBackdrop, { opacity: backdropAnim }]} />
       </TouchableWithoutFeedback>
 
-      {/* Sheet panel */}
       <Animated.View
         style={[
-          sheetS.sheet,
-          { paddingBottom: insets.bottom + 16 },
+          checkoutStyles.modalContainer,
+          { height: SHEET_HEIGHT, paddingBottom: insets.bottom + 16 },
           { transform: [{ translateY: slideAnim }] },
         ]}>
-        {/* Handle */}
-        <View style={sheetS.handleWrap}>
-          <View style={sheetS.handle} />
+        <View style={checkoutStyles.modalDragHandleWrap}>
+          <View style={checkoutStyles.modalDragHandle} />
         </View>
 
-        {/* Header */}
-        <View style={sheetS.header}>
-          <View style={sheetS.headerLeft}>
-            <ReceiptIcon color={Brand.primary} />
-            <Text style={sheetS.headerTitle}>Price Breakdown</Text>
+        <View style={checkoutStyles.modalHeader}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <ReceiptIcon />
+            <Text style={checkoutStyles.modalHeaderTitle}>Price Breakdown</Text>
           </View>
-          <Pressable style={sheetS.closeBtn} onPress={handleClose} hitSlop={8} android_ripple={null}>
-            <XIcon />
+          <Pressable style={checkoutStyles.modalCloseBtn} onPress={handleClose} hitSlop={8}>
+            <Text style={{ fontSize: 15, fontWeight: '700', color: $variables.textSecondary }}>✕</Text>
           </Pressable>
         </View>
 
         <ScrollView
-          style={sheetS.scrollArea}
-          contentContainerStyle={sheetS.scrollContent}
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 20 }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled">
-
-          {/* Selected Services list */}
-          <Text style={sheetS.sectionLabel}>Selected Services</Text>
-          <View style={sheetS.card}>
+          {/* Selected Services breakdown */}
+          <Text style={styles.sectionHeaderTitle}>Selected Services ({items.length})</Text>
+          <View style={styles.cardBox}>
             {items.map((item, idx) => {
               const name = item.service?.title || (item as any).title || 'Service';
+              const price = (item.pricing?.unitPrice ?? item.unitPrice ?? 0) * (item.quantity || 1);
               return (
-                <View key={item.id || idx} style={sheetS.itemRow}>
-                  <Text style={sheetS.itemName} numberOfLines={1}>
+                <View key={item.id || idx} style={styles.itemRow}>
+                  <Text style={styles.itemName} numberOfLines={1}>
                     {name} {item.quantity > 1 ? `× ${item.quantity}` : ''}
                   </Text>
-                  <Text style={sheetS.itemPrice}>
-                    {formatPrice(item.unitPrice * item.quantity)}
-                  </Text>
+                  <Text style={styles.itemPrice}>{formatPrice(price)}</Text>
                 </View>
               );
             })}
           </View>
 
-          {/* Detailed Calculations */}
-          <Text style={[sheetS.sectionLabel, { marginTop: Spacing.base }]}>
-            Bill Details
-          </Text>
-          <View style={sheetS.card}>
-            <View style={sheetS.row}>
-              <Text style={sheetS.rowLabel}>Subtotal (Selected Services)</Text>
-              <Text style={sheetS.rowValue}>{formatPrice(subtotal)}</Text>
+          {/* Detailed Calculations (Flipkart order summary style) */}
+          <Text style={[styles.sectionHeaderTitle, { marginTop: 16 }]}>Bill Details</Text>
+          <View style={styles.cardBox}>
+            <View style={checkoutStyles.billRow}>
+              <Text style={checkoutStyles.billLabel}>Item Total (Base Price)</Text>
+              <Text style={checkoutStyles.billValue}>{formatPrice(subtotal)}</Text>
             </View>
 
             {discount > 0 && (
-              <View style={sheetS.row}>
-                <Text style={[sheetS.rowLabel, { color: Brand.success }]}>
+              <View style={checkoutStyles.billRow}>
+                <Text style={[checkoutStyles.billLabel, { color: $variables.success }]}>
                   Coupon Savings
                 </Text>
-                <Text style={[sheetS.rowValue, { color: Brand.success }]}>
+                <Text style={[checkoutStyles.billValue, checkoutStyles.billSavingsText]}>
                   -{formatPrice(discount)}
                 </Text>
               </View>
             )}
 
-            <View style={sheetS.row}>
-              <Text style={sheetS.rowLabel}>GST (18%)</Text>
-              <Text style={sheetS.rowValue}>{formatPrice(gst)}</Text>
+            <View style={checkoutStyles.billRow}>
+              <Text style={checkoutStyles.billLabel}>Taxes & GST (18%)</Text>
+              <Text style={checkoutStyles.billValue}>{formatPrice(gst)}</Text>
             </View>
 
-            <View style={sheetS.divider} />
-
-            <View style={sheetS.rowTotal}>
-              <Text style={sheetS.totalLabel}>Total Amount</Text>
-              <Text style={sheetS.totalPrice}>{formatPrice(grandTotal)}</Text>
+            <View style={checkoutStyles.billRow}>
+              <Text style={checkoutStyles.billLabel}>Technician Visiting Fee</Text>
+              <Text style={[checkoutStyles.billValue, { color: $variables.success }]}>FREE</Text>
             </View>
+
+            <View style={checkoutStyles.billTotalRow}>
+              <Text style={checkoutStyles.billTotalLabel}>Total Amount Payable</Text>
+              <Text style={checkoutStyles.billTotalValue}>{formatPrice(grandTotal)}</Text>
+            </View>
+
+            {discount > 0 && (
+              <View style={checkoutStyles.billSavingsStrip}>
+                <Text style={checkoutStyles.billSavingsStripText}>
+                  🎉 You are saving {formatPrice(discount)} on this booking!
+                </Text>
+              </View>
+            )}
           </View>
         </ScrollView>
 
-        {/* Footer */}
-        <View style={sheetS.footer}>
-          <Pressable style={sheetS.confirmBtn} onPress={handleClose} android_ripple={null}>
-            <Text style={sheetS.confirmText}>Got It</Text>
+        <View style={styles.sheetFooter}>
+          <Pressable style={styles.gotItBtn} onPress={handleClose}>
+            <Text style={styles.gotItBtnText}>Got It</Text>
           </Pressable>
         </View>
       </Animated.View>
@@ -221,59 +209,22 @@ export const PriceBreakdownModal = memo(function PriceBreakdownModal({
   );
 });
 
-const sheetS = StyleSheet.create({
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(10,22,40,0.55)',
+const styles = StyleSheet.create({
+  sectionHeaderTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: $variables.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 8,
   },
-  sheet: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: SHEET_HEIGHT,
-    backgroundColor: Brand.white,
-    borderTopLeftRadius: Radius.xxl,
-    borderTopRightRadius: Radius.xxl,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: -4 },
-        shadowOpacity: 0.18,
-        shadowRadius: 20,
-      },
-      android: { elevation: 24 },
-    }),
-  },
-  handleWrap: { alignItems: 'center', paddingTop: 10, paddingBottom: 4 },
-  handle: {
-    width: 40, height: 4, borderRadius: 2,
-    backgroundColor: Brand.border,
-  },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: Spacing.screen, paddingVertical: Spacing.md,
-    borderBottomWidth: 1, borderBottomColor: Brand.borderLight,
-  },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  headerTitle: { ...Typography.h4, color: Brand.textPrimary, fontWeight: '700' },
-  closeBtn: {
-    width: 34, height: 34, borderRadius: Radius.full,
-    backgroundColor: Brand.surface, alignItems: 'center', justifyContent: 'center',
-  },
-  scrollArea: { flex: 1 },
-  scrollContent: { paddingHorizontal: Spacing.screen, paddingTop: Spacing.base, paddingBottom: Spacing.sm },
-  sectionLabel: {
-    ...Typography.caption, color: Brand.textMuted, textTransform: 'uppercase',
-    letterSpacing: 0.8, fontWeight: '700', marginBottom: Spacing.sm,
-  },
-  card: {
-    backgroundColor: Brand.white,
-    borderRadius: Radius.xl,
-    padding: Spacing.base,
+  cardBox: {
+    backgroundColor: $variables.surface,
+    borderRadius: $variables.radiusMd,
+    padding: 14,
     borderWidth: 1,
-    borderColor: Brand.borderLight,
-    gap: Spacing.sm,
+    borderColor: $variables.border,
+    gap: 8,
   },
   itemRow: {
     flexDirection: 'row',
@@ -281,67 +232,33 @@ const sheetS = StyleSheet.create({
     alignItems: 'center',
   },
   itemName: {
-    ...Typography.bodyMedium,
-    color: Brand.textPrimary,
     flex: 1,
-    paddingRight: Spacing.sm,
+    fontSize: 13,
+    color: $variables.textPrimary,
+    fontWeight: '500',
+    paddingRight: 8,
   },
   itemPrice: {
-    ...Typography.bodyMedium,
-    color: Brand.textPrimary,
-    fontWeight: '600',
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  rowLabel: {
-    ...Typography.smallMedium,
-    color: Brand.textSecondary,
-  },
-  rowValue: {
-    ...Typography.smallMedium,
-    color: Brand.textPrimary,
-    fontWeight: '600',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: Brand.borderLight,
-    marginVertical: 4,
-  },
-  rowTotal: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  totalLabel: {
-    ...Typography.bodyMedium,
-    color: Brand.textPrimary,
+    fontSize: 13,
     fontWeight: '700',
+    color: $variables.textPrimary,
   },
-  totalPrice: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: Brand.primary,
-    letterSpacing: -0.3,
-  },
-  footer: {
-    paddingHorizontal: Spacing.screen,
-    paddingTop: Spacing.sm,
+  sheetFooter: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: Brand.borderLight,
+    borderTopColor: $variables.borderLight,
   },
-  confirmBtn: {
-    backgroundColor: Brand.navy,
-    borderRadius: Radius.xl,
-    paddingVertical: 16,
+  gotItBtn: {
+    backgroundColor: $variables.navy,
+    borderRadius: $variables.radiusLg,
+    paddingVertical: 14,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  confirmText: {
-    ...Typography.bodyMedium,
-    color: Brand.white,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+  gotItBtnText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: $variables.white,
   },
 });

@@ -83,7 +83,14 @@ export const BrowseAppliance = memo(function BrowseAppliance() {
     isNavigatingRef.current = true;
 
     requestAnimationFrame(() => {
-      router.push({ pathname: '/service-detail', params: { categoryId: item.id, slug: item.slug } });
+      router.push({
+        pathname: '/service-detail',
+        params: {
+          categoryId: item.id,
+          slug: item.slug,
+          categoryName: item.title,
+        },
+      });
       setTimeout(() => {
         isNavigatingRef.current = false;
       }, 500);

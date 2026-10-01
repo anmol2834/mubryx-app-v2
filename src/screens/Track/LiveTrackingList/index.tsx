@@ -1,32 +1,84 @@
-import { Brand, Radius, Spacing, Typography } from '@/constants/brand';
-import { memo, useCallback } from 'react';
-import { FlatList, Platform, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { memo, useCallback, useMemo, useState } from 'react';
+import {
+  FlatList,
+  RefreshControl,
+  ScrollView,
+  StatusBar,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle, Line, Path } from 'react-native-svg';
+import { $variables, styles } from '../track.styles';
 import type { ActiveBooking } from '../types';
 import { LiveBookingCard } from './components/LiveBookingCard';
 import { TrackEmptyState } from './components/TrackEmptyState';
 import { TrackListSkeleton } from './components/TrackListSkeleton';
 
-import { HeaderIllustration } from './components/HeaderIllustration';
-
-// ─── Header ───────────────────────────────────────────────────────────────────
-
-const ListHeader = memo(function ListHeader() {
+function SearchIcon() {
   return (
-    <View style={s.listHeader}>
-      <View style={s.listHeaderText}>
-        <Text style={s.listTitle}>Track Your Services</Text>
-        <Text style={s.listSubtitle}>
-          Live updates and real-time tracking{'\n'}of your booked services.
-        </Text>
+    <Svg width={15} height={15} viewBox="0 0 24 24" fill="none"
+      stroke={$variables.textMuted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <Circle cx="11" cy="11" r="8" />
+      <Line x1="21" y1="21" x2="16.65" y2="16.65" />
+    </Svg>
+  );
+}
+
+function NavigationPinIcon() {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none"
+      stroke={$variables.primaryDark} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z" />
+      <Circle cx="12" cy="9" r="2.5" />
+    </Svg>
+  );
+}
+
+const ListHeader = memo(function ListHeader({
+  searchQuery,
+  onSearchChange,
+  showSearch,
+}: {
+  searchQuery: string;
+  onSearchChange: (q: string) => void;
+  showSearch: boolean;
+}) {
+  return (
+    <View>
+      <View style={styles.listHeader}>
+        <View style={styles.listHeaderTopRow}>
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <Text style={styles.listTitle}>Live Service Tracking</Text>
+            <Text style={styles.listSubtitle}>
+              Real-time updates, technician arrival status, and active job tracking.
+            </Text>
+          </View>
+          <View style={styles.listIconBadge}>
+            <NavigationPinIcon />
+          </View>
+        </View>
       </View>
-      <HeaderIllustration />
+
+      {showSearch && (
+        <View style={styles.searchContainer}>
+          <View style={styles.searchWrapper}>
+            <SearchIcon />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search by appliance, service, booking ID..."
+              placeholderTextColor={$variables.textMuted}
+              value={searchQuery}
+              onChangeText={onSearchChange}
+              autoCorrect={false}
+              autoCapitalize="none"
+            />
+          </View>
+        </View>
+      )}
     </View>
   );
-});
-
-const ListFooter = memo(function ListFooter() {
-  return <View style={{ height: Spacing.xxl }} />;
 });
 
 interface Props {
@@ -47,20 +99,35 @@ export const LiveTrackingList = memo(function LiveTrackingList({
   onBookService,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filteredBookings = useMemo(() => {
+    if (!searchQuery.trim()) return bookings;
+    const lower = searchQuery.toLowerCase();
+    return bookings.filter(
+      b =>
+        b.serviceName?.toLowerCase().includes(lower) ||
+        b.bookingNumber?.toLowerCase().includes(lower) ||
+        b.id?.toLowerCase().includes(lower) ||
+        b.engineer?.name?.toLowerCase().includes(lower) ||
+        b.categoryName?.toLowerCase().includes(lower)
+    );
+  }, [bookings, searchQuery]);
 
   const renderItem = useCallback(
     ({ item, index }: { item: ActiveBooking; index: number }) => (
       <LiveBookingCard booking={item} rank={index + 1} onPress={onSelect} />
     ),
-    [onSelect],
+    [onSelect]
   );
 
-  const keyExtractor = useCallback((item: ActiveBooking) => item.bookingId, []);
+  const keyExtractor = useCallback((item: ActiveBooking) => item.bookingId || item.id, []);
 
   if (isLoading) {
     return (
-      <View style={[s.root, { paddingTop: insets.top }]}>
-        <StatusBar barStyle="dark-content" backgroundColor={Brand.white} translucent={false} />
+      <View style={[styles.root, { paddingTop: insets.top }]}>
+        <StatusBar barStyle="dark-content" backgroundColor={$variables.white} translucent={false} />
+        <ListHeader searchQuery="" onSearchChange={() => {}} showSearch={false} />
         <TrackListSkeleton />
       </View>
     );
@@ -68,8 +135,9 @@ export const LiveTrackingList = memo(function LiveTrackingList({
 
   if (bookings.length === 0) {
     return (
-      <View style={[s.root, { paddingTop: insets.top }]}>
-        <StatusBar barStyle="dark-content" backgroundColor={Brand.white} translucent={false} />
+      <View style={[styles.root, { paddingTop: insets.top }]}>
+        <StatusBar barStyle="dark-content" backgroundColor={$variables.white} translucent={false} />
+        <ListHeader searchQuery="" onSearchChange={() => {}} showSearch={false} />
         <ScrollView
           contentContainerStyle={{ flexGrow: 1 }}
           refreshControl={
@@ -77,8 +145,8 @@ export const LiveTrackingList = memo(function LiveTrackingList({
               <RefreshControl
                 refreshing={isRefreshing}
                 onRefresh={onRefresh}
-                colors={[Brand.primary]}
-                tintColor={Brand.primary}
+                colors={[$variables.primaryDark]}
+                tintColor={$variables.primaryDark}
               />
             ) : undefined
           }>
@@ -89,70 +157,32 @@ export const LiveTrackingList = memo(function LiveTrackingList({
   }
 
   return (
-    <View style={[s.root, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={Brand.white} translucent={false} />
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <StatusBar barStyle="dark-content" backgroundColor={$variables.white} translucent={false} />
       <FlatList
-        data={bookings}
+        data={filteredBookings}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
-        ListHeaderComponent={<ListHeader />}
-        ListFooterComponent={<ListFooter />}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+        ListHeaderComponent={
+          <ListHeader
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            showSearch={bookings.length > 2}
+          />
+        }
+        contentContainerStyle={[styles.listContent, { paddingBottom: 110 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
-        removeClippedSubviews={false}
-        initialNumToRender={5}
-        maxToRenderPerBatch={5}
-        windowSize={7}
         refreshControl={
           onRefresh ? (
             <RefreshControl
               refreshing={isRefreshing}
               onRefresh={onRefresh}
-              colors={[Brand.primary]}
-              tintColor={Brand.primary}
+              colors={[$variables.primaryDark]}
+              tintColor={$variables.primaryDark}
             />
           ) : undefined
         }
       />
     </View>
   );
-});
-
-const s = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-    ...Platform.select({
-      android: { paddingTop: 0 },
-    }),
-  },
-  listHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingTop: Spacing.md,
-    paddingBottom: Spacing.base,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-    marginBottom: Spacing.base,
-  },
-  listHeaderText: {
-    flex: 1,
-    paddingRight: 8,
-    gap: 4,
-  },
-  listTitle: {
-    fontSize: 22,
-    fontWeight: '800' as const,
-    color: '#0F172A',
-    letterSpacing: -0.4,
-  },
-  listSubtitle: {
-    fontSize: 12.5,
-    lineHeight: 18,
-    color: '#64748B',
-    fontWeight: '400' as const,
-  },
 });

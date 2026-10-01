@@ -1,194 +1,140 @@
-import React, { memo, useCallback } from 'react';
+import { memo, useCallback } from 'react';
 import {
   Image,
+  Linking,
   Pressable,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
-import { Brand, Radius, Shadow, Spacing } from '@/constants/brand';
+import Svg, { Circle, Path, Polyline } from 'react-native-svg';
 import { getCategoryAssetSource } from '@/utils/categoryImages';
+import { $variables, styles } from '../../track.styles';
 import type { ActiveBooking } from '../../types';
-
-// ─── Icons ────────────────────────────────────────────────────────────────────
-
-function VerifiedBadge() {
-  return (
-    <Svg width={15} height={15} viewBox="0 0 16 16" fill="none">
-      <Circle cx="8" cy="8" r="8" fill="#2563EB" />
-      <Path
-        d="M5 8.2L6.9 10.1L11.2 5.8"
-        stroke="#FFFFFF"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
-}
 
 function StarIcon() {
   return (
-    <Svg width={13} height={13} viewBox="0 0 24 24" fill="#EAB308">
+    <Svg width={12} height={12} viewBox="0 0 24 24" fill="#F59E0B" stroke="#F59E0B" strokeWidth={1.5}>
       <Path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
     </Svg>
   );
 }
 
-function DefaultPersonIcon() {
+function PhoneIcon() {
   return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"
-        stroke="#94A3B8"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <Circle cx="12" cy="7" r="4" stroke="#94A3B8" strokeWidth="2" />
+    <Svg width={13} height={13} viewBox="0 0 24 24" fill="none"
+      stroke={$variables.primaryDark} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 1.27h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.85a16 16 0 0 0 6.29 6.29l1.95-1.95a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7a2 2 0 0 1 1.72 2.02z" />
     </Svg>
   );
 }
 
-function TrackPinIcon() {
+function NavigationArrow() {
   return (
-    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"
-        stroke="#FFFFFF"
-        strokeWidth="2.2"
-        strokeLinejoin="round"
-      />
-      <Circle cx="12" cy="9" r="2.5" stroke="#FFFFFF" strokeWidth="2.2" />
+    <Svg width={13} height={13} viewBox="0 0 24 24" fill="none"
+      stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <Polyline points="3 11 22 2 13 21 11 13 3 11" />
     </Svg>
   );
 }
 
-function ChevronRightIcon() {
+function CalClockIcon() {
   return (
-    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M9 18l6-6-6-6"
-        stroke="#FFFFFF"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+    <Svg width={11} height={11} viewBox="0 0 24 24" fill="none"
+      stroke={$variables.textSubtle} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <Circle cx="12" cy="12" r="9" />
+      <Path d="M12 7v5l3 3" />
     </Svg>
   );
 }
-
-// ─── Status Configuration ─────────────────────────────────────────────────────
 
 interface StatusConfig {
   label: string;
   bg: string;
   text: string;
   dot: string;
-  isLive: boolean;
+  progressPercent: string;
+  stageName: string;
 }
 
 function getStatusConfig(booking: ActiveBooking): StatusConfig {
   const status = (booking.statusRaw || '').toUpperCase();
   const stage = booking.currentStage;
 
-  if (status === 'CANCELLED' || status.includes('CANCEL')) {
+  if (status.includes('CANCEL')) {
     return {
-      label: 'Service Cancelled',
-      bg: '#FEF2F2',
-      text: '#DC2626',
-      dot: '#EF4444',
-      isLive: false,
+      label: 'Cancelled',
+      bg: $variables.statusCancelledBg,
+      text: $variables.statusCancelled,
+      dot: $variables.statusCancelled,
+      progressPercent: '0%',
+      stageName: 'Cancelled',
     };
   }
 
-  if (status === 'COMPLETED' || stage === 'completed') {
+  if (status.includes('COMPLET') || stage === 'completed') {
     return {
       label: 'Service Completed',
-      bg: '#ECFDF5',
-      text: '#16A34A',
-      dot: '#22C55E',
-      isLive: false,
+      bg: $variables.statusCompletedBg,
+      text: $variables.statusCompleted,
+      dot: $variables.statusCompleted,
+      progressPercent: '100%',
+      stageName: 'Completed',
     };
   }
 
-  if (
-    stage === 'journey' ||
-    status === 'TECHNICIAN_ON_THE_WAY' ||
-    status === 'EN_ROUTE'
-  ) {
+  if (stage === 'journey' || status.includes('ON_THE_WAY') || status.includes('EN_ROUTE')) {
     return {
-      label: 'Technician On The Way',
-      bg: '#DCFCE7',
-      text: '#15803D',
-      dot: '#22C55E',
-      isLive: true,
+      label: 'Pro En Route',
+      bg: $variables.statusEnRouteBg,
+      text: $variables.statusEnRoute,
+      dot: $variables.statusEnRoute,
+      progressPercent: '65%',
+      stageName: 'On The Way',
     };
   }
 
-  if (
-    stage === 'nearby' ||
-    stage === 'arrived' ||
-    status === 'TECHNICIAN_ARRIVED'
-  ) {
+  if (stage === 'nearby' || stage === 'arrived' || status.includes('ARRIVED')) {
     return {
-      label: 'Technician Arrived',
-      bg: '#DCFCE7',
-      text: '#15803D',
-      dot: '#22C55E',
-      isLive: true,
+      label: 'Pro Arrived',
+      bg: $variables.statusEnRouteBg,
+      text: $variables.statusEnRoute,
+      dot: $variables.statusEnRoute,
+      progressPercent: '75%',
+      stageName: 'Arrived at Location',
     };
   }
 
-  if (
-    stage === 'started' ||
-    status === 'SERVICE_STARTED' ||
-    status === 'IN_PROGRESS'
-  ) {
+  if (stage === 'started' || status.includes('STARTED') || status.includes('IN_PROGRESS')) {
     return {
       label: 'Service In Progress',
-      bg: '#DCFCE7',
-      text: '#15803D',
-      dot: '#22C55E',
-      isLive: true,
+      bg: '#FAF5FF',
+      text: '#7C3AED',
+      dot: '#7C3AED',
+      progressPercent: '85%',
+      stageName: 'Under Repair',
     };
   }
 
-  if (stage === 'assigned' || status === 'TECHNICIAN_ASSIGNED') {
+  if (stage === 'assigned' || status.includes('ASSIGNED')) {
     return {
-      label: 'Technician Assigned',
-      bg: '#EFF6FF',
-      text: '#2563EB',
-      dot: '#3B82F6',
-      isLive: true,
-    };
-  }
-
-  if (
-    status === 'TECHNICIAN_SEARCHING' ||
-    status === 'PENDING_MATCHING' ||
-    !booking.engineer
-  ) {
-    return {
-      label: 'Finding Technician',
-      bg: '#EFF6FF',
-      text: '#2563EB',
-      dot: '#3B82F6',
-      isLive: false,
+      label: 'Engineer Assigned',
+      bg: $variables.statusAssignedBg,
+      text: $variables.statusAssigned,
+      dot: $variables.statusAssigned,
+      progressPercent: '40%',
+      stageName: 'Assigned',
     };
   }
 
   return {
-    label: 'Upcoming Service',
-    bg: '#F5F3FF',
-    text: '#7C3AED',
-    dot: '#8B5CF6',
-    isLive: false,
+    label: 'Booking Confirmed',
+    bg: $variables.statusPendingBg,
+    text: $variables.statusPending,
+    dot: $variables.statusPending,
+    progressPercent: '20%',
+    stageName: 'Confirmed',
   };
 }
-
-// ─── Component Props ──────────────────────────────────────────────────────────
 
 interface Props {
   booking: ActiveBooking;
@@ -201,375 +147,146 @@ export const LiveBookingCard = memo(function LiveBookingCard({
   onPress,
 }: Props) {
   const statusCfg = getStatusConfig(booking);
-  const handlePress = useCallback(
-    () => onPress(booking.id),
-    [booking.id, onPress],
-  );
+  const handlePress = useCallback(() => onPress(booking.id), [booking.id, onPress]);
 
   const displayBookingId =
     booking.bookingNumber?.replace(/^#*/, '#') ||
     `#MBX${String(booking.id).slice(-6).toUpperCase()}`;
 
-  // Image resolution logic for service / category image
   const imageSource = getCategoryAssetSource(
     booking.serviceImage || booking.categoryImage,
     booking.categorySlug,
     booking.serviceName || booking.applianceName,
   );
 
-  const engineerPhoto =
-    booking.engineer?.photo || booking.engineer?.profilePhoto;
-
-  const isCancelled =
-    (booking.statusRaw || '').toUpperCase().includes('CANCEL') ||
-    statusCfg.label === 'Service Cancelled';
-
-  const isCompleted =
-    (booking.statusRaw || '').toUpperCase().includes('COMPLET') ||
-    booking.currentStage === 'completed';
+  const handleCall = useCallback(() => {
+    const phone = booking.engineer?.phone || '+918000000000';
+    Linking.openURL(`tel:${phone}`).catch(() => {});
+  }, [booking.engineer]);
 
   return (
-    <View style={s.cardWrapper}>
-      <Pressable
-        style={({ pressed }) => [s.card, pressed && s.cardPressed]}
-        onPress={handlePress}
-        android_ripple={{ color: '#F1F5F9', borderless: false }}>
-        {/* ─── Top Row: Status Pill (Left) + Scheduled Date & Time (Right) ─── */}
-        <View style={s.headerRow}>
-          {/* Status Pill with colored dot */}
-          <View style={[s.statusPill, { backgroundColor: statusCfg.bg }]}>
-            <View style={[s.statusDot, { backgroundColor: statusCfg.dot }]} />
-            <Text style={[s.statusText, { color: statusCfg.text }]}>
-              {statusCfg.label}
-            </Text>
-          </View>
+    <Pressable
+      style={({ pressed }) => [styles.trackCard, pressed && { opacity: 0.97 }]}
+      onPress={handlePress}
+      accessibilityRole="button"
+      accessibilityLabel={`Track booking ${displayBookingId}`}>
+      {/* Header Row: Status badge + Scheduled slot / Booking ID */}
+      <View style={styles.trackCardHeader}>
+        <View style={[styles.statusBadge, { backgroundColor: statusCfg.bg }]}>
+          <View style={[styles.statusDot, { backgroundColor: statusCfg.dot }]} />
+          <Text style={[styles.statusBadgeText, { color: statusCfg.text }]}>
+            {statusCfg.label}
+          </Text>
+        </View>
+        <Text style={styles.bookingIdBadge}>{displayBookingId}</Text>
+      </View>
 
-          {/* Scheduled Date & Time */}
-          <View style={s.scheduleContainer}>
-            <Text style={s.scheduleDate} numberOfLines={1}>
-              {booking.scheduledDate}
-            </Text>
-            <Text style={s.scheduleTime} numberOfLines={1}>
-              {booking.scheduledTime}
-            </Text>
-          </View>
+      {/* Main Body */}
+      <View style={styles.trackCardBody}>
+        <View style={styles.thumbnailWrapper}>
+          <Image source={imageSource} style={styles.thumbnailImage} resizeMode="cover" />
         </View>
 
-        {/* ─── Main Content Row: Appliance Image + Details ─── */}
-        <View style={s.contentRow}>
-          {/* Appliance / Service Image Box */}
-          <View style={s.imageBox}>
-            <Image
-              source={imageSource}
-              style={s.applianceImage}
-              resizeMode="cover"
-            />
-          </View>
+        <View style={styles.bodyDetails}>
+          <Text style={styles.serviceTitle} numberOfLines={2}>
+            {booking.serviceName || 'Home Appliance Service'}
+          </Text>
 
-          {/* Details Column */}
-          <View style={s.detailsCol}>
-            <Text style={s.serviceTitle} numberOfLines={2}>
-              {booking.serviceName}
-            </Text>
-            <Text style={s.bookingIdText}>
-              Booking ID: {displayBookingId}
-            </Text>
-
-            {/* Technician / Assignment Block */}
-            <View style={s.assignmentRow}>
-              {booking.engineer?.name ? (
-                <>
-                  {/* Technician Avatar Photo or Initials */}
-                  <View style={s.techAvatarWrapper}>
-                    {engineerPhoto &&
-                    /^(http|https|data):/i.test(engineerPhoto) ? (
-                      <Image
-                        source={{ uri: engineerPhoto }}
-                        style={s.techAvatarImage}
-                        resizeMode="cover"
-                      />
-                    ) : (
-                      <View style={s.techAvatarFallback}>
-                        <Text style={s.techAvatarInitials}>
-                          {booking.engineer.avatarInitials ||
-                            booking.engineer.name.slice(0, 2).toUpperCase()}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-
-                  {/* Technician Info */}
-                  <View style={s.techInfoCol}>
-                    <View style={s.techNameRow}>
-                      <Text style={s.techName} numberOfLines={1}>
-                        {booking.engineer.name}
-                      </Text>
-                      <VerifiedBadge />
-                    </View>
-                    <View style={s.ratingRow}>
-                      <StarIcon />
-                      <Text style={s.ratingText}>
-                        {booking.engineer.rating || '4.8'}
-                      </Text>
-                      <Text style={s.jobsCountText}>
-                        ({booking.engineer.completedJobs || '320'} jobs)
-                      </Text>
-                    </View>
-                  </View>
-                </>
-              ) : isCancelled ? (
-                <>
-                  <View style={s.placeholderAvatar}>
-                    <DefaultPersonIcon />
-                  </View>
-                  <View style={s.assigningTextCol}>
-                    <Text style={s.cancelledHeading}>Cancelled by you</Text>
-                    <Text style={s.assigningSubText}>
-                      on {booking.scheduledDate}
-                    </Text>
-                  </View>
-                </>
-              ) : (
-                <>
-                  <View style={s.placeholderAvatar}>
-                    <DefaultPersonIcon />
-                  </View>
-                  <View style={s.assigningTextCol}>
-                    <Text style={s.assigningHeading}>
-                      Assigning a technician...
-                    </Text>
-                    <Text style={s.assigningSubText}>
-                      We&apos;ll notify you once confirmed.
-                    </Text>
-                  </View>
-                </>
-              )}
+          <View style={styles.categoryRow}>
+            <View style={styles.categoryBadge}>
+              <Text style={styles.categoryBadgeText}>
+                {booking.categoryName || 'Appliance Care'}
+              </Text>
             </View>
           </View>
-        </View>
 
-        {/* ─── Bottom Action: "Track Live >" Button ─── */}
-        {/* Shown for active / trackable services (matching screenshot) */}
-        {!isCancelled && !isCompleted && (
-          <Pressable
-            style={({ pressed }) => [
-              s.trackLiveBtn,
-              pressed && s.trackLiveBtnPressed,
+          <View style={styles.slotRow}>
+            <CalClockIcon />
+            <Text style={styles.slotText}>
+              {booking.scheduledDate} • {booking.scheduledTime}
+            </Text>
+          </View>
+
+          <View style={styles.priceRow}>
+            <Text style={styles.amountText}>₹{booking.price || '499'}</Text>
+          </View>
+        </View>
+      </View>
+
+      {/* Amazon-style Progress Tracker Bar on Card */}
+      <View style={styles.miniProgressContainer}>
+        <View style={styles.miniProgressBarTrack}>
+          <View
+            style={[
+              styles.miniProgressBarFill,
+              {
+                width: statusCfg.progressPercent as any,
+                backgroundColor: statusCfg.dot,
+              },
             ]}
-            onPress={handlePress}>
-            <View style={s.trackLiveBtnContent}>
-              <TrackPinIcon />
-              <Text style={s.trackLiveText}>Track Live</Text>
-              <ChevronRightIcon />
-            </View>
-          </Pressable>
-        )}
-      </Pressable>
-    </View>
-  );
-});
+          />
+        </View>
+        <View style={styles.miniProgressLabelsRow}>
+          <Text style={[styles.miniProgressLabel, styles.miniProgressLabelActive]}>
+            Confirmed
+          </Text>
+          <Text style={[styles.miniProgressLabel, statusCfg.progressPercent !== '20%' && styles.miniProgressLabelActive]}>
+            Assigned
+          </Text>
+          <Text style={[styles.miniProgressLabel, ['65%', '75%', '85%', '100%'].includes(statusCfg.progressPercent) && styles.miniProgressLabelActive]}>
+            On Way
+          </Text>
+          <Text style={[styles.miniProgressLabel, statusCfg.progressPercent === '100%' && styles.miniProgressLabelActive]}>
+            Completed
+          </Text>
+        </View>
+      </View>
 
-const s = StyleSheet.create({
-  cardWrapper: {
-    marginHorizontal: 12,
-    marginBottom: 14,
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 15,
-    borderWidth: 1,
-    borderColor: '#E8EDF2',
-    ...Shadow.card,
-    elevation: 2,
-  },
-  cardPressed: {
-    opacity: 0.96,
-    transform: [{ scale: 0.995 }],
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: 14,
-  },
-  statusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Radius.full,
-    gap: 6,
-  },
-  statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-  },
-  statusText: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: -0.1,
-  },
-  scheduleContainer: {
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-    maxWidth: '50%',
-  },
-  scheduleDate: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#64748B',
-    marginBottom: 2,
-    textAlign: 'right',
-  },
-  scheduleTime: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#334155',
-    textAlign: 'right',
-  },
-  contentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  imageBox: {
-    width: 80,
-    height: 80,
-    borderRadius: 14,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    overflow: 'hidden',
-  },
-  applianceImage: {
-    width: '100%',
-    height: '100%',
-  },
-  detailsCol: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  serviceTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
-    letterSpacing: -0.2,
-    lineHeight: 20,
-  },
-  bookingIdText: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 2,
-    marginBottom: 8,
-    fontWeight: '500',
-  },
-  assignmentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  techAvatarWrapper: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    overflow: 'hidden',
-    backgroundColor: '#E2E8F0',
-  },
-  techAvatarImage: {
-    width: 36,
-    height: 36,
-  },
-  techAvatarFallback: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#1E293B',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  techAvatarInitials: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  techInfoCol: {
-    flex: 1,
-    gap: 2,
-  },
-  techNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  techName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  ratingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  ratingText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  jobsCountText: {
-    fontSize: 12,
-    color: '#64748B',
-    fontWeight: '400',
-  },
-  placeholderAvatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  assigningTextCol: {
-    flex: 1,
-  },
-  assigningHeading: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#334155',
-  },
-  cancelledHeading: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#475569',
-  },
-  assigningSubText: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 1,
-  },
-  trackLiveBtn: {
-    backgroundColor: '#0F172A',
-    borderRadius: 14,
-    marginTop: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-  },
-  trackLiveBtnPressed: {
-    backgroundColor: '#1E293B',
-    opacity: 0.94,
-  },
-  trackLiveBtnContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  trackLiveText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: 0.2,
-  },
+      {/* Pro Assigned or Searching Meta Row */}
+      <View style={styles.engineerMetaRow}>
+        <View style={styles.engineerLeft}>
+          <View style={styles.engineerAvatar}>
+            <Text style={styles.engineerAvatarText}>
+              {booking.engineer?.name ? booking.engineer.name.charAt(0).toUpperCase() : '?'}
+            </Text>
+          </View>
+          <View>
+            <Text style={styles.engineerName} numberOfLines={1}>
+              {booking.engineer?.name ? booking.engineer.name : 'Finding certified engineer...'}
+            </Text>
+          </View>
+        </View>
+
+        {booking.engineer?.rating ? (
+          <View style={styles.engineerRatingWrap}>
+            <StarIcon />
+            <Text style={styles.engineerRatingText}>{booking.engineer.rating}</Text>
+          </View>
+        ) : null}
+      </View>
+
+      {/* Action Buttons Row */}
+      <View style={styles.cardActionsRow}>
+        {booking.engineer?.phone ? (
+          <Pressable
+            style={styles.btnActionSecondary}
+            onPress={handleCall}
+            accessibilityRole="button"
+            accessibilityLabel="Call technician">
+            <PhoneIcon />
+            <Text style={styles.btnActionSecondaryText}>Call Pro</Text>
+          </Pressable>
+        ) : null}
+
+        <Pressable
+          style={styles.btnActionPrimary}
+          onPress={handlePress}
+          accessibilityRole="button"
+          accessibilityLabel="Track live status">
+          <NavigationArrow />
+          <Text style={styles.btnActionPrimaryText}>Track Live Status</Text>
+        </Pressable>
+      </View>
+    </Pressable>
+  );
 });

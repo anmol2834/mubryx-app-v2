@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { QuickServicesSkeleton } from '../Skeletons/HomeServiceSkeleton';
+import { FALLBACK_CATEGORIES } from '@/constants/fallbackCatalog';
 import { styles } from './quickServices.scss';
 
 // ── Soft, modern, lightweight pastel tints (Flipkart / Amazon standard) ───────
@@ -113,18 +114,19 @@ const CATEGORY_STYLE_MAP: Record<
   },
 };
 
-const DEFAULT_CATEGORIES = Object.entries(CATEGORY_STYLE_MAP)
-  .sort(([, a], [, b]) => a.displayOrder - b.displayOrder)
-  .map(([slug, meta]) => ({
-    id: slug,
-    title: meta.title,
-    slug,
-    icon: meta.icon,
-    iconBg: meta.iconBg,
-    iconColor: meta.iconColor,
-    placement: meta.placement,
-    displayOrder: meta.displayOrder,
-  }));
+const DEFAULT_CATEGORIES = FALLBACK_CATEGORIES.map((cat) => {
+  const meta = CATEGORY_STYLE_MAP[cat.slug];
+  return {
+    id: cat.id,
+    title: cat.name,
+    slug: cat.slug,
+    icon: cat.icon || meta?.icon || cat.slug,
+    iconBg: meta?.iconBg || cat.iconBg || '#F0F7FF',
+    iconColor: meta?.iconColor || cat.iconColor || '#0052CC',
+    placement: cat.placement,
+    displayOrder: cat.displayOrder ?? 0,
+  };
+});
 
 interface ServiceCardProps {
   item: {
@@ -181,10 +183,8 @@ const ServiceCard = memo(function ServiceCard({ item, onPress }: ServiceCardProp
 
 export const QuickServices = memo(function QuickServices() {
   const router = useRouter();
-  const { data: apiCategories = [], isLoading: isQueryLoading } = useCategoriesQuery();
+  const { data: apiCategories = [] } = useCategoriesQuery();
   const isNavigatingRef = useRef(false);
-
-  const isLoading = isQueryLoading && apiCategories.length === 0;
 
   const displayServices = useMemo(() => {
     if (!apiCategories || apiCategories.length === 0) {
@@ -225,7 +225,11 @@ export const QuickServices = memo(function QuickServices() {
           // All other services route to direct service detail page
           router.push({
             pathname: '/service-detail',
-            params: { categoryId: item.id, slug: item.slug },
+            params: {
+              categoryId: item.id,
+              slug: item.slug,
+              categoryName: item.title,
+            },
           });
         }
         setTimeout(() => {
@@ -248,7 +252,7 @@ export const QuickServices = memo(function QuickServices() {
     });
   }, [router]);
 
-  if (isLoading) {
+  if (displayServices.length === 0) {
     return <QuickServicesSkeleton />;
   }
 

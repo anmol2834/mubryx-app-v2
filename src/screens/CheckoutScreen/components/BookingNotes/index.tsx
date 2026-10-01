@@ -1,7 +1,7 @@
-import { Brand, Radius, Spacing, Typography } from '@/constants/brand';
-import { NOTE_CHIPS, type NoteChip } from '@/screens/CheckoutScreen/hooks/useCheckout';
 import { memo, useCallback } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { NOTE_CHIPS, type NoteChip } from '@/screens/CheckoutScreen/hooks/useCheckout';
+import { $variables, checkoutStyles } from '../../checkout.styles';
 
 interface BookingNotesProps {
   noteText: string;
@@ -24,44 +24,41 @@ export const BookingNotes = memo(function BookingNotes({
   );
 
   return (
-    <View style={styles.card}>
+    <View style={checkoutStyles.card}>
       {/* Header */}
       <View style={styles.headerRow}>
-        <Text style={styles.heading}>Booking Notes</Text>
+        <Text style={styles.heading}>Instructions for Technician</Text>
         <View style={styles.optionalBadge}>
           <Text style={styles.optionalText}>Optional</Text>
         </View>
       </View>
 
-      {/* Quick chips */}
+      {/* Quick Chips */}
       <View style={styles.chipsWrap}>
         {NOTE_CHIPS.map((chip) => {
           const active = activeChips.has(chip);
           return (
             <Pressable
               key={chip}
-              style={({ pressed }) => [
-                styles.chip,
-                active && styles.chipActive,
-                pressed && styles.chipPressed,
-              ]}
+              style={[styles.chip, active && styles.chipActive]}
               onPress={() => handleToggle(chip)}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: active }}>
               <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                {active ? '✓ ' : ''}{chip}
+                {active ? '✓ ' : '+ '}
+                {chip}
               </Text>
             </Pressable>
           );
         })}
       </View>
 
-      {/* Text input */}
+      {/* Text Area */}
       <View style={styles.inputWrap}>
         <TextInput
           style={styles.input}
-          placeholder="Add any special instructions for the technician..."
-          placeholderTextColor={Brand.textMuted}
+          placeholder="Any special instruction or landmark details..."
+          placeholderTextColor={$variables.textMuted}
           value={noteText}
           onChangeText={onNoteChange}
           multiline
@@ -80,81 +77,73 @@ export const BookingNotes = memo(function BookingNotes({
 });
 
 const styles = StyleSheet.create({
-  card: {
-    marginHorizontal: Spacing.screen,
-    backgroundColor: Brand.white,
-    borderRadius: Radius.xl,
-    padding: Spacing.base,
-    borderWidth: 1,
-    borderColor: Brand.borderLight,
-  },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
-    marginBottom: Spacing.md,
+    justifyContent: 'space-between',
+    marginBottom: 10,
   },
   heading: {
-    ...Typography.h4,
-    color: Brand.textPrimary,
-    letterSpacing: -0.2,
+    fontSize: 14,
+    fontWeight: '800',
+    color: $variables.textPrimary,
   },
   optionalBadge: {
-    backgroundColor: Brand.surface,
-    borderRadius: Radius.full,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 3,
-    borderWidth: 1,
-    borderColor: Brand.border,
+    backgroundColor: $variables.surface,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
   },
   optionalText: {
-    ...Typography.caption,
-    color: Brand.textMuted,
+    fontSize: 10,
+    fontWeight: '700',
+    color: $variables.textMuted,
   },
   chipsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: Spacing.sm,
-    marginBottom: Spacing.md,
+    gap: 8,
+    marginBottom: 12,
   },
   chip: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 8,
-    borderRadius: Radius.full,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
     borderWidth: 1.5,
-    borderColor: Brand.border,
-    backgroundColor: Brand.white,
+    borderColor: $variables.border,
+    backgroundColor: $variables.surface,
   },
   chipActive: {
-    borderColor: Brand.primary,
-    backgroundColor: Brand.primarySoft,
+    borderColor: $variables.primary,
+    backgroundColor: $variables.primaryLight,
   },
-  chipPressed: { opacity: 0.7 },
   chipText: {
-    ...Typography.smallMedium,
-    color: Brand.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+    color: $variables.textSecondary,
   },
   chipTextActive: {
-    color: Brand.primary,
+    color: $variables.primary,
     fontWeight: '700',
   },
   inputWrap: {
     borderWidth: 1.5,
-    borderColor: Brand.border,
-    borderRadius: Radius.lg,
-    backgroundColor: Brand.offWhite,
-    padding: Spacing.md,
+    borderColor: $variables.border,
+    borderRadius: $variables.radiusMd,
+    backgroundColor: $variables.surface,
+    padding: 10,
   },
   input: {
-    ...Typography.small,
-    color: Brand.textPrimary,
-    minHeight: 72,
+    fontSize: 13,
+    color: $variables.textPrimary,
+    minHeight: 60,
     padding: 0,
   },
   charCount: {
-    ...Typography.caption,
-    color: Brand.textMuted,
+    fontSize: 10,
+    fontWeight: '600',
+    color: $variables.textMuted,
     textAlign: 'right',
-    marginTop: 6,
+    marginTop: 4,
   },
 });

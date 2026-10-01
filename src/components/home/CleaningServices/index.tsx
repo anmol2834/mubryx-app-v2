@@ -100,9 +100,13 @@ export const CleaningServices = memo(function CleaningServices() {
           pathname: '/service-detail' as any,
           params: {
             slug: 'cleaning-services',
+            categoryName: 'Cleaning Services',
             categoryId: item.categoryId || 'cleaning-services',
             subCategorySlug: item.slug,
             subCategoryId: item.id,
+            subCategoryName: item.name,
+            subCategoryImage: item.image || '',
+            subCategoryDesc: item.description || '',
           },
         });
         setTimeout(() => {

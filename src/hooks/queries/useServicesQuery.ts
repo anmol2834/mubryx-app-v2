@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { serviceService } from '@/services/serviceService';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { serviceService, PaginatedServiceResponse } from '@/services/serviceService';
 import { ServiceApiDto } from '@/types/service';
+import { CatalogResponse } from '@/services/catalogService';
+import { CATALOG_QUERY_KEY } from './useCatalogQuery';
 
 export interface UseServicesOptions {
   categoryId?: string;
@@ -14,6 +16,7 @@ export interface UseServicesOptions {
 }
 
 export function useServicesQuery(optionsOrCategoryId?: UseServicesOptions | string, searchArg?: string) {
+  const queryClient = useQueryClient();
   const options: UseServicesOptions =
     typeof optionsOrCategoryId === 'string'
       ? { categoryId: optionsOrCategoryId, search: searchArg }
@@ -63,11 +66,40 @@ export function useServicesQuery(optionsOrCategoryId?: UseServicesOptions | stri
       }
       return undefined;
     },
+    placeholderData: () => {
+      const cachedCatalog = queryClient.getQueryData<CatalogResponse>(CATALOG_QUERY_KEY);
+      if (!cachedCatalog?.services?.length) return undefined;
+      const matched = cachedCatalog.services.filter((s: any) => {
+        if (subCategoryId && s.subCategoryId === subCategoryId) return true;
+        if (subCategorySlug && s.subCategory?.slug?.toLowerCase() === subCategorySlug.toLowerCase()) return true;
+        if (categoryId && (s.categoryId === categoryId || s.Category?.id === categoryId || s.Category?.slug === categoryId)) return true;
+        if (categorySlug && (s.Category?.slug === categorySlug || s.categoryId === categorySlug)) return true;
+        return false;
+      });
+      if (matched.length > 0) {
+        return {
+          pages: [
+            {
+              data: matched,
+              meta: {
+                total: matched.length,
+                page: 1,
+                limit: matched.length,
+                totalPages: 1,
+                hasNextPage: false,
+              },
+            },
+          ],
+          pageParams: [1],
+        };
+      }
+      return undefined;
+    },
     staleTime: 5 * 60 * 1000, // 5 minutes cache validity
     gcTime: 30 * 60 * 1000, // 30 minutes garbage collection
-    refetchOnMount: true,
+    refetchOnMount: false,
     refetchOnWindowFocus: false,
-    refetchOnReconnect: true,
+    refetchOnReconnect: false,
   });
 
   const apiServices = useMemo(() => {

@@ -1,18 +1,18 @@
-import { Brand, Radius, Shadow, Spacing } from '@/constants/brand';
+import { memo, useCallback } from 'react';
+import { Image, Pressable, Text, View } from 'react-native';
+import Svg, { Circle, Path, Polyline } from 'react-native-svg';
 import type { CartItem } from '@/types/cart';
 import { getCategoryAssetSource } from '@/utils/categoryImages';
-import { memo, useCallback } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Path, Polyline } from 'react-native-svg';
+import { $variables, cartStyles } from '../../cart.styles';
 
 function ClockIcon() {
   return (
-    <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
-      <Circle cx="12" cy="12" r="9" stroke={Brand.textMuted} strokeWidth={1.8} />
+    <Svg width={11} height={11} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="12" r="9" stroke={$variables.textMuted} strokeWidth={2} />
       <Polyline
         points="12,7 12,12 15,15"
-        stroke={Brand.textMuted}
-        strokeWidth={1.8}
+        stroke={$variables.textMuted}
+        strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -20,14 +20,20 @@ function ClockIcon() {
   );
 }
 
-function WarrantyIcon() {
+function ShieldCheckIcon() {
   return (
-    <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
-      <Circle cx="12" cy="12" r="9" stroke={Brand.textMuted} strokeWidth={1.8} />
+    <Svg width={11} height={11} viewBox="0 0 24 24" fill="none">
       <Path
-        d="M12 8v4l2 2"
-        stroke={Brand.textMuted}
-        strokeWidth={1.8}
+        d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"
+        stroke={$variables.success}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Polyline
+        points="9,12 11,14 15,10"
+        stroke={$variables.success}
+        strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -37,32 +43,25 @@ function WarrantyIcon() {
 
 function TrashIcon() {
   return (
-    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+    <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
       <Polyline
         points="3,6 5,6 21,6"
-        stroke={Brand.textMuted}
-        strokeWidth={1.8}
+        stroke={$variables.error}
+        strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <Path
         d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"
-        stroke={Brand.textMuted}
-        strokeWidth={1.8}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <Path
-        d="M10 11v6M14 11v6"
-        stroke={Brand.textMuted}
-        strokeWidth={1.8}
+        stroke={$variables.error}
+        strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <Path
         d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"
-        stroke={Brand.textMuted}
-        strokeWidth={1.8}
+        stroke={$variables.error}
+        strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -70,13 +69,13 @@ function TrashIcon() {
   );
 }
 
-function CheckMarkGreen() {
+function CheckmarkIcon() {
   return (
-    <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
+    <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
       <Polyline
         points="20,6 9,17 4,12"
-        stroke="#2E7D32"
-        strokeWidth={2.2}
+        stroke={$variables.successDark}
+        strokeWidth={2.5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -118,223 +117,104 @@ export const CartItemCard = memo(function CartItemCard({
   }, [disabled, item.id, item.quantity, onRemove, onUpdateQuantity]);
 
   const imageSource = getCategoryAssetSource(
-    item.service.image,
-    (item.service as any).subCategorySlug || (item.service as any).slug,
-    item.service.title
+    item.service?.image,
+    (item.service as any)?.subCategorySlug || (item.service as any)?.slug,
+    item.service?.title
   );
 
+  const price = item.pricing?.lineTotal ?? (item.unitPrice * item.quantity);
+
   return (
-    <View style={styles.cardOuter}>
-      <View style={styles.card}>
-        <View style={styles.topRow}>
-          <View style={styles.imageWrap}>
-            <Image
-              source={imageSource}
-              style={styles.image}
-              resizeMode="cover"
-              accessibilityLabel={item.service.title}
-            />
+    <View style={cartStyles.itemCard}>
+      {/* Top Row: Thumbnail + Info */}
+      <View style={cartStyles.itemTopRow}>
+        <View style={cartStyles.itemImageWrap}>
+          <Image
+            source={imageSource}
+            style={cartStyles.itemImage}
+            resizeMode="cover"
+            accessibilityLabel={item.service?.title || 'Service'}
+          />
+        </View>
+
+        <View style={cartStyles.itemInfoCol}>
+          <View style={cartStyles.itemTitleRow}>
+            <Text style={cartStyles.itemTitle} numberOfLines={2}>
+              {item.service?.title || 'Service'}
+            </Text>
+            <Text style={cartStyles.itemPrice}>₹{price}</Text>
           </View>
 
-          <View style={styles.content}>
-            <View style={styles.nameRow}>
-              <Text style={styles.name} numberOfLines={2}>
-                {item.service.title}
+          <View style={cartStyles.itemMetaRow}>
+            <View style={cartStyles.itemBadge}>
+              <ClockIcon />
+              <Text style={cartStyles.itemBadgeText}>
+                {item.service?.duration || '45–60 min'}
               </Text>
-              <Text style={styles.price}>₹{item.pricing.lineTotal}</Text>
             </View>
-
-            <View style={styles.metaRow}>
-              <View style={styles.metaChip}>
-                <ClockIcon />
-                <Text style={styles.metaText}>{item.service.duration || '45 mins'}</Text>
-              </View>
-              <View style={styles.metaChip}>
-                <WarrantyIcon />
-                <Text style={styles.metaText}>30-day warranty</Text>
-              </View>
+            <View style={cartStyles.itemWarrantyBadge}>
+              <ShieldCheckIcon />
+              <Text style={cartStyles.itemWarrantyText}>30-Day Warranty</Text>
             </View>
           </View>
         </View>
+      </View>
 
-        <View style={styles.bottomRow}>
-          <View style={styles.featuresList}>
-            <View style={styles.featureItem}>
-              <CheckMarkGreen />
-              <Text style={styles.featureText}>Free Inspection</Text>
+      {/* Bottom Action Row: Feature Tag + Stepper + Remove */}
+      <View style={cartStyles.itemBottomRow}>
+        <View style={cartStyles.itemFeatureWrap}>
+          <CheckmarkIcon />
+          <Text style={cartStyles.itemFeatureText}>Free Doorstep Visit</Text>
+        </View>
+
+        <View style={cartStyles.itemActionsWrap}>
+          {onUpdateQuantity && (
+            <View style={cartStyles.stepperBox}>
+              <Pressable
+                style={({ pressed }) => [
+                  cartStyles.stepperBtn,
+                  pressed && { opacity: 0.6 },
+                  disabled && { opacity: 0.4 },
+                ]}
+                onPress={handleDecrement}
+                disabled={disabled}
+                accessibilityLabel="Decrease quantity"
+                hitSlop={4}>
+                <Text style={cartStyles.stepperBtnText}>−</Text>
+              </Pressable>
+
+              <Text style={cartStyles.stepperValue}>{item.quantity}</Text>
+
+              <Pressable
+                style={({ pressed }) => [
+                  cartStyles.stepperBtn,
+                  pressed && { opacity: 0.6 },
+                  disabled && { opacity: 0.4 },
+                ]}
+                onPress={handleIncrement}
+                disabled={disabled}
+                accessibilityLabel="Increase quantity"
+                hitSlop={4}>
+                <Text style={cartStyles.stepperBtnText}>+</Text>
+              </Pressable>
             </View>
-          </View>
+          )}
 
-          <View style={styles.actionRow}>
-            {onUpdateQuantity && (
-              <View style={[styles.stepperContainer, disabled && styles.disabledContainer]}>
-                <Pressable
-                  style={styles.stepperBtn}
-                  onPress={handleDecrement}
-                  disabled={disabled}
-                  accessibilityLabel="Decrease quantity"
-                >
-                  <Text style={[styles.stepperText, disabled && styles.disabledText]}>-</Text>
-                </Pressable>
-                <Text style={styles.quantityText}>{item.quantity}</Text>
-                <Pressable
-                  style={styles.stepperBtn}
-                  onPress={handleIncrement}
-                  disabled={disabled}
-                  accessibilityLabel="Increase quantity"
-                >
-                  <Text style={[styles.stepperText, disabled && styles.disabledText]}>+</Text>
-                </Pressable>
-              </View>
-            )}
-
-            <Pressable
-              style={styles.removeBtn}
-              onPress={handleRemove}
-              disabled={disabled}
-              hitSlop={8}
-              accessibilityLabel={`Remove ${item.service.title}`}
-            >
-              <TrashIcon />
-              <Text style={[styles.removeText, disabled && styles.disabledText]}>Remove</Text>
-            </Pressable>
-          </View>
+          <Pressable
+            style={({ pressed }) => [
+              cartStyles.removeBtn,
+              pressed && { opacity: 0.6 },
+              disabled && { opacity: 0.4 },
+            ]}
+            onPress={handleRemove}
+            disabled={disabled}
+            hitSlop={8}
+            accessibilityLabel={`Remove ${item.service?.title}`}>
+            <TrashIcon />
+            <Text style={cartStyles.removeBtnText}>Remove</Text>
+          </Pressable>
         </View>
       </View>
     </View>
   );
-});
-
-const styles = StyleSheet.create({
-  cardOuter: {
-    marginHorizontal: Spacing.screen,
-  },
-  card: {
-    backgroundColor: Brand.white,
-    borderRadius: Radius.xl,
-    padding: Spacing.base,
-    borderWidth: 1,
-    borderColor: Brand.borderLight,
-    ...Shadow.card,
-  },
-  topRow: {
-    flexDirection: 'row',
-    gap: Spacing.base,
-  },
-  imageWrap: {
-    width: 72,
-    height: 72,
-    borderRadius: Radius.lg,
-    overflow: 'hidden',
-    backgroundColor: Brand.surface,
-  },
-  image: {
-    width: '100%',
-    height: '100%',
-  },
-  content: {
-    flex: 1,
-    justifyContent: 'space-between',
-  },
-  nameRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: Spacing.xs,
-  },
-  name: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '600' as const,
-    color: Brand.textPrimary,
-    lineHeight: 20,
-  },
-  price: {
-    fontSize: 16,
-    fontWeight: '700' as const,
-    color: Brand.textPrimary,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    marginTop: Spacing.xs,
-  },
-  metaChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  metaText: {
-    fontSize: 12,
-    color: Brand.textMuted,
-    fontWeight: '400' as const,
-  },
-  bottomRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: Spacing.md,
-    paddingTop: Spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: Brand.borderLight,
-  },
-  featuresList: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  featureItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  featureText: {
-    fontSize: 12,
-    color: '#2E7D32',
-    fontWeight: '500' as const,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  stepperContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Brand.surface,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Brand.border,
-  },
-  disabledContainer: {
-    opacity: 0.5,
-  },
-  disabledText: {
-    color: Brand.textMuted,
-  },
-  stepperBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  stepperText: {
-    fontSize: 14,
-    fontWeight: '600' as const,
-    color: Brand.textPrimary,
-  },
-  quantityText: {
-    fontSize: 13,
-    fontWeight: '600' as const,
-    color: Brand.textPrimary,
-    paddingHorizontal: 6,
-  },
-  removeBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  removeText: {
-    fontSize: 12,
-    color: Brand.textMuted,
-    fontWeight: '500' as const,
-  },
 });

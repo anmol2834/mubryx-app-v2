@@ -1,7 +1,7 @@
-import { Brand, Radius, Spacing, Typography } from '@/constants/brand';
 import { memo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path, Polyline } from 'react-native-svg';
+import { $variables, styles } from '../bookingHistory.styles';
 import {
   FILTER_OPTIONS,
   SORT_OPTIONS,
@@ -11,8 +11,8 @@ import {
 
 function SortIcon() {
   return (
-    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none"
-      stroke={Brand.textSecondary} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={13} height={13} viewBox="0 0 24 24" fill="none"
+      stroke={$variables.textSecondary} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <Path d="M3 6h18M7 12h10M11 18h2" />
     </Svg>
   );
@@ -20,8 +20,8 @@ function SortIcon() {
 
 function ChevronDown() {
   return (
-    <Svg width={12} height={12} viewBox="0 0 24 24" fill="none"
-      stroke={Brand.textSecondary} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={11} height={11} viewBox="0 0 24 24" fill="none"
+      stroke={$variables.textSecondary} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
       <Polyline points="6 9 12 15 18 9" />
     </Svg>
   );
@@ -30,7 +30,7 @@ function ChevronDown() {
 function CheckIcon() {
   return (
     <Svg width={14} height={14} viewBox="0 0 24 24" fill="none"
-      stroke={Brand.primary} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      stroke={$variables.primaryDark} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
       <Polyline points="20 6 9 17 4 12" />
     </Svg>
   );
@@ -43,53 +43,80 @@ interface Props {
   onSortChange: (s: SortOption) => void;
 }
 
-export const BookingFilterBar = memo(function BookingFilterBar({ filter, sort, onFilterChange, onSortChange }: Props) {
+export const BookingFilterBar = memo(function BookingFilterBar({
+  filter,
+  sort,
+  onFilterChange,
+  onSortChange,
+}: Props) {
   const [sortModalVisible, setSortModalVisible] = useState(false);
-  const activeSort = SORT_OPTIONS.find(o => o.key === sort)!;
+  const activeSort = SORT_OPTIONS.find(o => o.key === sort) || SORT_OPTIONS[0];
 
   return (
-    <View style={s.container}>
+    <View style={styles.filterBarContainer}>
       {/* Filter chips */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
-        {FILTER_OPTIONS.map(opt => (
-          <Pressable
-            key={opt.key}
-            style={[s.chip, filter === opt.key && s.chipActive]}
-            onPress={() => onFilterChange(opt.key)}>
-            <Text style={[s.chipText, filter === opt.key && s.chipTextActive]}>
-              {opt.label}
-            </Text>
-          </Pressable>
-        ))}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterChipsScroll}>
+        {FILTER_OPTIONS.map(opt => {
+          const isActive = filter === opt.key;
+          return (
+            <Pressable
+              key={opt.key}
+              style={[styles.filterChip, isActive && styles.filterChipActive]}
+              onPress={() => onFilterChange(opt.key)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isActive }}>
+              <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
+                {opt.label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </ScrollView>
 
       {/* Sort button */}
-      <Pressable style={s.sortBtn} onPress={() => setSortModalVisible(true)}>
+      <Pressable
+        style={styles.sortBtn}
+        onPress={() => setSortModalVisible(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`Sort by: ${activeSort.label}`}>
         <SortIcon />
-        <Text style={s.sortText} numberOfLines={1}>{activeSort.label}</Text>
+        <Text style={styles.sortBtnText} numberOfLines={1}>
+          {activeSort.label}
+        </Text>
         <ChevronDown />
       </Pressable>
 
-      {/* Sort modal */}
+      {/* Pure React Native Sort Modal */}
       <Modal
         visible={sortModalVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => setSortModalVisible(false)}>
-        <Pressable style={s.overlay} onPress={() => setSortModalVisible(false)}>
-          <View style={s.sheet}>
-            <Text style={s.sheetTitle}>Sort By</Text>
-            {SORT_OPTIONS.map(opt => (
-              <Pressable
-                key={opt.key}
-                style={s.sheetRow}
-                onPress={() => { onSortChange(opt.key); setSortModalVisible(false); }}>
-                <Text style={[s.sheetRowText, sort === opt.key && s.sheetRowTextActive]}>
-                  {opt.label}
-                </Text>
-                {sort === opt.key && <CheckIcon />}
-              </Pressable>
-            ))}
+        onRequestClose={() => setSortModalVisible(false)}
+        statusBarTranslucent>
+        <Pressable style={sheetStyles.overlay} onPress={() => setSortModalVisible(false)}>
+          <View style={sheetStyles.sheet}>
+            <View style={sheetStyles.sheetHandle} />
+            <Text style={sheetStyles.sheetTitle}>Sort Bookings</Text>
+            {SORT_OPTIONS.map(opt => {
+              const isSelected = sort === opt.key;
+              return (
+                <Pressable
+                  key={opt.key}
+                  style={sheetStyles.sheetRow}
+                  onPress={() => {
+                    onSortChange(opt.key);
+                    setSortModalVisible(false);
+                  }}>
+                  <Text style={[sheetStyles.sheetRowText, isSelected && sheetStyles.sheetRowTextActive]}>
+                    {opt.label}
+                  </Text>
+                  {isSelected && <CheckIcon />}
+                </Pressable>
+              );
+            })}
           </View>
         </Pressable>
       </Modal>
@@ -97,75 +124,49 @@ export const BookingFilterBar = memo(function BookingFilterBar({ filter, sort, o
   );
 });
 
-const s = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Brand.white,
-    paddingVertical: Spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: Brand.borderLight,
-    gap: Spacing.sm,
-  },
-  chips: {
-    paddingHorizontal: Spacing.screen,
-    gap: Spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  chip: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
-    borderRadius: Radius.full,
-    backgroundColor: Brand.offWhite,
-    borderWidth: 1,
-    borderColor: Brand.border,
-  },
-  chipActive: {
-    backgroundColor: Brand.primarySoft,
-    borderColor: Brand.primary,
-  },
-  chipText: { ...Typography.caption, color: Brand.textSecondary, fontWeight: '600' },
-  chipTextActive: { color: Brand.primary },
-
-  sortBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 6,
-    borderRadius: Radius.full,
-    backgroundColor: Brand.offWhite,
-    borderWidth: 1,
-    borderColor: Brand.border,
-    marginRight: Spacing.screen,
-    flexShrink: 0,
-  },
-  sortText: { ...Typography.caption, color: Brand.textSecondary, fontWeight: '600', maxWidth: 80 },
-
+const sheetStyles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(10,22,40,0.4)',
+    backgroundColor: 'rgba(0,0,0,0.5)',
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: Brand.white,
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
-    paddingHorizontal: Spacing.screen,
-    paddingTop: Spacing.lg,
-    paddingBottom: Spacing.xxl,
-    gap: 4,
+    backgroundColor: $variables.white,
+    borderTopLeftRadius: $variables.radius.xl,
+    borderTopRightRadius: $variables.radius.xl,
+    paddingHorizontal: $variables.spacing.screen,
+    paddingTop: $variables.spacing.md,
+    paddingBottom: $variables.spacing.xxl,
   },
-  sheetTitle: { ...Typography.h4, color: Brand.textPrimary, marginBottom: Spacing.sm },
+  sheetHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: $variables.borderMedium,
+    alignSelf: 'center',
+    marginBottom: $variables.spacing.md,
+  },
+  sheetTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: $variables.textPrimary,
+    marginBottom: $variables.spacing.sm,
+  },
   sheetRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 13,
+    paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: Brand.divider,
+    borderBottomColor: $variables.divider,
   },
-  sheetRowText: { ...Typography.body, color: Brand.textSecondary },
-  sheetRowTextActive: { color: Brand.primary, fontWeight: '600' },
+  sheetRowText: {
+    fontSize: 14,
+    color: $variables.textSecondary,
+    fontWeight: '500',
+  },
+  sheetRowTextActive: {
+    color: $variables.primaryDark,
+    fontWeight: '700',
+  },
 });

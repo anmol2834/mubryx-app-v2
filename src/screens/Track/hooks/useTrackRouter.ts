@@ -49,8 +49,22 @@ export function useTrackRouter(isActive: boolean, targetBookingId?: string | nul
     return { kind: 'list' };
   }, [upcomingQuery.isLoading, bookings, targetBookingId, manualDetailId]);
 
+  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
+
   const onRefresh = useCallback(async () => {
-    await upcomingQuery.refetch();
+    setIsPullRefreshing(true);
+    const start = Date.now();
+    try {
+      await upcomingQuery.refetch();
+    } finally {
+      const elapsed = Date.now() - start;
+      const minDelay = Math.max(0, 400 - elapsed);
+      if (minDelay > 0) {
+        setTimeout(() => setIsPullRefreshing(false), minDelay);
+      } else {
+        setIsPullRefreshing(false);
+      }
+    }
   }, [upcomingQuery]);
 
   const retry = useCallback(() => {
@@ -94,7 +108,7 @@ export function useTrackRouter(isActive: boolean, targetBookingId?: string | nul
   return {
     view,
     bookings,
-    isRefreshing: upcomingQuery.isRefetching,
+    isRefreshing: isPullRefreshing,
     onRefresh,
     openDetail,
     backFromDetail,

@@ -1,29 +1,26 @@
-import React, { memo, useCallback, useMemo, useRef, useEffect } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
   ActivityIndicator,
+  Animated,
   Dimensions,
+  FlatList,
   Image,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
-import {
-  BottomSheetModal,
-  BottomSheetFlatList,
-  BottomSheetBackdrop,
-} from '@gorhom/bottom-sheet';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import Svg, { Path, Circle, Polyline } from 'react-native-svg';
-import { Brand, Typography, Spacing, Radius } from '@/constants/brand';
+import Svg, { Circle, Path, Polyline } from 'react-native-svg';
+import { Brand, Radius, Spacing, Typography } from '@/constants/brand';
 import { getCategoryAssetSource } from '@/utils/categoryImages';
+import { getFaqsForService, type FAQItem } from '@/constants/serviceFaqs';
 import { fetchServiceReviews } from '@/screens/Reviews/services/reviewService';
 import type { ServiceReviewModel } from '@/types/review';
 
 const { height: SCREEN_H } = Dimensions.get('window');
-
-// ─── Icons ────────────────────────────────────────────────────────────────────
 
 function StarFull({ size = 14 }: { size?: number }) {
   return (
@@ -43,18 +40,9 @@ function StarEmpty({ size = 14 }: { size?: number }) {
 
 function CloseIcon() {
   return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={Brand.textPrimary} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M18 6L6 18" />
-      <Path d="M6 6l12 12" />
-    </Svg>
-  );
-}
-
-function ClockIcon() {
-  return (
-    <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
-      <Circle cx="12" cy="12" r="9" stroke={Brand.textMuted} strokeWidth={1.8} />
-      <Polyline points="12,7 12,12 15,15" stroke={Brand.textMuted} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none"
+      stroke="#111827" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M18 6L6 18M6 6l12 12" />
     </Svg>
   );
 }
@@ -62,13 +50,11 @@ function ClockIcon() {
 function ShieldCheckIcon() {
   return (
     <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
-      <Path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" stroke="#2E7D32" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-      <Polyline points="9 12 11 14 15 10" stroke="#2E7D32" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" stroke="#16A34A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <Polyline points="9 12 11 14 15 10" stroke="#16A34A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
-
-// ─── Component Props ──────────────────────────────────────────────────────────
 
 interface ServiceReviewsModalProps {
   visible: boolean;
@@ -90,24 +76,58 @@ export const ServiceReviewsModal = memo(function ServiceReviewsModal({
   onClose,
 }: ServiceReviewsModalProps) {
   const insets = useSafeAreaInsets();
-  const modalRef = useRef<BottomSheetModal>(null);
 
-  const snapPoints = useMemo(() => ['85%', '94%'], []);
+  const slideAnim = useRef(new Animated.Value(SCREEN_H)).current;
+  const fadeAnim = useRef(new Animated.Value(0)).current;
 
-  // Sync Gorhom BottomSheetModal visibility
+  const animateIn = useCallback(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 250,
+        useNativeDriver: true,
+      }),
+      Animated.spring(slideAnim, {
+        toValue: 0,
+        damping: 28,
+        stiffness: 300,
+        mass: 0.8,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [fadeAnim, slideAnim]);
+
+  const animateOut = useCallback((cb?: () => void) => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: SCREEN_H,
+        duration: 220,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      cb?.();
+    });
+  }, [fadeAnim, slideAnim]);
+
   useEffect(() => {
-    if (visible && serviceId) {
-      modalRef.current?.present();
+    if (visible) {
+      animateIn();
     } else {
-      modalRef.current?.dismiss();
+      slideAnim.setValue(SCREEN_H);
+      fadeAnim.setValue(0);
     }
-  }, [visible, serviceId]);
+  }, [visible, animateIn, slideAnim, fadeAnim]);
 
   const handleDismiss = useCallback(() => {
-    onClose();
-  }, [onClose]);
+    animateOut(onClose);
+  }, [animateOut, onClose]);
 
-  // High-performance paginated infinite query with React Query memory caching
+  // High-performance paginated infinite query with React Query
   const {
     data,
     fetchNextPage,
@@ -133,24 +153,13 @@ export const ServiceReviewsModal = memo(function ServiceReviewsModal({
     return reviewCount || allReviews.length;
   }, [data, reviewCount, allReviews.length]);
 
-  const renderBackdrop = useCallback(
-    (props: any) => (
-      <BottomSheetBackdrop
-        {...props}
-        disappearsOnIndex={-1}
-        appearsOnIndex={0}
-        opacity={0.65}
-        pressBehavior="close"
-      />
-    ),
-    []
-  );
-
   const handleLoadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) {
       fetchNextPage();
     }
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  const [expandedFaqIdx, setExpandedFaqIdx] = useState<number | null>(0);
 
   // Extracted Database Service Fields
   const bannerSource = useMemo(() => {
@@ -169,10 +178,16 @@ export const ServiceReviewsModal = memo(function ServiceReviewsModal({
 
   const description = service?.description ?? 'Professional verified service by Mubryx certified technicians.';
   const categoryName = service?.categoryName ?? service?.category ?? 'Home Service';
-  const duration = service?.duration ?? '45 mins';
-  const highlight = service?.successHighlight ?? '30-Day Money Back Guarantee';
+  const highlight = service?.successHighlight ?? '30-Day Revisit Guarantee Included';
 
-  // Modal Header Component (Hero Image + Real DB Details)
+  const faqs = useMemo(() => {
+    return getFaqsForService(
+      service?.slug || (service as any)?.subCategorySlug,
+      serviceTitle || service?.name,
+      categoryName
+    );
+  }, [service, serviceTitle, categoryName]);
+
   const ListHeaderComponent = useMemo(() => (
     <View style={styles.headerContentWrap}>
       {/* Big Hero Banner Image */}
@@ -181,9 +196,13 @@ export const ServiceReviewsModal = memo(function ServiceReviewsModal({
         <View style={styles.categoryBadge}>
           <Text style={styles.categoryBadgeText}>{categoryName}</Text>
         </View>
-        <TouchableOpacity style={styles.closeFloatingBtn} onPress={onClose} activeOpacity={0.8} hitSlop={10}>
+        <Pressable
+          style={styles.closeFloatingBtn}
+          onPress={handleDismiss}
+          accessibilityRole="button"
+          accessibilityLabel="Close">
           <CloseIcon />
-        </TouchableOpacity>
+        </Pressable>
       </View>
 
       {/* Main Service Details from Database */}
@@ -193,7 +212,6 @@ export const ServiceReviewsModal = memo(function ServiceReviewsModal({
         </View>
 
         <View style={styles.priceAndRatingRow}>
-          {/* Price Block */}
           <View style={styles.priceBlock}>
             <Text style={styles.displayPrice}>₹{displayPrice}</Text>
             {originalPrice && discountPct !== null && (
@@ -206,7 +224,6 @@ export const ServiceReviewsModal = memo(function ServiceReviewsModal({
             )}
           </View>
 
-          {/* Rating Badge */}
           {totalReviewsCount > 0 && (
             <View style={styles.ratingBadge}>
               <StarFull size={14} />
@@ -215,7 +232,6 @@ export const ServiceReviewsModal = memo(function ServiceReviewsModal({
           )}
         </View>
 
-        {/* Highlights */}
         <View style={styles.infoPillsRow}>
           <View style={[styles.pill, styles.successPill]}>
             <ShieldCheckIcon />
@@ -223,13 +239,44 @@ export const ServiceReviewsModal = memo(function ServiceReviewsModal({
           </View>
         </View>
 
-        {/* Database Description */}
         <Text style={styles.dbDescription}>{description}</Text>
       </View>
 
+      {/* Frequently Asked Questions Section */}
+      {faqs && faqs.length > 0 && (
+        <View style={styles.faqSection}>
+          <View style={styles.faqHeaderRow}>
+            <Text style={styles.faqSectionTitle}>Frequently Asked Questions</Text>
+            <View style={styles.faqBadge}>
+              <Text style={styles.faqBadgeText}>{faqs.length} FAQs</Text>
+            </View>
+          </View>
+          {faqs.map((faq, idx) => {
+            const isExpanded = expandedFaqIdx === idx;
+            return (
+              <View key={idx} style={styles.faqItem}>
+                <Pressable
+                  style={styles.faqQuestionBtn}
+                  onPress={() => setExpandedFaqIdx(isExpanded ? null : idx)}
+                  accessibilityRole="button"
+                  accessibilityLabel={faq.q}>
+                  <Text style={styles.faqQuestionText}>{faq.q}</Text>
+                  <Text style={styles.faqArrow}>{isExpanded ? '▲' : '▼'}</Text>
+                </Pressable>
+                {isExpanded && (
+                  <View style={styles.faqAnswerWrap}>
+                    <Text style={styles.faqAnswerText}>{faq.a}</Text>
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </View>
+      )}
+
       {/* Section Divider */}
       <View style={styles.reviewsSectionHeader}>
-        <Text style={styles.reviewsSectionTitle}>Customer Reviews</Text>
+        <Text style={styles.reviewsSectionTitle}>Customer Reviews & Ratings</Text>
         {totalReviewsCount > 0 && (
           <Text style={styles.reviewsCountSub}>
             ({totalReviewsCount} Verified {totalReviewsCount === 1 ? 'Review' : 'Reviews'})
@@ -237,7 +284,7 @@ export const ServiceReviewsModal = memo(function ServiceReviewsModal({
         )}
       </View>
     </View>
-  ), [bannerSource, categoryName, serviceTitle, service?.name, displayPrice, originalPrice, discountPct, rating, duration, highlight, description, totalReviewsCount, onClose]);
+  ), [bannerSource, categoryName, serviceTitle, service?.name, displayPrice, originalPrice, discountPct, rating, highlight, description, faqs, expandedFaqIdx, totalReviewsCount, handleDismiss]);
 
   const renderReviewItem = useCallback(({ item }: { item: ServiceReviewModel }) => (
     <View style={styles.reviewCard}>
@@ -249,15 +296,12 @@ export const ServiceReviewsModal = memo(function ServiceReviewsModal({
         </View>
         <View style={styles.userMeta}>
           <Text style={styles.userName}>{item.user?.fullName || 'Verified Customer'}</Text>
-          <Text style={styles.dateText}>
-            {new Date(item.createdAt).toLocaleDateString(undefined, {
-              year: 'numeric',
-              month: 'short',
-              day: 'numeric',
-            })}
-          </Text>
+          <View style={styles.verifiedRow}>
+            <ShieldCheckIcon />
+            <Text style={styles.verifiedTag}>Verified Booking</Text>
+          </View>
         </View>
-        <View style={styles.ratingRow}>
+        <View style={styles.starRow}>
           {[1, 2, 3, 4, 5].map((s) => (
             s <= item.rating ? <StarFull key={s} size={13} /> : <StarEmpty key={s} size={13} />
           ))}
@@ -267,94 +311,127 @@ export const ServiceReviewsModal = memo(function ServiceReviewsModal({
       {item.comment ? (
         <Text style={styles.commentText}>{item.comment}</Text>
       ) : null}
+
+      <Text style={styles.dateText}>
+        {new Date(item.createdAt).toLocaleDateString('en-IN', {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        })}
+      </Text>
     </View>
   ), []);
-
-  const ListFooterComponent = useMemo(() => {
-    if (isFetchingNextPage) {
-      return (
-        <View style={styles.footerLoader}>
-          <ActivityIndicator size="small" color={Brand.primary} />
-          <Text style={styles.footerLoaderText}>Loading more reviews...</Text>
-        </View>
-      );
-    }
-    return <View style={{ height: Math.max(insets.bottom, 24) }} />;
-  }, [isFetchingNextPage, insets.bottom]);
 
   const ListEmptyComponent = useMemo(() => {
     if (isLoading) {
       return (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={Brand.primary} />
-          <Text style={styles.loadingText}>Loading verified customer reviews...</Text>
+        <View style={styles.loadingWrap}>
+          <ActivityIndicator size="small" color={Brand.primary} />
+          <Text style={styles.loadingText}>Loading verified reviews...</Text>
         </View>
       );
     }
     return (
-      <View style={styles.emptyContainer}>
-        <Text style={styles.emptyTitle}>No Reviews Yet</Text>
-        <Text style={styles.emptyText}>
-          Be the first verified customer to book this service and submit a review!
+      <View style={styles.emptyReviewsCard}>
+        <Text style={styles.emptyTitle}>No reviews yet</Text>
+        <Text style={styles.emptySub}>
+          Be the first customer to book and review this service!
         </Text>
       </View>
     );
   }, [isLoading]);
 
+  if (!visible) return null;
+
   return (
-    <BottomSheetModal
-      ref={modalRef}
-      snapPoints={snapPoints}
-      onDismiss={handleDismiss}
-      backdropComponent={renderBackdrop}
-      enablePanDownToClose
-      backgroundStyle={styles.sheetBackground}
-      handleIndicatorStyle={styles.handleIndicator}>
-      
-      <BottomSheetFlatList
-        data={allReviews}
-        keyExtractor={(item) => item.id}
-        renderItem={renderReviewItem}
-        ListHeaderComponent={ListHeaderComponent}
-        ListFooterComponent={ListFooterComponent}
-        ListEmptyComponent={ListEmptyComponent}
-        onEndReached={handleLoadMore}
-        onEndReachedThreshold={0.4}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-      />
-    </BottomSheetModal>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="none"
+      onRequestClose={handleDismiss}
+      statusBarTranslucent>
+      <View style={styles.overlay}>
+        {/* Backdrop Fade */}
+        <Animated.View style={[styles.backdrop, { opacity: fadeAnim }]}>
+          <Pressable style={{ flex: 1 }} onPress={handleDismiss} />
+        </Animated.View>
+
+        {/* Slide Up Sheet Container */}
+        <Animated.View
+          style={[
+            styles.sheetContainer,
+            { transform: [{ translateY: slideAnim }] },
+            { paddingBottom: insets.bottom || 16 },
+          ]}>
+          <View style={styles.handlePill} />
+
+          <FlatList
+            data={allReviews}
+            renderItem={renderReviewItem}
+            keyExtractor={(item) => item.id}
+            ListHeaderComponent={ListHeaderComponent}
+            ListEmptyComponent={ListEmptyComponent}
+            ListFooterComponent={
+              isFetchingNextPage ? (
+                <View style={{ paddingVertical: 16 }}>
+                  <ActivityIndicator size="small" color={Brand.primary} />
+                </View>
+              ) : null
+            }
+            onEndReached={handleLoadMore}
+            onEndReachedThreshold={0.5}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.listContent}
+          />
+        </Animated.View>
+      </View>
+    </Modal>
   );
 });
 
 const styles = StyleSheet.create({
-  sheetBackground: {
-    backgroundColor: Brand.white,
-    borderTopLeftRadius: Radius.xxl,
-    borderTopRightRadius: Radius.xxl,
+  overlay: {
+    flex: 1,
+    backgroundColor: 'transparent',
+    justifyContent: 'flex-end',
   },
-  handleIndicator: {
+  backdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+  },
+  sheetContainer: {
+    backgroundColor: Brand.white,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: '88%',
+    overflow: 'hidden',
+  },
+  handlePill: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
     backgroundColor: '#CBD5E1',
-    width: 44,
-    height: 5,
-    borderRadius: 3,
+    alignSelf: 'center',
+    marginTop: 8,
+    marginBottom: 4,
   },
   listContent: {
-    paddingHorizontal: Spacing.screen,
-    paddingBottom: Spacing.xl,
+    paddingBottom: 24,
   },
   headerContentWrap: {
-    gap: Spacing.md,
-    marginBottom: Spacing.sm,
+    backgroundColor: Brand.white,
   },
   heroBannerWrap: {
-    width: '100%',
-    height: 180,
-    borderRadius: Radius.xl,
-    overflow: 'hidden',
-    backgroundColor: Brand.surface,
+    height: 190,
+    backgroundColor: '#F8FAFC',
     position: 'relative',
-    marginTop: Spacing.xs,
+    overflow: 'hidden',
+    borderBottomWidth: 1,
+    borderBottomColor: '#EEF2F6',
   },
   heroBanner: {
     width: '100%',
@@ -363,51 +440,123 @@ const styles = StyleSheet.create({
   categoryBadge: {
     position: 'absolute',
     bottom: 12,
-    left: 12,
-    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+    left: 16,
+    backgroundColor: 'rgba(255,255,255,0.92)',
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: Radius.sm,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   categoryBadgeText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
-    color: Brand.white,
+    color: '#0052CC',
   },
   closeFloatingBtn: {
     position: 'absolute',
     top: 12,
-    right: 12,
+    right: 16,
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    backgroundColor: 'rgba(255,255,255,0.95)',
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+    elevation: 3,
   },
   serviceMetaCard: {
-    backgroundColor: Brand.offWhite,
-    borderRadius: Radius.xl,
-    padding: Spacing.base,
-    gap: Spacing.sm,
-    borderWidth: 1,
-    borderColor: Brand.borderLight,
+    padding: Spacing.screen,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
   },
-  titleRow: {
+  faqSection: {
+    paddingHorizontal: Spacing.screen,
+    paddingVertical: 16,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  faqHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  faqSectionTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  faqBadge: {
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  faqBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#2563EB',
+  },
+  faqItem: {
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 10,
+    marginBottom: 8,
+    overflow: 'hidden',
+    backgroundColor: '#F8FAFC',
+  },
+  faqQuestionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  faqQuestionText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1E293B',
+    flex: 1,
+    paddingRight: 8,
+  },
+  faqArrow: {
+    fontSize: 10,
+    color: '#64748B',
+    fontWeight: '800',
+  },
+  faqAnswerWrap: {
+    paddingHorizontal: 14,
+    paddingBottom: 12,
+    paddingTop: 4,
+    borderTopWidth: 1,
+    borderTopColor: '#EEF2F6',
+    backgroundColor: '#FFFFFF',
+  },
+  faqAnswerText: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: '#475569',
+  },
+  titleRow: {
+    marginBottom: 8,
   },
   serviceTitle: {
-    ...Typography.h3,
-    fontSize: 18,
-    color: Brand.textPrimary,
-    fontWeight: '700',
+    fontSize: 19,
+    fontWeight: '800',
+    color: '#0F172A',
+    lineHeight: 25,
   },
   priceAndRatingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    marginBottom: 10,
   },
   priceBlock: {
     flexDirection: 'row',
@@ -415,20 +564,20 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   displayPrice: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '800',
-    color: Brand.textPrimary,
+    color: '#0F172A',
   },
   originalPrice: {
     fontSize: 14,
-    color: Brand.textMuted,
+    color: '#94A3B8',
     textDecorationLine: 'line-through',
   },
   offerBadge: {
     backgroundColor: '#DCFCE7',
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: Radius.xs,
+    borderRadius: 4,
   },
   offerBadgeText: {
     fontSize: 11,
@@ -439,150 +588,150 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#FFFBEB',
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: Radius.sm,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
   },
   ratingValueText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#92400E',
+    color: '#B45309',
   },
   infoPillsRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: Spacing.xs,
+    gap: 8,
+    marginBottom: 10,
   },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: Brand.white,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    borderColor: Brand.borderLight,
-  },
-  pillText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: Brand.textSecondary,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
   },
   successPill: {
-    borderColor: '#C8E6C9',
-    backgroundColor: '#F1F8E9',
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
   },
   successPillText: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
-    color: '#2E7D32',
+    color: '#166534',
   },
   dbDescription: {
-    ...Typography.small,
-    color: Brand.textSecondary,
-    lineHeight: 18,
+    fontSize: 13,
+    color: '#475569',
+    lineHeight: 19,
   },
   reviewsSectionHeader: {
+    paddingHorizontal: Spacing.screen,
+    paddingTop: 16,
+    paddingBottom: 8,
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     gap: 6,
-    paddingTop: Spacing.xs,
   },
   reviewsSectionTitle: {
-    ...Typography.h4,
     fontSize: 16,
-    color: Brand.textPrimary,
     fontWeight: '700',
+    color: '#0F172A',
   },
   reviewsCountSub: {
-    fontSize: 13,
-    color: Brand.textMuted,
-    fontWeight: '500',
+    fontSize: 12,
+    color: '#64748B',
   },
   reviewCard: {
-    backgroundColor: Brand.white,
-    borderRadius: Radius.lg,
-    padding: Spacing.base,
-    gap: Spacing.xs,
+    marginHorizontal: Spacing.screen,
+    marginBottom: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: Brand.borderLight,
-    marginBottom: Spacing.sm,
+    borderColor: '#E2E8F0',
+    padding: 12,
   },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+    gap: 10,
+    marginBottom: 8,
   },
   avatarCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Brand.primary,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#E0F2FE',
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarInitial: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '700',
-    color: Brand.white,
+    color: '#0369A1',
   },
   userMeta: {
     flex: 1,
-    gap: 2,
   },
   userName: {
     fontSize: 13,
     fontWeight: '700',
-    color: Brand.textPrimary,
+    color: '#0F172A',
   },
-  dateText: {
-    fontSize: 11,
-    color: Brand.textMuted,
+  verifiedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
   },
-  ratingRow: {
+  verifiedTag: {
+    fontSize: 10,
+    color: '#16A34A',
+    fontWeight: '600',
+  },
+  starRow: {
     flexDirection: 'row',
     gap: 2,
   },
   commentText: {
-    ...Typography.small,
-    color: Brand.textPrimary,
+    fontSize: 13,
+    color: '#334155',
     lineHeight: 18,
-    marginTop: 2,
+    marginBottom: 6,
   },
-  footerLoader: {
-    paddingVertical: 16,
+  dateText: {
+    fontSize: 10,
+    color: '#94A3B8',
+  },
+  loadingWrap: {
+    paddingVertical: 32,
     alignItems: 'center',
-    gap: 6,
-  },
-  footerLoaderText: {
-    fontSize: 12,
-    color: Brand.textMuted,
-  },
-  loadingContainer: {
-    paddingVertical: 48,
-    alignItems: 'center',
-    gap: Spacing.md,
+    gap: 8,
   },
   loadingText: {
-    ...Typography.smallMedium,
-    color: Brand.textSecondary,
+    fontSize: 12,
+    color: '#64748B',
   },
-  emptyContainer: {
-    paddingVertical: 36,
+  emptyReviewsCard: {
+    margin: Spacing.screen,
+    padding: 24,
+    borderRadius: 12,
+    backgroundColor: '#F8FAFC',
     alignItems: 'center',
-    gap: Spacing.xs,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
   emptyTitle: {
-    ...Typography.h4,
-    color: Brand.textPrimary,
+    fontSize: 14,
     fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 4,
   },
-  emptyText: {
-    ...Typography.small,
-    color: Brand.textSecondary,
+  emptySub: {
+    fontSize: 12,
+    color: '#64748B',
     textAlign: 'center',
   },
 });

@@ -1,14 +1,28 @@
-import { Brand, Spacing } from '@/constants/brand';
+import { useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, ScrollView, StatusBar, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
+
 import {
   FindingTechnicianSheet,
   TechnicianAssignedSheet,
   useBookingFlow,
 } from '@/features/booking-flow';
-import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { BottomSheetModal } from '@gorhom/bottom-sheet';
+import { useCartQuery } from '@/hooks/queries/useCartQuery';
+import { useCartMutations } from '@/hooks/mutations/useCartMutations';
+import { useAddressMutations } from '@/hooks/mutations/useAddressMutations';
+import { SavedAddress } from '@/types/address';
+
+import {
+  SavedAddressSelectorSheet,
+  type AddressSelectorHandle,
+} from '@/components/address/SavedAddressSelectorSheet';
+import {
+  AddressEditModal,
+  type AddressEditModalHandle,
+} from '@/screens/Profile/components/AddressEditModal';
+
 import { AddressCard } from './components/AddressCard';
 import { BookingNotes } from './components/BookingNotes';
 import { BottomBookingBar } from './components/BottomBookingBar';
@@ -18,18 +32,22 @@ import { PaymentMethods } from './components/PaymentMethods';
 import { ScheduleCard, ScheduleSheet } from './components/ScheduleSelector';
 import { ServiceList } from './components/ServiceList';
 import { PriceBreakdownModal } from './components/PriceBreakdownModal';
-import { useCartQuery } from '@/hooks/queries/useCartQuery';
-import { useCartMutations } from '@/hooks/mutations/useCartMutations';
-import { useAddressMutations } from '@/hooks/mutations/useAddressMutations';
-import { SavedAddressSelectorSheet } from '@/components/address/SavedAddressSelectorSheet';
-import { AddressEditModal } from '@/screens/Profile/components/AddressEditModal';
-import { SavedAddress } from '@/types/address';
 import { useCheckout } from './hooks/useCheckout';
+import { $variables, checkoutStyles } from './checkout.styles';
 
-const SectionGap = () => <View style={styles.sectionGap} />;
-const SectionLabel = ({ label }: { label: string }) => (
-  <Text style={styles.sectionLabel}>{label}</Text>
-);
+function ShieldCheckIcon() {
+  return (
+    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"
+        stroke={$variables.successDark}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
 
 export default function CheckoutScreen() {
   const router = useRouter();
@@ -43,8 +61,8 @@ export default function CheckoutScreen() {
   const [priceBreakdownVisible, setPriceBreakdownVisible] = useState(false);
   const bookingFlow = useBookingFlow();
 
-  const addressSelectorRef = useRef<BottomSheetModal>(null);
-  const addressEditRef = useRef<BottomSheetModal>(null);
+  const addressSelectorRef = useRef<AddressSelectorHandle>(null);
+  const addressEditRef = useRef<AddressEditModalHandle>(null);
   const idempotencyKeyRef = useRef<string | null>(null);
 
   // Automatically open Edit Address modal on mount if no address exists
@@ -68,32 +86,38 @@ export default function CheckoutScreen() {
     }, 150);
   }, []);
 
-  const handleSelectAddress = useCallback((addr: SavedAddress) => {
-    checkout.selectAddress(addr);
-    addressSelectorRef.current?.dismiss();
-  }, [checkout]);
+  const handleSelectAddress = useCallback(
+    (addr: SavedAddress) => {
+      checkout.selectAddress(addr);
+      addressSelectorRef.current?.dismiss();
+    },
+    [checkout]
+  );
 
-  const handleSaveNewAddress = useCallback((newAddr: any) => {
-    addressEditRef.current?.dismiss();
-    createAddress.mutate(
-      {
-        label: newAddr.label || 'Home',
-        completeAddress: newAddr.completeAddress || newAddr.address,
-        postalCode: newAddr.postalCode,
-        city: newAddr.city,
-        state: newAddr.state,
-        latitude: newAddr.latitude,
-        longitude: newAddr.longitude,
-        landmark: newAddr.landmark,
-        isDefault: newAddr.isDefault,
-      },
-      {
-        onSuccess: (saved) => {
-          if (saved) checkout.selectAddress(saved);
+  const handleSaveNewAddress = useCallback(
+    (newAddr: any) => {
+      addressEditRef.current?.dismiss();
+      createAddress.mutate(
+        {
+          label: newAddr.label || 'Home',
+          completeAddress: newAddr.completeAddress || newAddr.address,
+          postalCode: newAddr.postalCode,
+          city: newAddr.city,
+          state: newAddr.state,
+          latitude: newAddr.latitude,
+          longitude: newAddr.longitude,
+          landmark: newAddr.landmark,
+          isDefault: newAddr.isDefault,
         },
-      }
-    );
-  }, [createAddress, checkout]);
+        {
+          onSuccess: (saved) => {
+            if (saved) checkout.selectAddress(saved);
+          },
+        }
+      );
+    },
+    [createAddress, checkout]
+  );
 
   const handleBack = useCallback(() => {
     if (router.canGoBack()) router.back();
@@ -123,8 +147,7 @@ export default function CheckoutScreen() {
       return;
     }
 
-    // 4. Build idempotency key — generated once per checkout session.
-    //    On network retry or multiple clicks, the SAME key is resent so backend returns the existing booking.
+    // 4. Build idempotency key
     if (!idempotencyKeyRef.current) {
       idempotencyKeyRef.current = `mbx-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
     }
@@ -134,7 +157,6 @@ export default function CheckoutScreen() {
     let scheduledAt: string | null = null;
     if (checkout.scheduleMode === 'scheduled' && checkout.selectedDate && checkout.selectedTime) {
       try {
-        // Parse time string like "3:00 PM" and combine with date
         const [timePart, meridiem] = checkout.selectedTime.split(' ');
         const [hourStr, minuteStr] = timePart.split(':');
         let hour = parseInt(hourStr, 10);
@@ -149,14 +171,12 @@ export default function CheckoutScreen() {
       }
     }
 
-    // 6. Build notes (combine active chips + custom text)
+    // 6. Build notes
     const chipNotes = Array.from(checkout.activeChips).join(', ');
     const notes = [chipNotes, checkout.noteText].filter(Boolean).join('. ');
 
     try {
-      // 7. Trigger the matching animation + real API call via bookingFlow
       bookingFlow.confirmBooking({
-        // Real API fields
         addressId: checkout.address.id,
         bookingType: checkout.scheduleMode === 'asap' ? 'ASAP' : 'SCHEDULED',
         scheduledAt,
@@ -164,7 +184,6 @@ export default function CheckoutScreen() {
         notes,
         couponCode: checkout.couponInput?.trim() || undefined,
         idempotencyKey,
-        // UI display fields (not sent to API)
         displayAddress: checkout.address.completeAddress ?? checkout.address.label,
         displayScheduledDate: checkout.selectedDate
           ? checkout.selectedDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
@@ -176,24 +195,27 @@ export default function CheckoutScreen() {
     }
   }, [bookingFlow, checkout, cart]);
 
-  const handleTrackService = useCallback((bookingId?: string) => {
-    const targetId =
-      bookingId ||
-      bookingFlow.bookingResult?.bookingId ||
-      (bookingFlow.bookingResult as any)?.id;
-    bookingFlow.closeAssignedSheet();
-    if (targetId) {
-      router.replace({
-        pathname: '/',
-        params: { tab: 'track', bookingId: targetId },
-      });
-    } else {
-      router.replace({
-        pathname: '/',
-        params: { tab: 'track' },
-      });
-    }
-  }, [bookingFlow, router]);
+  const handleTrackService = useCallback(
+    (bookingId?: string) => {
+      const targetId =
+        bookingId ||
+        bookingFlow.bookingResult?.bookingId ||
+        (bookingFlow.bookingResult as any)?.id;
+      bookingFlow.closeAssignedSheet();
+      if (targetId) {
+        router.replace({
+          pathname: '/',
+          params: { tab: 'track', bookingId: targetId },
+        });
+      } else {
+        router.replace({
+          pathname: '/',
+          params: { tab: 'track' },
+        });
+      }
+    },
+    [bookingFlow, router]
+  );
 
   const handleBackHome = useCallback(() => {
     bookingFlow.closeAssignedSheet();
@@ -208,36 +230,70 @@ export default function CheckoutScreen() {
     [checkout]
   );
 
-  const BOTTOM_BAR_HEIGHT = 130 + insets.bottom;
+  const BOTTOM_BAR_HEIGHT = 120 + insets.bottom;
 
   return (
-    <View style={styles.root}>
-      <StatusBar barStyle="dark-content" backgroundColor={Brand.white} translucent={false} />
+    <View style={checkoutStyles.root}>
+      <StatusBar barStyle="dark-content" backgroundColor={$variables.white} translucent={false} />
 
+      {/* Screen Header */}
       <CheckoutHeader onBack={handleBack} />
 
       <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: BOTTOM_BAR_HEIGHT }]}
+        style={checkoutStyles.scroll}
+        contentContainerStyle={[
+          checkoutStyles.scrollContent,
+          { paddingBottom: BOTTOM_BAR_HEIGHT },
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled">
 
-        <View style={styles.summaryHeader}>
-          <Text style={styles.summaryTitle}>Book a Professional Technician</Text>
-          <Text style={styles.summarySub}>Review your booking before confirming.</Text>
+        {/* Amazon/Flipkart Trust Reassurance Banner */}
+        <View style={checkoutStyles.secureBanner}>
+          <ShieldCheckIcon />
+          <Text style={checkoutStyles.secureBannerText}>
+            Safe & Certified Service • 30-Day Guarantee • Pay After Work
+          </Text>
         </View>
 
-        <SectionGap />
-
-        <SectionLabel label="Service Address" />
+        {/* 1. Address Section */}
+        <View style={checkoutStyles.sectionHeader}>
+          <View style={checkoutStyles.sectionTitleRow}>
+            <View style={checkoutStyles.sectionStepBadge}>
+              <Text style={checkoutStyles.sectionStepText}>1</Text>
+            </View>
+            <Text style={checkoutStyles.sectionTitle}>Delivery Address</Text>
+          </View>
+        </View>
         <AddressCard
           address={checkout.address}
           onChangeAddress={handleOpenAddressSelector}
         />
 
-        <SectionGap />
+        {/* 2. Order Services Section */}
+        <View style={[checkoutStyles.sectionHeader, { marginTop: 14 }]}>
+          <View style={checkoutStyles.sectionTitleRow}>
+            <View style={checkoutStyles.sectionStepBadge}>
+              <Text style={checkoutStyles.sectionStepText}>2</Text>
+            </View>
+            <Text style={checkoutStyles.sectionTitle}>Order Summary</Text>
+          </View>
+        </View>
+        <ServiceList
+          items={checkout.items}
+          onRemove={(id) => removeItem.mutate({ itemId: id, expectedVersion: cart?.version })}
+          onBrowse={handleBrowse}
+        />
 
-        <SectionLabel label="Service Time" />
+        {/* 3. Schedule Slot Section */}
+        <View style={[checkoutStyles.sectionHeader, { marginTop: 14 }]}>
+          <View style={checkoutStyles.sectionTitleRow}>
+            <View style={checkoutStyles.sectionStepBadge}>
+              <Text style={checkoutStyles.sectionStepText}>3</Text>
+            </View>
+            <Text style={checkoutStyles.sectionTitle}>Service Slot</Text>
+          </View>
+        </View>
         <ScheduleCard
           mode={checkout.scheduleMode}
           selectedDate={checkout.selectedDate}
@@ -246,37 +302,15 @@ export default function CheckoutScreen() {
           onOpenSheet={() => setSheetVisible(true)}
         />
 
-        <SectionGap />
-
-        <SectionLabel label="Your Services" />
-        <ServiceList
-          items={checkout.items}
-          onRemove={(id) => removeItem.mutate({ itemId: id, expectedVersion: cart?.version })}
-          onBrowse={handleBrowse}
-        />
-
-        <SectionGap />
-
-        <SectionLabel label="Instructions" />
-        <BookingNotes
-          noteText={checkout.noteText}
-          activeChips={checkout.activeChips}
-          onNoteChange={checkout.handleNoteChange}
-          onToggleChip={checkout.toggleChip}
-          maxChars={200}
-        />
-
-        <SectionGap />
-
-        <SectionLabel label="Payment" />
-        <PaymentMethods
-          selected={checkout.paymentMethod}
-          onSelect={checkout.setPaymentMethod}
-        />
-
-        <SectionGap />
-
-        <SectionLabel label="Offers" />
+        {/* 4. Offers & Coupons Section */}
+        <View style={[checkoutStyles.sectionHeader, { marginTop: 14 }]}>
+          <View style={checkoutStyles.sectionTitleRow}>
+            <View style={checkoutStyles.sectionStepBadge}>
+              <Text style={checkoutStyles.sectionStepText}>4</Text>
+            </View>
+            <Text style={checkoutStyles.sectionTitle}>Coupons & Offers</Text>
+          </View>
+        </View>
         <OffersCoupons
           couponInput={checkout.couponInput}
           couponApplied={checkout.couponApplied}
@@ -287,8 +321,82 @@ export default function CheckoutScreen() {
           onApply={checkout.applyCoupon}
           onRemove={checkout.removeCoupon}
         />
+
+        {/* 5. Booking Instructions */}
+        <View style={[checkoutStyles.sectionHeader, { marginTop: 14 }]}>
+          <View style={checkoutStyles.sectionTitleRow}>
+            <View style={checkoutStyles.sectionStepBadge}>
+              <Text style={checkoutStyles.sectionStepText}>5</Text>
+            </View>
+            <Text style={checkoutStyles.sectionTitle}>Instructions</Text>
+          </View>
+        </View>
+        <BookingNotes
+          noteText={checkout.noteText}
+          activeChips={checkout.activeChips}
+          onNoteChange={checkout.handleNoteChange}
+          onToggleChip={checkout.toggleChip}
+          maxChars={200}
+        />
+
+        {/* 6. Payment Selection */}
+        <View style={[checkoutStyles.sectionHeader, { marginTop: 14 }]}>
+          <View style={checkoutStyles.sectionTitleRow}>
+            <View style={checkoutStyles.sectionStepBadge}>
+              <Text style={checkoutStyles.sectionStepText}>6</Text>
+            </View>
+            <Text style={checkoutStyles.sectionTitle}>Payment Option</Text>
+          </View>
+        </View>
+        <PaymentMethods
+          selected={checkout.paymentMethod}
+          onSelect={checkout.setPaymentMethod}
+        />
+
+        {/* In-Page Flipkart Bill Details Summary Card */}
+        {checkout.items.length > 0 && (
+          <View style={[checkoutStyles.card, { marginTop: 14 }]}>
+            <Text style={{ fontSize: 14, fontWeight: '800', color: $variables.textPrimary, marginBottom: 8 }}>
+              Bill Summary
+            </Text>
+            <View style={checkoutStyles.billRow}>
+              <Text style={checkoutStyles.billLabel}>Item Total ({checkout.itemCount} items)</Text>
+              <Text style={checkoutStyles.billValue}>₹{checkout.subtotal}</Text>
+            </View>
+            {checkout.discount > 0 && (
+              <View style={checkoutStyles.billRow}>
+                <Text style={[checkoutStyles.billLabel, { color: $variables.success }]}>
+                  Coupon Savings
+                </Text>
+                <Text style={[checkoutStyles.billValue, checkoutStyles.billSavingsText]}>
+                  -₹{checkout.discount}
+                </Text>
+              </View>
+            )}
+            <View style={checkoutStyles.billRow}>
+              <Text style={checkoutStyles.billLabel}>GST & Service Tax (18%)</Text>
+              <Text style={checkoutStyles.billValue}>₹{checkout.gst}</Text>
+            </View>
+            <View style={checkoutStyles.billRow}>
+              <Text style={checkoutStyles.billLabel}>Visiting & Inspection Fee</Text>
+              <Text style={[checkoutStyles.billValue, { color: $variables.success }]}>FREE</Text>
+            </View>
+            <View style={checkoutStyles.billTotalRow}>
+              <Text style={checkoutStyles.billTotalLabel}>Total Amount</Text>
+              <Text style={checkoutStyles.billTotalValue}>₹{checkout.grandTotal}</Text>
+            </View>
+            {checkout.discount > 0 && (
+              <View style={checkoutStyles.billSavingsStrip}>
+                <Text style={checkoutStyles.billSavingsStripText}>
+                  🎉 You saved ₹{checkout.discount} with applied offer!
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
       </ScrollView>
 
+      {/* Sticky Bottom Checkout Bar */}
       <BottomBookingBar
         grandTotal={checkout.grandTotal}
         itemCount={checkout.itemCount}
@@ -327,7 +435,7 @@ export default function CheckoutScreen() {
         onBackHome={handleBackHome}
       />
 
-      {/* Schedule Modal sheet — renders as true overlay, no touch bleed-through */}
+      {/* Schedule Modal Sheet */}
       <ScheduleSheet
         visible={sheetVisible}
         selectedDate={checkout.selectedDate}
@@ -336,7 +444,7 @@ export default function CheckoutScreen() {
         onClose={() => setSheetVisible(false)}
       />
 
-      {/* Address Selector Sheet */}
+      {/* Saved Address Selector Sheet */}
       <SavedAddressSelectorSheet
         ref={addressSelectorRef}
         addresses={checkout.addresses}
@@ -347,7 +455,7 @@ export default function CheckoutScreen() {
         onClose={() => {}}
       />
 
-      {/* New Address Edit Modal */}
+      {/* Add / Edit Address Modal */}
       <AddressEditModal
         ref={addressEditRef}
         address={{ id: 'new', label: 'Home', completeAddress: '', address: '', isDefault: false }}
@@ -357,42 +465,3 @@ export default function CheckoutScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: Brand.offWhite,
-  },
-  scroll: { flex: 1 },
-  scrollContent: {
-    paddingTop: Spacing.base,
-  },
-  summaryHeader: {
-    paddingHorizontal: Spacing.screen,
-    paddingBottom: Spacing.base,
-    gap: 4,
-  },
-  summaryTitle: {
-    fontSize: 20,
-    fontWeight: '700' as const,
-    color: Brand.textPrimary,
-    letterSpacing: -0.4,
-    lineHeight: 26,
-  },
-  summarySub: {
-    fontSize: 13,
-    color: Brand.textSecondary,
-    fontWeight: '400' as const,
-    lineHeight: 18,
-  },
-  sectionGap: { height: Spacing.base },
-  sectionLabel: {
-    fontSize: 11,
-    fontWeight: '600' as const,
-    color: Brand.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    paddingHorizontal: Spacing.screen,
-    paddingBottom: Spacing.xs,
-  },
-});

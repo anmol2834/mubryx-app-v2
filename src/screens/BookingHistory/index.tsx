@@ -1,38 +1,36 @@
-import { Brand, Spacing } from '@/constants/brand';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   RefreshControl,
   ScrollView,
   StatusBar,
-  StyleSheet,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { socketManager } from '@/lib/socket';
-import { BookingFilterBar } from './components/BookingFilterBar';
+import { useBookingsQuery } from '@/hooks/queries/useBookingsQuery';
+import { applyBookingRealtimeUpdate } from '@/services/booking/bookingCacheReconciler';
+
+import { $variables, styles } from './bookingHistory.styles';
 import { BookingHeader } from './components/BookingHeader';
+import { BookingSearchBar } from './components/BookingSearchBar';
 import { BookingTabs, type TabKey } from './components/BookingTabs';
+import { BookingFilterBar } from './components/BookingFilterBar';
 import { CompletedCard } from './components/CompletedCard';
+import { UpcomingCard } from './components/UpcomingCard';
+import { BookingDetailModal, type BookingData } from './components/BookingDetailModal';
+import { SkeletonList } from './components/SkeletonList';
 import { EmptyState } from './components/EmptyState';
 import { ErrorState } from './components/ErrorState';
-import { SkeletonList } from './components/SkeletonList';
-import { UpcomingCard } from './components/UpcomingCard';
 import {
-  COMPLETED_BOOKINGS,
-  UPCOMING_BOOKINGS,
   type CompletedBooking,
   type FilterOption,
   type SortOption,
   type UpcomingBooking,
 } from './mockData';
-
-import { useQueryClient } from '@tanstack/react-query';
-import { useBookingsQuery } from '@/hooks/queries/useBookingsQuery';
 import { mapBookingToCompleted, mapBookingToUpcoming } from './mapper';
-import { applyBookingRealtimeUpdate } from '@/services/booking/bookingCacheReconciler';
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+// ─── Filter & Sorting Helpers ───────────────────────────────────────────────
 
 function applySort<T extends { timestamp: number; amountRaw: number }>(
   items: T[],
@@ -70,7 +68,11 @@ function searchCompleted(items: CompletedBooking[], q: string): CompletedBooking
   if (!q.trim()) return items;
   const lower = q.toLowerCase();
   return items.filter(
-    i => i.service.toLowerCase().includes(lower) || i.bookingId.toLowerCase().includes(lower)
+    i =>
+      i.service.toLowerCase().includes(lower) ||
+      i.bookingId.toLowerCase().includes(lower) ||
+      i.technician.toLowerCase().includes(lower) ||
+      i.category.toLowerCase().includes(lower)
   );
 }
 
@@ -78,7 +80,11 @@ function searchUpcoming(items: UpcomingBooking[], q: string): UpcomingBooking[] 
   if (!q.trim()) return items;
   const lower = q.toLowerCase();
   return items.filter(
-    i => i.service.toLowerCase().includes(lower) || i.bookingId.toLowerCase().includes(lower)
+    i =>
+      i.service.toLowerCase().includes(lower) ||
+      i.bookingId.toLowerCase().includes(lower) ||
+      (i.technician && i.technician.toLowerCase().includes(lower)) ||
+      i.category.toLowerCase().includes(lower)
   );
 }
 
@@ -86,23 +92,39 @@ function searchUpcoming(items: UpcomingBooking[], q: string): UpcomingBooking[] 
 
 export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
   const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab]   = useState<TabKey>('completed');
-  const [search, setSearch]         = useState('');
-  const [filter, setFilter]         = useState<FilterOption>('all');
-  const [sort, setSort]             = useState<SortOption>('latest');
+  const [activeTab, setActiveTab] = useState<TabKey>('upcoming');
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<FilterOption>('all');
+  const [sort, setSort] = useState<SortOption>('latest');
+  const [selectedBooking, setSelectedBooking] = useState<BookingData | null>(null);
 
   const scrollRef = useRef<ScrollView>(null);
-
-  const queryClient = useQueryClient();
 
   // Real backend queries for upcoming and completed bookings
   const upcomingQuery = useBookingsQuery('upcoming');
   const completedQuery = useBookingsQuery('completed');
 
-  const handleRefresh = useCallback(() => {
-    upcomingQuery.refetch();
-    completedQuery.refetch();
+  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
+
+  const handleRefresh = useCallback(async () => {
+    setIsPullRefreshing(true);
+    const start = Date.now();
+    try {
+      await Promise.allSettled([
+        upcomingQuery.refetch(),
+        completedQuery.refetch(),
+      ]);
+    } finally {
+      const elapsed = Date.now() - start;
+      const minDelay = Math.max(0, 400 - elapsed);
+      if (minDelay > 0) {
+        setTimeout(() => setIsPullRefreshing(false), minDelay);
+      } else {
+        setIsPullRefreshing(false);
+      }
+    }
   }, [upcomingQuery, completedQuery]);
 
   // Real-time socket sync for instant status changes & completed tab movement
@@ -112,7 +134,6 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
 
     const onStatusUpdate = (envelope: any) => {
       const payload = envelope?.data || envelope;
-      // In-place server-state cache reconciliation: ZERO redundant REST refetches!
       applyBookingRealtimeUpdate(queryClient, payload, 'BookingHistory');
     };
 
@@ -133,11 +154,13 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
     activeTab === 'completed'
       ? completedQuery.isLoading && !completedQuery.data
       : upcomingQuery.isLoading && !upcomingQuery.data;
+
   const isCurrentTabError =
     activeTab === 'completed'
       ? completedQuery.isError && !completedQuery.data
       : upcomingQuery.isError && !upcomingQuery.data;
-  const isRefreshing = upcomingQuery.isRefetching || completedQuery.isRefetching;
+
+  const isRefreshing = isPullRefreshing;
 
   const handleTabChange = useCallback((tab: TabKey) => {
     setActiveTab(tab);
@@ -178,12 +201,72 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
 
   const emptyType = search.trim() ? 'search' : activeTab;
 
-  return (
-    <View style={[s.root, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={Brand.white} translucent={false} />
+  // Open modal handlers
+  const handleOpenCompletedDetails = useCallback((item: CompletedBooking) => {
+    setSelectedBooking({
+      id: item.id,
+      bookingId: item.bookingId,
+      service: item.service,
+      category: item.category,
+      date: item.date,
+      time: 'Completed',
+      status: 'Completed',
+      amount: item.amount,
+      amountRaw: item.amountRaw,
+      technician: item.technician,
+      rating: 4.8,
+      location: item.location,
+      image: item.image,
+      invoiceUrl: item.invoiceUrl,
+      invoiceNumber: item.invoiceNumber,
+      items: item.items,
+    });
+  }, []);
 
+  const handleOpenUpcomingDetails = useCallback((item: UpcomingBooking) => {
+    setSelectedBooking({
+      id: item.id,
+      bookingId: item.bookingId,
+      service: item.service,
+      category: item.category,
+      date: item.scheduledDate,
+      time: item.scheduledTime,
+      status: item.status,
+      amount: item.amount,
+      amountRaw: item.amountRaw,
+      technician: item.technician || 'Certified Mubryx Pro',
+      rating: 4.9,
+      address: item.address,
+      image: item.image,
+      invoiceUrl: item.invoiceUrl,
+      invoiceNumber: item.invoiceNumber,
+      items: item.items,
+    });
+  }, []);
+
+  const handleCloseDetails = useCallback(() => {
+    setSelectedBooking(null);
+  }, []);
+
+  return (
+    <View style={[styles.root, { paddingTop: insets.top }]}>
+      <StatusBar barStyle="dark-content" backgroundColor={$variables.white} translucent={false} />
+
+      {/* Header */}
       <BookingHeader />
 
+      {/* Flipkart style Search Bar */}
+      <BookingSearchBar
+        value={search}
+        onChangeText={setSearch}
+        placeholder={
+          activeTab === 'completed'
+            ? 'Search in completed orders…'
+            : 'Search in upcoming bookings…'
+        }
+      />
+
+      {/* Modern Segmented Tabs */}
       <BookingTabs
         active={activeTab}
         completedCount={completedList.length}
@@ -191,6 +274,7 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
         onChange={handleTabChange}
       />
 
+      {/* Filter and Sort Chips */}
       <BookingFilterBar
         filter={filter}
         sort={sort}
@@ -198,7 +282,7 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
         onSortChange={setSort}
       />
 
-      {/* Content */}
+      {/* List Content */}
       {isCurrentTabLoading ? (
         <SkeletonList />
       ) : isCurrentTabError ? (
@@ -206,19 +290,18 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
       ) : (
         <ScrollView
           ref={scrollRef}
-          style={s.scroll}
-          contentContainerStyle={[s.list, { paddingBottom: 100 + insets.bottom }]}
+          style={styles.scroll}
+          contentContainerStyle={[styles.listContent, { paddingBottom: 110 + insets.bottom }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           refreshControl={
             <RefreshControl
               refreshing={isRefreshing}
               onRefresh={handleRefresh}
-              tintColor={Brand.primary}
-              colors={[Brand.primary]}
+              tintColor={$variables.primaryDark}
+              colors={[$variables.primaryDark]}
             />
           }>
-
           {isSearchEmpty ? (
             <EmptyState
               type={emptyType}
@@ -226,24 +309,30 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
             />
           ) : activeTab === 'completed' ? (
             filteredCompleted.map(item => (
-              <CompletedCard key={item.id} item={item} />
+              <CompletedCard
+                key={item.id}
+                item={item}
+                onViewDetails={handleOpenCompletedDetails}
+              />
             ))
           ) : (
             filteredUpcoming.map(item => (
-              <UpcomingCard key={item.id} item={item} />
+              <UpcomingCard
+                key={item.id}
+                item={item}
+                onViewDetails={handleOpenUpcomingDetails}
+              />
             ))
           )}
         </ScrollView>
       )}
+
+      {/* Pure React Native Order Details Modal */}
+      <BookingDetailModal
+        booking={selectedBooking}
+        visible={Boolean(selectedBooking)}
+        onClose={handleCloseDetails}
+      />
     </View>
   );
-});
-
-const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Brand.offWhite },
-  scroll: { flex: 1 },
-  list: {
-    padding: Spacing.screen,
-    gap: Spacing.md,
-  },
 });

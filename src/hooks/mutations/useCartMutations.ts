@@ -2,7 +2,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { cartService } from '@/services/cartService';
 import { useAuthStore } from '@/store/authStore';
 import { useGuestCartStore } from '@/store/guestCartStore';
+import { Storage } from '@/services/storage';
 import { AddCartItemPayload, CartItem, CartResponse, CartServiceMetadata, MergeCartPayload } from '@/types/cart';
+
+const USER_CART_STORAGE_KEY = 'mubryx_cached_user_cart';
 
 export function useCartMutations() {
   const queryClient = useQueryClient();
@@ -16,7 +19,6 @@ export function useCartMutations() {
   const addItemMutation = useMutation({
     mutationFn: async (payload: AddCartItemPayload & { serviceData?: CartServiceMetadata }) => {
       if (!isAuthenticated) {
-        await useGuestCartStore.getState().addItem(payload.serviceId, payload.quantity ?? 1, payload.serviceData);
         return useGuestCartStore.getState().getFormattedCart();
       }
       const res = await cartService.addItem(payload);
@@ -24,106 +26,132 @@ export function useCartMutations() {
       return res.data;
     },
     onMutate: async (payload) => {
-      if (!isAuthenticated) return;
       await queryClient.cancelQueries({ queryKey: cartQueryKey });
       const previousCart = queryClient.getQueryData<CartResponse>(cartQueryKey);
 
-      if (previousCart) {
-        let existingItems = previousCart.items || [];
-        const targetCategoryId = payload.serviceData?.categoryId;
+      if (!isAuthenticated) {
+        await useGuestCartStore.getState().addItem(payload.serviceId, payload.quantity ?? 1, payload.serviceData);
+      }
 
-        // Single-Category Cart Isolation:
-        // If adding item from a new category, atomically reset previous category items in optimistic state
-        if (targetCategoryId && existingItems.length > 0) {
-          const hasDifferentCategory = existingItems.some((i) => {
-            const itemCat = i.service?.categoryId || i.categoryId;
-            return !itemCat || itemCat !== targetCategoryId;
-          });
-          if (hasDifferentCategory) {
-            existingItems = [];
-          }
+      const baseCart: CartResponse = previousCart || {
+        id: `cart_${user?.id || 'guest'}`,
+        cartId: `cart_${user?.id || 'guest'}`,
+        status: 'ACTIVE',
+        currency: 'INR',
+        version: 1,
+        lastActivityAt: new Date().toISOString(),
+        items: [],
+        itemCount: 0,
+        appliedCoupon: null,
+        summary: {
+          subtotal: 0,
+          discount: 0,
+          taxableAmount: 0,
+          tax: 0,
+          platformFee: 0,
+          total: 0,
+        },
+      };
+
+      let existingItems = baseCart.items || [];
+      const targetCategoryId = payload.serviceData?.categoryId;
+
+      // Single-Category Cart Isolation:
+      // If adding item from a new category, atomically reset previous category items in optimistic state
+      if (targetCategoryId && existingItems.length > 0) {
+        const hasDifferentCategory = existingItems.some((i) => {
+          const itemCat = i.service?.categoryId || i.categoryId;
+          return itemCat && targetCategoryId && itemCat !== targetCategoryId;
+        });
+        if (hasDifferentCategory) {
+          existingItems = [];
         }
+      }
 
-        const foundIdx = existingItems.findIndex(
-          (i) => i.serviceId === payload.serviceId || i.id === payload.serviceId
-        );
-        let newItems: CartItem[];
+      const foundIdx = existingItems.findIndex(
+        (i) => i.serviceId === payload.serviceId || i.id === payload.serviceId
+      );
+      let newItems: CartItem[];
 
-        const unitPrice = payload.serviceData?.discountPrice ?? payload.serviceData?.price ?? 499;
+      const unitPrice = payload.serviceData?.discountPrice ?? payload.serviceData?.price ?? 499;
 
-        if (foundIdx >= 0) {
-          newItems = existingItems.map((item, idx) =>
-            idx === foundIdx
-              ? {
-                  ...item,
-                  quantity: item.quantity + (payload.quantity ?? 1),
-                  pricing: {
-                    ...item.pricing,
-                    lineTotal: unitPrice * (item.quantity + (payload.quantity ?? 1)),
-                  },
+      if (foundIdx >= 0) {
+        newItems = existingItems.map((item, idx) =>
+          idx === foundIdx
+            ? {
+                ...item,
+                quantity: item.quantity + (payload.quantity ?? 1),
+                pricing: {
+                  ...item.pricing,
                   lineTotal: unitPrice * (item.quantity + (payload.quantity ?? 1)),
-                }
-              : item
-          );
-        } else {
-          const newItem: CartItem = {
+                },
+                lineTotal: unitPrice * (item.quantity + (payload.quantity ?? 1)),
+              }
+            : item
+        );
+      } else {
+        const newItem: CartItem = {
+          id: payload.serviceId,
+          serviceId: payload.serviceId,
+          categoryId: targetCategoryId,
+          quantity: payload.quantity ?? 1,
+          unitPrice,
+          lineTotal: unitPrice * (payload.quantity ?? 1),
+          service: {
             id: payload.serviceId,
-            serviceId: payload.serviceId,
             categoryId: targetCategoryId,
-            quantity: payload.quantity ?? 1,
+            title: payload.serviceData?.title || 'Service',
+            description: payload.serviceData?.description || 'Service',
+            price: payload.serviceData?.price || unitPrice,
+            discountPrice: payload.serviceData?.discountPrice,
+            image: payload.serviceData?.image,
+            duration: payload.serviceData?.duration || '45 mins',
+          },
+          pricing: {
+            listPrice: payload.serviceData?.price ?? unitPrice,
             unitPrice,
             lineTotal: unitPrice * (payload.quantity ?? 1),
-            service: {
-              id: payload.serviceId,
-              categoryId: targetCategoryId,
-              title: payload.serviceData?.title || 'Service',
-              description: payload.serviceData?.description || 'Service',
-              price: payload.serviceData?.price || unitPrice,
-              discountPrice: payload.serviceData?.discountPrice,
-              image: payload.serviceData?.image,
-              duration: payload.serviceData?.duration || '45 mins',
-            },
-            pricing: {
-              listPrice: payload.serviceData?.price ?? unitPrice,
-              unitPrice,
-              lineTotal: unitPrice * (payload.quantity ?? 1),
-            },
-          };
-          newItems = [...existingItems, newItem];
-        }
-
-        const subtotal = newItems.reduce((sum, i) => sum + i.pricing.lineTotal, 0);
-        const tax = Math.round(subtotal * 0.18);
-        const platformFee = 0;
-        const total = subtotal + tax + platformFee;
-
-        queryClient.setQueryData<CartResponse>(cartQueryKey, {
-          ...previousCart,
-          version: previousCart.version + 1,
-          items: newItems,
-          itemCount: newItems.reduce((sum, i) => sum + i.quantity, 0),
-          summary: {
-            ...previousCart.summary,
-            subtotal,
-            tax,
-            platformFee,
-            total,
           },
-        });
+        };
+        newItems = [...existingItems, newItem];
+      }
+
+      const subtotal = newItems.reduce((sum, i) => sum + i.pricing.lineTotal, 0);
+      const tax = Math.round(subtotal * 0.18);
+      const platformFee = 0;
+      const total = subtotal + tax + platformFee;
+
+      const optimisticCart: CartResponse = {
+        ...baseCart,
+        version: baseCart.version + 1,
+        items: newItems,
+        itemCount: newItems.reduce((sum, i) => sum + i.quantity, 0),
+        summary: {
+          ...baseCart.summary,
+          subtotal,
+          tax,
+          platformFee,
+          total,
+        },
+      };
+
+      queryClient.setQueryData<CartResponse>(cartQueryKey, optimisticCart);
+      if (isAuthenticated) {
+        Storage.setItem(USER_CART_STORAGE_KEY, JSON.stringify(optimisticCart)).catch(() => {});
       }
       return { previousCart };
     },
     onError: (_err, _variables, context) => {
-      if (context?.previousCart && isAuthenticated) {
+      if (context?.previousCart) {
         queryClient.setQueryData(cartQueryKey, context.previousCart);
       }
     },
     onSuccess: (serverCart) => {
-      if (isAuthenticated && serverCart) {
-        queryClient.setQueryData(cartQueryKey, (old: any) => {
-          if (!old || serverCart.version >= old.version) return serverCart;
-          return old;
-        });
+      if (serverCart) {
+        queryClient.setQueryData(cartQueryKey, serverCart);
+        if (isAuthenticated) {
+          Storage.setItem(USER_CART_STORAGE_KEY, JSON.stringify(serverCart)).catch(() => {});
+        }
       }
     },
   });
@@ -148,7 +176,6 @@ export function useCartMutations() {
       return res.data;
     },
     onMutate: async ({ itemId, quantity }) => {
-      if (!isAuthenticated) return;
       await queryClient.cancelQueries({ queryKey: cartQueryKey });
       const previousCart = queryClient.getQueryData<CartResponse>(cartQueryKey);
 
@@ -174,7 +201,7 @@ export function useCartMutations() {
         const platformFee = 0;
         const total = subtotal + tax + platformFee;
 
-        queryClient.setQueryData<CartResponse>(cartQueryKey, {
+        const optimisticCart: CartResponse = {
           ...previousCart,
           version: previousCart.version + 1,
           items: newItems,
@@ -186,21 +213,26 @@ export function useCartMutations() {
             platformFee,
             total,
           },
-        });
+        };
+
+        queryClient.setQueryData<CartResponse>(cartQueryKey, optimisticCart);
+        if (isAuthenticated) {
+          Storage.setItem(USER_CART_STORAGE_KEY, JSON.stringify(optimisticCart)).catch(() => {});
+        }
       }
       return { previousCart };
     },
     onError: (_err, _variables, context) => {
-      if (context?.previousCart && isAuthenticated) {
+      if (context?.previousCart) {
         queryClient.setQueryData(cartQueryKey, context.previousCart);
       }
     },
     onSuccess: (serverCart) => {
-      if (isAuthenticated && serverCart) {
-        queryClient.setQueryData(cartQueryKey, (old: any) => {
-          if (!old || serverCart.version >= old.version) return serverCart;
-          return old;
-        });
+      if (serverCart) {
+        queryClient.setQueryData(cartQueryKey, serverCart);
+        if (isAuthenticated) {
+          Storage.setItem(USER_CART_STORAGE_KEY, JSON.stringify(serverCart)).catch(() => {});
+        }
       }
     },
   });
@@ -217,7 +249,6 @@ export function useCartMutations() {
       return res.data;
     },
     onMutate: async ({ itemId }) => {
-      if (!isAuthenticated) return;
       await queryClient.cancelQueries({ queryKey: cartQueryKey });
       const previousCart = queryClient.getQueryData<CartResponse>(cartQueryKey);
 
@@ -230,7 +261,7 @@ export function useCartMutations() {
         const platformFee = 0;
         const total = subtotal + tax + platformFee;
 
-        queryClient.setQueryData<CartResponse>(cartQueryKey, {
+        const optimisticCart: CartResponse = {
           ...previousCart,
           version: previousCart.version + 1,
           items: newItems,
@@ -242,21 +273,26 @@ export function useCartMutations() {
             platformFee,
             total,
           },
-        });
+        };
+
+        queryClient.setQueryData<CartResponse>(cartQueryKey, optimisticCart);
+        if (isAuthenticated) {
+          Storage.setItem(USER_CART_STORAGE_KEY, JSON.stringify(optimisticCart)).catch(() => {});
+        }
       }
       return { previousCart };
     },
     onError: (_err, _variables, context) => {
-      if (context?.previousCart && isAuthenticated) {
+      if (context?.previousCart) {
         queryClient.setQueryData(cartQueryKey, context.previousCart);
       }
     },
     onSuccess: (serverCart) => {
-      if (isAuthenticated && serverCart) {
-        queryClient.setQueryData(cartQueryKey, (old: any) => {
-          if (!old || serverCart.version >= old.version) return serverCart;
-          return old;
-        });
+      if (serverCart) {
+        queryClient.setQueryData(cartQueryKey, serverCart);
+        if (isAuthenticated) {
+          Storage.setItem(USER_CART_STORAGE_KEY, JSON.stringify(serverCart)).catch(() => {});
+        }
       }
     },
   });

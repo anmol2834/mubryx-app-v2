@@ -376,7 +376,7 @@ export const HomeBottomShowcase = memo(function HomeBottomShowcase() {
           >
             {/* Visual Image Podium */}
             <View style={styles.applianceImagePodium}>
-              <Image source={app.image} style={styles.applianceImage} resizeMode="contain" />
+              <Image source={app.image} style={styles.applianceImage} resizeMode="cover" />
               <View style={styles.applianceTagBadge}>
                 <Text style={styles.applianceTagText}>{app.tag}</Text>
               </View>
@@ -638,7 +638,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 10,
+    padding: 0,
+    overflow: 'hidden',
     position: 'relative',
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',

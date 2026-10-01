@@ -5,9 +5,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Circle, Polyline } from 'react-native-svg';
-import type { BottomSheetModal } from '@gorhom/bottom-sheet';
+import { BookingDetailModal, type BookingData, type BookingDetailModalRef } from '@/screens/BookingHistory/components/BookingDetailModal';
 import { Brand, Typography, Spacing, Radius, Shadow } from '@/constants/brand';
-import { BookingDetailModal, type BookingData } from '@/screens/BookingHistory/components/BookingDetailModal';
 
 // ─── Mock history data ────────────────────────────────────────────────────────
 const HISTORY = [
@@ -115,7 +114,7 @@ function StarFilled() {
 export default function HistoryScreen() {
   const insets = useSafeAreaInsets();
   
-  const bottomSheetRef = useRef<BottomSheetModal>(null);
+  const bottomSheetRef = useRef<BookingDetailModalRef>(null);
   const [selectedBooking, setSelectedBooking] = useState<BookingData | null>(null);
 
   const handleOpenDetail = useCallback((booking: BookingData) => {

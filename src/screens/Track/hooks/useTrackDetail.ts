@@ -39,12 +39,25 @@ export function useTrackDetail(
     return prefetched ?? null;
   }, [bookingQuery.data, prefetched]);
 
+  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   const isLoading = bookingQuery.isLoading && !booking;
-  const isRefreshing = bookingQuery.isRefetching;
+  const isRefreshing = isPullRefreshing;
   const hasError = bookingQuery.isError && !booking;
 
   const onRefresh = useCallback(async () => {
-    await bookingQuery.refetch();
+    setIsPullRefreshing(true);
+    const start = Date.now();
+    try {
+      await bookingQuery.refetch();
+    } finally {
+      const elapsed = Date.now() - start;
+      const minDelay = Math.max(0, 400 - elapsed);
+      if (minDelay > 0) {
+        setTimeout(() => setIsPullRefreshing(false), minDelay);
+      } else {
+        setIsPullRefreshing(false);
+      }
+    }
   }, [bookingQuery]);
 
   const retry = useCallback(() => {

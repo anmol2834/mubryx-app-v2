@@ -1,19 +1,20 @@
-import { Brand, Radius, Spacing, Typography } from '@/constants/brand';
-import {
-  BottomSheetBackdrop,
-  BottomSheetModal,
-  BottomSheetScrollView,
-  BottomSheetTextInput,
-} from '@gorhom/bottom-sheet';
-import React, { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
+  Dimensions,
   Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,6 +30,13 @@ import {
   type Coordinates,
 } from '@/services/locationService';
 
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+
+export interface AddressEditModalHandle {
+  present: () => void;
+  dismiss: () => void;
+}
+
 interface AddressEditModalProps {
   address: SavedAddress | null;
   onSave: (updatedAddress: SavedAddress) => void;
@@ -38,10 +46,14 @@ interface AddressEditModalProps {
 const TAGS = ['Home', 'Office', 'Other'] as const;
 type Tag = (typeof TAGS)[number];
 
-export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalProps>(
+export const AddressEditModal = forwardRef<AddressEditModalHandle, AddressEditModalProps>(
   function AddressEditModal({ address, onSave, onClose }, ref) {
     const insets = useSafeAreaInsets();
     const location = useLocation();
+
+    const [visible, setVisible] = useState(false);
+    const slideAnim = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
+    const backdropAnim = useRef(new Animated.Value(0)).current;
 
     // Form State
     const [tag, setTag] = useState<Tag>('Home');
@@ -53,11 +65,11 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
     const [isDefault, setIsDefault] = useState(false);
     const [isLocatingCurrent, setIsLocatingCurrent] = useState(false);
 
-    // Coordinates State (Locked on location selection)
+    // Coordinates State
     const [selectedCoords, setSelectedCoords] = useState<Coordinates | null>(null);
     const [isLocationSelected, setIsLocationSelected] = useState(false);
 
-    // Search & Session Token State
+    // Search & Predictions
     const [searchQuery, setSearchQuery] = useState('');
     const [predictions, setPredictions] = useState<LocationPrediction[]>([]);
     const [isSearching, setIsSearching] = useState(false);
@@ -65,6 +77,75 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const abortControllerRef = useRef<AbortController | null>(null);
     const searchSeqRef = useRef<number>(0);
+    const scrollViewRef = useRef<ScrollView>(null);
+    const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+    useEffect(() => {
+      const showSub = Keyboard.addListener(
+        Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+        (e) => {
+          setKeyboardHeight(e.endCoordinates.height);
+        }
+      );
+      const hideSub = Keyboard.addListener(
+        Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+        () => {
+          setKeyboardHeight(0);
+        }
+      );
+      return () => {
+        showSub.remove();
+        hideSub.remove();
+      };
+    }, []);
+
+    const animateIn = useCallback(() => {
+      setVisible(true);
+      Animated.parallel([
+        Animated.spring(slideAnim, {
+          toValue: 0,
+          useNativeDriver: true,
+          damping: 24,
+          stiffness: 260,
+        }),
+        Animated.timing(backdropAnim, {
+          toValue: 1,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }, [slideAnim, backdropAnim]);
+
+    const animateOut = useCallback(
+      (callback?: () => void) => {
+        Animated.parallel([
+          Animated.timing(slideAnim, {
+            toValue: SCREEN_HEIGHT,
+            duration: 220,
+            useNativeDriver: true,
+          }),
+          Animated.timing(backdropAnim, {
+            toValue: 0,
+            duration: 180,
+            useNativeDriver: true,
+          }),
+        ]).start(() => {
+          setVisible(false);
+          callback?.();
+          onClose?.();
+        });
+      },
+      [slideAnim, backdropAnim, onClose]
+    );
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        present: () => animateIn(),
+        dismiss: () => animateOut(),
+      }),
+      [animateIn, animateOut]
+    );
 
     useEffect(() => {
       return () => {
@@ -73,7 +154,7 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
       };
     }, []);
 
-    // Reset or Pre-fill form when `address` prop changes
+    // Sync address prop
     useEffect(() => {
       if (address && address.id !== 'new') {
         const existingTag = (address.label as Tag) || 'Home';
@@ -93,7 +174,6 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
           setIsLocationSelected(Boolean(address.completeAddress || (address as any).address));
         }
       } else {
-        // Creating a new address
         setTag((address?.label as Tag) || 'Home');
         setFullAddress('');
         setLandmark('');
@@ -109,7 +189,6 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
       }
     }, [address]);
 
-    // Handle debounced search query change with location bias, 250ms debounce, and stale request cancellation
     const handleSearchChange = useCallback(
       (text: string) => {
         setSearchQuery(text);
@@ -140,10 +219,9 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
               userCoords,
               userCity,
               sessionTokenRef.current,
-              controller.signal,
+              controller.signal
             );
 
-            // Stale request guard: only apply if this request matches latest input sequence
             if (currentSeq === searchSeqRef.current) {
               setPredictions(results);
               setIsSearching(false);
@@ -158,13 +236,11 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
       [location.coordinates, location.address?.city]
     );
 
-    // Handle selecting a prediction from the dropdown
     const handleSelectPrediction = useCallback(async (item: LocationPrediction) => {
       Keyboard.dismiss();
       setSearchQuery('');
       setPredictions([]);
 
-      // If placeId exists, fetch full Place Details (coords, formatted_address, pincode)
       if (item.placeId) {
         setIsSearching(true);
         const details = await fetchGooglePlaceDetails(item.placeId, sessionTokenRef.current);
@@ -182,7 +258,6 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
         }
       }
 
-      // Fallback if details API not used or missing
       if (item.latitude && item.longitude) {
         setSelectedCoords({ latitude: item.latitude, longitude: item.longitude });
       }
@@ -195,7 +270,6 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
       sessionTokenRef.current = generateSessionToken();
     }, []);
 
-    // Handle using current GPS location (fetches live fix and reverse geocodes if needed)
     const handleUseCurrentLocation = useCallback(async () => {
       Keyboard.dismiss();
       setIsLocatingCurrent(true);
@@ -224,29 +298,6 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
       }
     }, [location.coordinates, location.address]);
 
-    const snapPoints = useMemo(() => ['100%'], []);
-    const scrollViewRef = useRef<any>(null);
-
-    // Auto-scroll the focused landmark field safely above the software keyboard
-    const handleLandmarkFocus = useCallback(() => {
-      // Smoothly scroll down so landmark and save button remain fully in view
-      setTimeout(() => {
-        scrollViewRef.current?.scrollToEnd({ animated: true });
-      }, 150);
-    }, []);
-
-    const renderBackdrop = useCallback(
-      (props: any) => (
-        <BottomSheetBackdrop
-          {...props}
-          disappearsOnIndex={-1}
-          appearsOnIndex={0}
-          opacity={0.5}
-        />
-      ),
-      []
-    );
-
     const [landmarkTouched, setLandmarkTouched] = useState(false);
     const isLandmarkValid = landmark.trim().length > 0;
     const canSave = fullAddress.trim().length > 0 && isLandmarkValid;
@@ -274,524 +325,546 @@ export const AddressEditModal = forwardRef<BottomSheetModal, AddressEditModalPro
         provider: 'OPENSTREETMAP',
         isDefault,
       } as any);
+
+      animateOut();
     };
 
+    if (!visible) return null;
+
     return (
-      <BottomSheetModal
-        ref={ref}
-        index={0}
-        snapPoints={snapPoints}
-        topInset={insets.top}
-        backdropComponent={renderBackdrop}
-        onDismiss={onClose}
-        handleIndicatorStyle={styles.indicator}
-        backgroundStyle={styles.sheetBackground}
-        enablePanDownToClose
-        keyboardBehavior="extend"
-        keyboardBlurBehavior="restore"
-        android_keyboardInputMode="adjustResize">
-        <BottomSheetScrollView
-          ref={scrollViewRef}
-          contentContainerStyle={[
-            styles.contentContainer,
-            { paddingBottom: insets.bottom + Spacing.xxl + 180 },
-          ]}
-          keyboardShouldPersistTaps="handled">
-          {/* Header with Title and Close Button */}
-          <View style={styles.modalHeaderRow}>
-            <View style={styles.modalHeaderTitleWrap}>
-              <Text style={styles.title}>
-                {address && address.id !== 'new' ? 'Edit Address' : 'Add New Address'}
-              </Text>
-              <Text style={styles.subtitle}>
-                {address && address.id !== 'new'
-                  ? 'Select or search a location, and customize your landmark.'
-                  : 'Search your location or use GPS to auto-fill address details.'}
-              </Text>
+      <Modal
+        visible={visible}
+        transparent
+        animationType="none"
+        statusBarTranslucent
+        onRequestClose={() => animateOut()}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.modalOverlay}>
+          <TouchableWithoutFeedback onPress={() => animateOut()}>
+            <Animated.View style={[styles.backdrop, { opacity: backdropAnim }]} />
+          </TouchableWithoutFeedback>
+
+          <Animated.View
+            style={[
+              styles.sheetContainer,
+              {
+                paddingBottom: keyboardHeight > 0 ? (Platform.OS === 'android' ? keyboardHeight : 16) : insets.bottom + 16,
+                maxHeight: keyboardHeight > 0 ? SCREEN_HEIGHT - insets.top - 20 : SCREEN_HEIGHT * 0.9,
+              },
+              { transform: [{ translateY: slideAnim }] },
+            ]}>
+            {/* Top Handle */}
+            <View style={styles.handleWrap}>
+              <View style={styles.handle} />
             </View>
-            <TouchableOpacity
-              style={styles.closeBtn}
-              onPress={() => (ref as any)?.current?.dismiss()}
-              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-              <Text style={styles.closeBtnText}>✕</Text>
-            </TouchableOpacity>
-          </View>
 
-          <View style={styles.form}>
-            {/* 1. Address Search Bar */}
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Search Location</Text>
-              <View style={styles.searchWrap}>
-                <BottomSheetTextInput
-                  style={styles.searchInput}
-                  placeholder="Search city, area, building or landmark..."
-                  placeholderTextColor={Brand.textMuted}
-                  value={searchQuery}
-                  onChangeText={handleSearchChange}
-                  autoCorrect={false}
-                />
-                {isSearching && (
-                  <ActivityIndicator size="small" color={Brand.primary} style={styles.searchSpinner} />
-                )}
+            {/* Header */}
+            <View style={styles.header}>
+              <View style={styles.headerTitleWrap}>
+                <Text style={styles.title}>
+                  {address && address.id !== 'new' ? 'Edit Service Address' : 'Add Service Address'}
+                </Text>
+                <Text style={styles.subtitle}>
+                  {address && address.id !== 'new'
+                    ? 'Update your delivery details and nearby landmark'
+                    : 'Search address or use current GPS location'}
+                </Text>
               </View>
+              <Pressable style={styles.closeBtn} onPress={() => animateOut()} hitSlop={8}>
+                <Text style={styles.closeBtnText}>✕</Text>
+              </Pressable>
+            </View>
 
-              {/* Autocomplete Predictions Dropdown */}
-              {predictions.length > 0 && (
-                <View style={styles.predictionsWrap}>
-                  {predictions.map((item) => (
-                    <TouchableOpacity
-                      key={item.id}
-                      style={styles.predictionRow}
-                      onPress={() => handleSelectPrediction(item)}>
-                      <View style={styles.predictionContent}>
-                        <View style={styles.predictionTitleRow}>
+            <ScrollView
+              ref={scrollViewRef}
+              style={styles.scrollArea}
+              contentContainerStyle={styles.scrollContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}>
+              {/* Search Location Input */}
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>Search Location</Text>
+                <View style={styles.searchBox}>
+                  <Text style={styles.searchIcon}>🔍</Text>
+                  <TextInput
+                    style={styles.searchInput}
+                    placeholder="Search city, area, society or landmark..."
+                    placeholderTextColor="#94A3B8"
+                    value={searchQuery}
+                    onChangeText={handleSearchChange}
+                    onFocus={() => {
+                      setTimeout(() => {
+                        scrollViewRef.current?.scrollTo({ y: 0, animated: true });
+                      }, 120);
+                    }}
+                    autoCorrect={false}
+                  />
+                  {isSearching && <ActivityIndicator size="small" color="#2874F0" />}
+                </View>
+
+                {/* Autocomplete Predictions */}
+                {predictions.length > 0 && (
+                  <View style={styles.predictionsBox}>
+                    {predictions.map((item) => (
+                      <TouchableOpacity
+                        key={item.id}
+                        style={styles.predictionRow}
+                        onPress={() => handleSelectPrediction(item)}>
+                        <View style={styles.predictionTextCol}>
                           <Text style={styles.predictionMain} numberOfLines={1}>
                             📍 {item.mainText}
                           </Text>
-                          {item.distanceLabel && (
-                            <Text style={styles.distanceBadge}>{item.distanceLabel}</Text>
-                          )}
-                        </View>
-                        <Text style={styles.predictionSub} numberOfLines={2}>
-                          {item.secondaryText}
-                        </Text>
-                      </View>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              )}
-
-              {/* Use Current GPS Location Button */}
-              <TouchableOpacity
-                style={[styles.currentLocBtn, isLocatingCurrent && styles.currentLocBtnLoading]}
-                onPress={handleUseCurrentLocation}
-                disabled={isLocatingCurrent}>
-                {isLocatingCurrent ? (
-                  <View style={styles.locatingRow}>
-                    <ActivityIndicator size="small" color={Brand.primary} />
-                    <Text style={styles.currentLocText}>Fetching Current Location...</Text>
-                  </View>
-                ) : (
-                  <Text style={styles.currentLocText}>🎯 Use My Current Location</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-
-            {/* 2. Revealed Form Section — Only shown after location selected or when editing */}
-            {isLocationSelected && (
-              <>
-                <View style={styles.fieldGroup}>
-                  <Text style={styles.label}>Save Address As</Text>
-                  <View style={styles.tagRow}>
-                    {TAGS.map((t) => {
-                      const isActive = tag === t;
-                      return (
-                        <Pressable
-                          key={t}
-                          style={[styles.tagPill, isActive && styles.tagPillActive]}
-                          onPress={() => setTag(t)}>
-                          <Text style={[styles.tagText, isActive && styles.tagTextActive]}>
-                            {t === 'Home' ? '🏠' : t === 'Office' ? '🏢' : '📍'} {t}
+                          <Text style={styles.predictionSub} numberOfLines={2}>
+                            {item.secondaryText}
                           </Text>
-                        </Pressable>
-                      );
-                    })}
+                        </View>
+                      </TouchableOpacity>
+                    ))}
                   </View>
-                </View>
+                )}
 
-                {/* Complete Address — View Only Card */}
-                <View style={styles.fieldGroup}>
-                  <View style={styles.labelRow}>
-                    <Text style={styles.label}>Complete Address (View Only)</Text>
-                    {postalCode ? (
-                      <View style={styles.pincodeBadge}>
-                        <Text style={styles.pincodeBadgeText}>PIN: {postalCode}</Text>
+                {/* GPS Button */}
+                <TouchableOpacity
+                  style={[styles.gpsBtn, isLocatingCurrent && styles.gpsBtnLoading]}
+                  onPress={handleUseCurrentLocation}
+                  disabled={isLocatingCurrent}>
+                  {isLocatingCurrent ? (
+                    <View style={styles.gpsRow}>
+                      <ActivityIndicator size="small" color="#2874F0" />
+                      <Text style={styles.gpsText}>Detecting current location...</Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.gpsText}>🎯 Use Current GPS Location</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+
+              {/* Revealed form details */}
+              {isLocationSelected && (
+                <>
+                  {/* Address Type Tag */}
+                  <View style={styles.fieldGroup}>
+                    <Text style={styles.fieldLabel}>Save Address As</Text>
+                    <View style={styles.tagRow}>
+                      {TAGS.map((t) => {
+                        const isActive = tag === t;
+                        return (
+                          <Pressable
+                            key={t}
+                            style={[styles.tagPill, isActive && styles.tagPillActive]}
+                            onPress={() => setTag(t)}>
+                            <Text style={[styles.tagText, isActive && styles.tagTextActive]}>
+                              {t === 'Home' ? '🏠' : t === 'Office' ? '🏢' : '📍'} {t}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+
+                  {/* Complete Address Card */}
+                  <View style={styles.fieldGroup}>
+                    <View style={styles.labelWithBadge}>
+                      <Text style={styles.fieldLabel}>Selected Address (Auto-filled)</Text>
+                      {postalCode ? (
+                        <View style={styles.pinBadge}>
+                          <Text style={styles.pinBadgeText}>PIN: {postalCode}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <View style={styles.readOnlyCard}>
+                      <Text style={styles.readOnlyPin}>📍</Text>
+                      <View style={styles.readOnlyContent}>
+                        <Text style={styles.readOnlyAddress}>{fullAddress}</Text>
+                        <Text style={styles.readOnlyHint}>Search again above to change location.</Text>
                       </View>
-                    ) : null}
-                  </View>
-                  <View style={styles.readOnlyCard}>
-                    <View style={styles.readOnlyIconWrap}>
-                      <Text style={styles.readOnlyPinIcon}>📍</Text>
-                    </View>
-                    <View style={styles.readOnlyTextWrap}>
-                      <Text style={styles.readOnlyAddressText}>
-                        {fullAddress || 'No address details available. Please select a location.'}
-                      </Text>
-                      <Text style={styles.readOnlyHint}>
-                        Auto-filled from selected location. To change address, search above or use current location.
-                      </Text>
                     </View>
                   </View>
-                </View>
 
-                {/* Landmark Input — Compulsory */}
-                <View style={styles.fieldGroup}>
-                  <View style={styles.labelRow}>
-                    <Text style={styles.label}>
-                      Landmark (House / Flat / Floor / Nearby point) <Text style={styles.requiredStar}>*</Text>
-                    </Text>
-                    <Text style={styles.requiredBadge}>Required</Text>
+                  {/* Landmark Input (Compulsory) */}
+                  <View style={styles.fieldGroup}>
+                    <View style={styles.labelWithBadge}>
+                      <Text style={styles.fieldLabel}>
+                        Landmark / Flat / Floor <Text style={styles.requiredStar}>*</Text>
+                      </Text>
+                      <View style={styles.requiredBadge}>
+                        <Text style={styles.requiredBadgeText}>REQUIRED</Text>
+                      </View>
+                    </View>
+                    <View
+                      style={[
+                        styles.inputBox,
+                        landmarkTouched && !isLandmarkValid && styles.inputBoxError,
+                      ]}>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="e.g. Near Sola Bridge, Flat 402, 4th Floor"
+                        placeholderTextColor="#94A3B8"
+                        value={landmark}
+                        onChangeText={(val) => {
+                          setLandmark(val);
+                          if (!landmarkTouched) setLandmarkTouched(true);
+                        }}
+                        onFocus={() => {
+                          setTimeout(() => {
+                            scrollViewRef.current?.scrollToEnd({ animated: true });
+                          }, 150);
+                        }}
+                        onBlur={() => setLandmarkTouched(true)}
+                      />
+                    </View>
+                    {landmarkTouched && !isLandmarkValid && (
+                      <Text style={styles.errorText}>
+                        ⚠️ Please specify house/flat/floor/landmark so the technician can reach you easily.
+                      </Text>
+                    )}
                   </View>
-                  <View style={[styles.inputWrap, landmarkTouched && !isLandmarkValid && styles.inputWrapError]}>
-                    <BottomSheetTextInput
-                      style={styles.input}
-                      placeholder="e.g. Near Sola Bridge, Flat 402, 4th Floor"
-                      placeholderTextColor={Brand.textMuted}
-                      value={landmark}
-                      onChangeText={(val) => {
-                        setLandmark(val);
-                        if (!landmarkTouched) setLandmarkTouched(true);
-                      }}
-                      onBlur={() => setLandmarkTouched(true)}
-                      onFocus={handleLandmarkFocus}
+
+                  {/* Default switch */}
+                  <View style={styles.switchRow}>
+                    <View style={styles.switchTextCol}>
+                      <Text style={styles.switchTitle}>Set as Default Delivery Address</Text>
+                      <Text style={styles.switchSub}>Use this address automatically for future bookings</Text>
+                    </View>
+                    <Switch
+                      value={isDefault}
+                      onValueChange={setIsDefault}
+                      trackColor={{ false: '#E2E8F0', true: '#2874F0' }}
+                      thumbColor="#FFFFFF"
                     />
                   </View>
-                  {landmarkTouched && !isLandmarkValid && (
-                    <Text style={styles.errorText}>
-                      ⚠️ Please enter a landmark, house/flat number or floor to help the technician reach you.
+
+                  {/* Save Button */}
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.saveBtn,
+                      pressed && { opacity: 0.85 },
+                      !canSave && styles.saveBtnDisabled,
+                    ]}
+                    onPress={handleSave}
+                    disabled={!canSave}>
+                    <Text style={[styles.saveBtnText, !canSave && styles.saveBtnTextDisabled]}>
+                      {isLandmarkValid ? 'Save & Continue' : 'Enter Landmark to Save'}
                     </Text>
-                  )}
-                </View>
-
-                <View style={styles.switchRow}>
-                  <View style={styles.switchTexts}>
-                    <Text style={styles.switchTitle}>Set as Default Address</Text>
-                    <Text style={styles.switchDesc}>Make this your primary location for service bookings</Text>
-                  </View>
-                  <Switch
-                    value={isDefault}
-                    onValueChange={setIsDefault}
-                    trackColor={{ false: Brand.borderLight, true: Brand.primary }}
-                    thumbColor={Brand.white}
-                  />
-                </View>
-
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.saveBtn,
-                    pressed && { opacity: 0.8 },
-                    !canSave && styles.saveBtnDisabled,
-                  ]}
-                  onPress={handleSave}
-                  disabled={!canSave}>
-                  <Text style={[styles.saveBtnText, !canSave && styles.saveBtnTextDisabled]}>
-                    {isLandmarkValid ? 'Save Address' : 'Enter Landmark to Save'}
-                  </Text>
-                </Pressable>
-              </>
-            )}
-          </View>
-        </BottomSheetScrollView>
-      </BottomSheetModal>
+                  </Pressable>
+                </>
+              )}
+            </ScrollView>
+          </Animated.View>
+        </KeyboardAvoidingView>
+      </Modal>
     );
   }
 );
 
 const styles = StyleSheet.create({
-  sheetBackground: {
-    backgroundColor: Brand.white,
-    borderRadius: 24,
+  modalOverlay: {
+    ...StyleSheet.absoluteFill,
+    justifyContent: 'flex-end',
   },
-  indicator: {
-    backgroundColor: Brand.borderLight,
-    width: 48,
-    height: 6,
-    borderRadius: 3,
-    marginTop: 10,
+  backdrop: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
   },
-  contentContainer: {
-    paddingHorizontal: Spacing.screen,
-    paddingTop: Spacing.md,
+  sheetContainer: {
+    maxHeight: SCREEN_HEIGHT * 0.9,
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: -6 },
+        shadowOpacity: 0.16,
+        shadowRadius: 18,
+      },
+      android: {
+        elevation: 24,
+      },
+    }),
   },
-  modalHeaderRow: {
+  handleWrap: {
+    alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 4,
+  },
+  handle: {
+    width: 44,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#CBD5E1',
+  },
+  header: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: Spacing.md,
-    gap: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
   },
-  modalHeaderTitleWrap: {
+  headerTitleWrap: {
     flex: 1,
   },
+  title: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.3,
+  },
+  subtitle: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 2,
+  },
   closeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2,
+    marginLeft: 12,
   },
   closeBtnText: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
-    color: Brand.textSecondary,
-    lineHeight: 18,
+    color: '#64748B',
   },
-  title: {
-    ...Typography.h3,
-    color: Brand.textPrimary,
-    marginBottom: 4,
+  scrollArea: {
+    flexGrow: 0,
   },
-  subtitle: {
-    ...Typography.body,
-    color: Brand.textSecondary,
-  },
-  form: {
-    gap: Spacing.lg,
-    marginBottom: Spacing.xxl,
+  scrollContent: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 24,
+    gap: 16,
   },
   fieldGroup: {
-    gap: 8,
+    gap: 6,
   },
-  label: {
-    ...Typography.smallMedium,
-    color: Brand.textSecondary,
-    fontWeight: '600',
+  fieldLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#334155',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
-  inputWrap: {
-    backgroundColor: Brand.surface,
-    borderWidth: 1,
-    borderColor: Brand.borderLight,
-    borderRadius: Radius.md,
-    overflow: 'hidden',
-  },
-  input: {
-    ...Typography.body,
-    color: Brand.textPrimary,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-  },
-  searchWrap: {
-    backgroundColor: Brand.surface,
-    borderWidth: 1,
-    borderColor: Brand.borderLight,
-    borderRadius: Radius.md,
+  searchBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 48,
+    gap: 8,
+  },
+  searchIcon: {
+    fontSize: 14,
   },
   searchInput: {
     flex: 1,
-    ...Typography.body,
-    color: Brand.textPrimary,
-    paddingVertical: 14,
+    fontSize: 14,
+    color: '#0F172A',
+    height: '100%',
   },
-  searchSpinner: {
-    marginLeft: 8,
-  },
-  predictionsWrap: {
-    backgroundColor: Brand.white,
+  predictionsBox: {
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: Brand.borderLight,
-    borderRadius: Radius.md,
-    marginTop: 4,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
     overflow: 'hidden',
+    marginTop: 4,
   },
   predictionRow: {
     padding: 12,
     borderBottomWidth: 1,
-    borderBottomColor: Brand.borderLight,
+    borderBottomColor: '#F1F5F9',
   },
-  predictionContent: {
-    gap: 3,
-  },
-  predictionTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
+  predictionTextCol: {
+    gap: 2,
   },
   predictionMain: {
-    flex: 1,
-    ...Typography.bodyMedium,
-    color: Brand.textPrimary,
+    fontSize: 13,
     fontWeight: '700',
-  },
-  distanceBadge: {
-    ...Typography.caption,
-    fontSize: 11,
-    fontWeight: '700',
-    color: Brand.primary,
-    backgroundColor: '#EFF6FF',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: Radius.full,
-    overflow: 'hidden',
+    color: '#0F172A',
   },
   predictionSub: {
-    ...Typography.caption,
-    color: Brand.textMuted,
+    fontSize: 11,
+    color: '#64748B',
   },
-  currentLocBtn: {
-    backgroundColor: '#F0F9FF',
+  gpsBtn: {
+    backgroundColor: '#EFF6FF',
     borderWidth: 1,
-    borderColor: '#BAE6FD',
-    borderRadius: Radius.md,
+    borderColor: '#BFDBFE',
+    borderRadius: 12,
     paddingVertical: 12,
-    paddingHorizontal: 14,
     alignItems: 'center',
-    marginTop: 6,
+    justifyContent: 'center',
+    marginTop: 4,
   },
-  currentLocBtnLoading: {
-    opacity: 0.85,
+  gpsBtnLoading: {
+    opacity: 0.8,
   },
-  locatingRow: {
+  gpsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  currentLocText: {
-    ...Typography.bodyMedium,
-    color: Brand.primary,
+  gpsText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#2874F0',
+  },
+  tagRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  tagPill: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+  },
+  tagPillActive: {
+    backgroundColor: '#2874F0',
+    borderColor: '#2874F0',
+  },
+  tagText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  tagTextActive: {
+    color: '#FFFFFF',
     fontWeight: '700',
   },
-  labelRow: {
+  labelWithBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  pincodeBadge: {
+  pinBadge: {
     backgroundColor: '#F1F5F9',
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: Radius.sm,
-    borderWidth: 1,
-    borderColor: Brand.borderLight,
+    borderRadius: 4,
   },
-  pincodeBadgeText: {
-    ...Typography.caption,
-    fontSize: 11,
+  pinBadgeText: {
+    fontSize: 10,
     fontWeight: '700',
-    color: Brand.textSecondary,
+    color: '#475569',
   },
   readOnlyCard: {
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: Brand.borderLight,
-    borderRadius: Radius.md,
-    padding: 14,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    padding: 12,
     flexDirection: 'row',
-    gap: 12,
-    alignItems: 'flex-start',
+    gap: 8,
   },
-  readOnlyIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: '#EFF6FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 2,
-  },
-  readOnlyPinIcon: {
+  readOnlyPin: {
     fontSize: 16,
   },
-  readOnlyTextWrap: {
+  readOnlyContent: {
     flex: 1,
-    gap: 4,
+    gap: 3,
   },
-  readOnlyAddressText: {
-    ...Typography.bodyMedium,
-    color: Brand.textPrimary,
-    lineHeight: 22,
+  readOnlyAddress: {
+    fontSize: 13,
+    color: '#0F172A',
     fontWeight: '500',
+    lineHeight: 18,
   },
   readOnlyHint: {
-    ...Typography.caption,
     fontSize: 11,
-    color: Brand.textMuted,
-    lineHeight: 16,
-    marginTop: 2,
+    color: '#94A3B8',
   },
-  tagRow: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
+  requiredStar: {
+    color: '#DC2626',
+    fontWeight: '700',
   },
-  tagPill: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: Radius.full,
-    backgroundColor: Brand.surface,
-    borderWidth: 1,
-    borderColor: Brand.borderLight,
+  requiredBadge: {
+    backgroundColor: '#FEF2F2',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
   },
-  tagPillActive: {
-    backgroundColor: Brand.primary,
-    borderColor: Brand.primary,
+  requiredBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#DC2626',
   },
-  tagText: {
-    ...Typography.bodyMedium,
-    color: Brand.textSecondary,
-    fontWeight: '600',
+  inputBox: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    height: 48,
   },
-  tagTextActive: {
-    color: Brand.white,
+  inputBoxError: {
+    borderColor: '#DC2626',
+    backgroundColor: '#FEF2F2',
+  },
+  textInput: {
+    flex: 1,
+    fontSize: 14,
+    color: '#0F172A',
+    height: '100%',
+  },
+  errorText: {
+    fontSize: 11,
+    color: '#DC2626',
+    lineHeight: 15,
   },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: Spacing.xs,
+    backgroundColor: '#F8FAFC',
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
-  switchTexts: {
+  switchTextCol: {
     flex: 1,
-    paddingRight: Spacing.md,
+    paddingRight: 10,
+    gap: 2,
   },
   switchTitle: {
-    ...Typography.bodyMedium,
-    color: Brand.textPrimary,
-    fontWeight: '600',
-    marginBottom: 2,
-  },
-  switchDesc: {
-    ...Typography.caption,
-    color: Brand.textSecondary,
-  },
-  requiredStar: {
-    color: '#EF4444',
+    fontSize: 13,
     fontWeight: '700',
+    color: '#0F172A',
   },
-  requiredBadge: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#DC2626',
-    backgroundColor: '#FEF2F2',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: Radius.xs,
-    overflow: 'hidden',
-  },
-  inputWrapError: {
-    borderColor: '#EF4444',
-    borderWidth: 1.5,
-  },
-  errorText: {
-    ...Typography.caption,
-    color: '#EF4444',
-    fontSize: 12,
-    lineHeight: 16,
-    marginTop: 2,
+  switchSub: {
+    fontSize: 11,
+    color: '#64748B',
   },
   saveBtn: {
-    backgroundColor: Brand.primary,
-    paddingVertical: 16,
-    borderRadius: Radius.md,
+    backgroundColor: '#2874F0',
+    borderRadius: 12,
+    paddingVertical: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: Spacing.sm,
+    marginTop: 6,
   },
   saveBtnDisabled: {
-    backgroundColor: '#F1F5F9',
-    borderColor: Brand.borderLight,
-    borderWidth: 1,
+    backgroundColor: '#CBD5E1',
   },
   saveBtnText: {
-    ...Typography.h4,
-    color: Brand.white,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
   saveBtnTextDisabled: {
-    color: Brand.textMuted,
+    color: '#F1F5F9',
   },
 });

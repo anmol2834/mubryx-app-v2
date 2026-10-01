@@ -49,25 +49,29 @@ export default function HomeScreen() {
   const [hasOpenedNotifs, setHasOpenedNotifs] = useState(false);
 
   // ── Ultra-Fast Background Prefetch for Bookings ─────────────────────────────
-  // Loads bookings in the background so tapping History renders in 0ms!
+  // Deferred by 1500ms so Home page renders completely first with zero network competition
   useEffect(() => {
     if (user?.id && tokens?.accessToken) {
-      queryClient.prefetchQuery({
-        queryKey: ['bookings', user.id, 'completed'],
-        queryFn: async () => {
-          const res = await bookingService.getBookings('completed');
-          return res.data || [];
-        },
-        staleTime: 5 * 60 * 1000,
-      });
-      queryClient.prefetchQuery({
-        queryKey: ['bookings', user.id, 'upcoming'],
-        queryFn: async () => {
-          const res = await bookingService.getBookings('upcoming');
-          return res.data || [];
-        },
-        staleTime: 5 * 60 * 1000,
-      });
+      const timer = setTimeout(() => {
+        queryClient.prefetchQuery({
+          queryKey: ['bookings', user.id, 'completed'],
+          queryFn: async () => {
+            const res = await bookingService.getBookings('completed');
+            return res.data || [];
+          },
+          staleTime: 5 * 60 * 1000,
+        });
+        queryClient.prefetchQuery({
+          queryKey: ['bookings', user.id, 'upcoming'],
+          queryFn: async () => {
+            const res = await bookingService.getBookings('upcoming');
+            return res.data || [];
+          },
+          staleTime: 5 * 60 * 1000,
+        });
+      }, 1500);
+
+      return () => clearTimeout(timer);
     }
   }, [user?.id, tokens?.accessToken, queryClient]);
 
@@ -91,10 +95,10 @@ export default function HomeScreen() {
     }
   }, [params.tab, params.bookingId, markTabVisited]);
 
-  const { isRefetching: isCatRefetching, refetch: refetchCategories } = useCategoriesQuery();
-  const { isRefetching: isCartRefetching, refetch: refetchCart } = useCartQuery();
+  const { refetch: refetchCategories } = useCategoriesQuery();
+  const { refetch: refetchCart } = useCartQuery();
   const { refreshLocation } = useLocation();
-  const isRefreshing = isCatRefetching || isCartRefetching;
+  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
 
   useEffect(() => {
     const onBackPress = () => {
@@ -114,10 +118,24 @@ export default function HomeScreen() {
     return () => sub.remove();
   }, [activeTab, notifVisible]);
 
-  const handleHomeRefresh = useCallback(() => {
-    refetchCategories();
-    refetchCart();
-    refreshLocation(true);
+  const handleHomeRefresh = useCallback(async () => {
+    setIsPullRefreshing(true);
+    const start = Date.now();
+    try {
+      await Promise.allSettled([
+        refetchCategories(),
+        refetchCart(),
+        refreshLocation(true),
+      ]);
+    } finally {
+      const elapsed = Date.now() - start;
+      const minDelay = Math.max(0, 400 - elapsed);
+      if (minDelay > 0) {
+        setTimeout(() => setIsPullRefreshing(false), minDelay);
+      } else {
+        setIsPullRefreshing(false);
+      }
+    }
   }, [refetchCategories, refetchCart, refreshLocation]);
 
   const handleTabChange = useCallback((tab: TabName) => {
@@ -193,7 +211,7 @@ export default function HomeScreen() {
             removeClippedSubviews={Platform.OS === 'android'}
             refreshControl={
               <RefreshControl
-                refreshing={isRefreshing}
+                refreshing={isPullRefreshing}
                 onRefresh={handleHomeRefresh}
                 colors={[Brand.primary]}
                 tintColor={Brand.primary}

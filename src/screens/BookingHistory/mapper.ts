@@ -130,5 +130,6 @@ export function mapBookingToUpcoming(b: Booking): UpcomingBooking {
     timestamp: Math.floor(new Date(b.createdAt).getTime() / 1000),
     invoiceNumber: b.invoiceNumber ?? null,
     invoiceUrl: b.invoiceUrl ?? null,
+    items: b.items || [],
   };
 }

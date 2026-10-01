@@ -1,33 +1,68 @@
-import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
-import { BottomSheetBackdrop, BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
-import React, { forwardRef, useCallback, useMemo } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import {
+  Alert,
+  Animated,
+  Dimensions,
+  Image,
+  Linking,
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Polyline } from 'react-native-svg';
+import { useRouter } from 'expo-router';
+import { useCartMutations } from '@/hooks/mutations/useCartMutations';
+import { $variables, styles } from '../bookingHistory.styles';
 
 export interface BookingData {
   id: string;
+  bookingId?: string;
   service: string;
   category: string;
   date: string;
   time: string;
   status: string;
-  statusColor: string;
-  statusBg: string;
+  statusColor?: string;
+  statusBg?: string;
   amount: string;
+  amountRaw?: number;
   technician: string;
-  rating: number;
+  technicianPhone?: string;
+  rating?: number;
+  location?: string;
+  address?: string;
   image: any;
+  invoiceUrl?: string | null;
+  invoiceNumber?: string | null;
+  items?: any[];
+}
+
+export interface BookingDetailModalRef {
+  present: () => void;
+  dismiss: () => void;
 }
 
 interface BookingDetailModalProps {
   booking: BookingData | null;
+  visible?: boolean;
   onClose: () => void;
 }
 
-function StarFilled() {
+function CloseIcon() {
   return (
-    <Svg width={14} height={14} viewBox="0 0 24 24" fill="#FFC107" stroke="#FFC107" strokeWidth={1.5}>
+    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none"
+      stroke={$variables.textSecondary} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M18 6L6 18M6 6l12 12" />
+    </Svg>
+  );
+}
+
+function StarIcon() {
+  return (
+    <Svg width={13} height={13} viewBox="0 0 24 24" fill="#F59E0B" stroke="#F59E0B" strokeWidth="1.5">
       <Path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
     </Svg>
   );
@@ -35,370 +70,426 @@ function StarFilled() {
 
 function MapPinIcon() {
   return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={Brand.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none"
+      stroke={$variables.primaryDark} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <Path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
       <Circle cx={12} cy={10} r={3} />
     </Svg>
   );
 }
 
-function ReceiptIcon() {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={Brand.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-      <Polyline points="14 2 14 8 20 8" />
-      <Path d="M16 13H8" />
-      <Path d="M16 17H8" />
-      <Path d="M10 9H8" />
-    </Svg>
-  );
-}
-
 function ClockIcon() {
   return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={Brand.textMuted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none"
+      stroke={$variables.primaryDark} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <Circle cx={12} cy={12} r={10} />
       <Path d="M12 6v6l4 2" />
     </Svg>
   );
 }
 
-export const BookingDetailModal = forwardRef<BottomSheetModal, BookingDetailModalProps>(({ booking, onClose }, ref) => {
-  const insets = useSafeAreaInsets();
-  const snapPoints = useMemo(() => ['75%', '90%'], []);
-
-  const renderBackdrop = useCallback(
-    (props: any) => (
-      <BottomSheetBackdrop
-        {...props}
-        appearsOnIndex={0}
-        disappearsOnIndex={-1}
-        pressBehavior="close"
-        opacity={0.5}
-      />
-    ),
-    []
-  );
-
-  const handleDismiss = useCallback(() => {
-    onClose();
-  }, [onClose]);
-
-  if (!booking) return null;
-
+function PhoneIcon() {
   return (
-    <BottomSheetModal
-      ref={ref}
-      index={0}
-      snapPoints={snapPoints}
-      backdropComponent={renderBackdrop}
-      onDismiss={handleDismiss}
-      handleIndicatorStyle={styles.indicator}
-      backgroundStyle={styles.bottomSheetBg}
-      enablePanDownToClose
-    >
-      <BottomSheetScrollView 
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xl }]}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Header section */}
-        <View style={styles.header}>
-          <Image source={booking.image} style={styles.heroImage} resizeMode="cover" />
-          <View style={styles.headerInfo}>
-            <View style={[styles.statusBadge, { backgroundColor: booking.statusBg }]}>
-              <Text style={[styles.statusText, { color: booking.statusColor }]}>{booking.status}</Text>
-            </View>
-            <Text style={styles.serviceName}>{booking.service}</Text>
-            <Text style={styles.categoryName}>{booking.category}</Text>
-          </View>
-        </View>
+    <Svg width={15} height={15} viewBox="0 0 24 24" fill="none"
+      stroke={$variables.primaryDark} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 1.27h3a2 2 0 0 1 1.72 2.02z" />
+    </Svg>
+  );
+}
 
-        <View style={styles.divider} />
+function CheckmarkIcon() {
+  return (
+    <Svg width={12} height={12} viewBox="0 0 24 24" fill="none"
+      stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <Polyline points="20 6 9 17 4 12" />
+    </Svg>
+  );
+}
 
-        {/* Schedule & Location */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Booking Details</Text>
-          
-          <View style={styles.detailRow}>
-            <View style={styles.iconBox}>
-              <ClockIcon />
-            </View>
-            <View style={styles.detailTextCol}>
-              <Text style={styles.detailLabel}>Schedule</Text>
-              <Text style={styles.detailValue}>{booking.date} at {booking.time}</Text>
-            </View>
-          </View>
+const SCREEN_HEIGHT = Dimensions.get('window').height;
 
-          <View style={styles.detailRow}>
-            <View style={styles.iconBox}>
-              <MapPinIcon />
-            </View>
-            <View style={styles.detailTextCol}>
-              <Text style={styles.detailLabel}>Service Location</Text>
-              <Text style={styles.detailValue}>Home - 123 Tech Park, Sector 45</Text>
-            </View>
-          </View>
-        </View>
+export const BookingDetailModal = forwardRef<BookingDetailModalRef, BookingDetailModalProps>(
+  ({ booking, visible: propsVisible, onClose }, ref) => {
+    const insets = useSafeAreaInsets();
+    const router = useRouter();
+    const { addItem } = useCartMutations();
 
-        <View style={styles.divider} />
+    const [isOpen, setIsOpen] = useState(Boolean(propsVisible));
+    const [isRebooking, setIsRebooking] = useState(false);
 
-        {/* Technician */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Technician</Text>
-          <View style={styles.techCard}>
-            <View style={styles.techAvatar}>
-              <Text style={styles.techAvatarText}>{booking.technician !== '-' ? booking.technician.charAt(0) : '?'}</Text>
+    const slideAnim = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
+    const fadeAnim = useRef(new Animated.Value(0)).current;
+
+    const animateIn = useCallback(() => {
+      Animated.parallel([
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: 250,
+          useNativeDriver: true,
+        }),
+        Animated.spring(slideAnim, {
+          toValue: 0,
+          damping: 28,
+          stiffness: 300,
+          mass: 0.8,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }, [fadeAnim, slideAnim]);
+
+    const animateOut = useCallback((callback?: () => void) => {
+      Animated.parallel([
+        Animated.timing(fadeAnim, {
+          toValue: 0,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+        Animated.timing(slideAnim, {
+          toValue: SCREEN_HEIGHT,
+          duration: 220,
+          useNativeDriver: true,
+        }),
+      ]).start(() => {
+        setIsOpen(false);
+        callback?.();
+      });
+    }, [fadeAnim, slideAnim]);
+
+    useImperativeHandle(ref, () => ({
+      present: () => {
+        setIsOpen(true);
+      },
+      dismiss: () => {
+        animateOut(onClose);
+      },
+    }), [animateOut, onClose]);
+
+    useEffect(() => {
+      if (propsVisible !== undefined) {
+        if (propsVisible) {
+          setIsOpen(true);
+        } else {
+          animateOut(onClose);
+        }
+      }
+    }, [propsVisible, animateOut, onClose]);
+
+    useEffect(() => {
+      if (isOpen) {
+        animateIn();
+      }
+    }, [isOpen, animateIn]);
+
+    const handleDismiss = useCallback(() => {
+      animateOut(onClose);
+    }, [animateOut, onClose]);
+
+    const handleRebook = useCallback(async () => {
+      if (!booking || isRebooking) return;
+      setIsRebooking(true);
+      try {
+        if (booking.items && booking.items.length > 0) {
+          for (const sItem of booking.items) {
+            const targetId = sItem.serviceId || sItem.id || booking.id;
+            await addItem.mutateAsync({
+              serviceId: targetId,
+              quantity: sItem.quantity || 1,
+              serviceData: {
+                id: targetId,
+                title: sItem.title || booking.service,
+                description: sItem.description || booking.service,
+                price: sItem.unitPrice || booking.amountRaw || 499,
+                discountPrice: sItem.unitPrice || booking.amountRaw || 499,
+                categoryId: sItem.category || booking.category,
+              },
+            });
+          }
+        } else {
+          await addItem.mutateAsync({
+            serviceId: booking.id,
+            quantity: 1,
+            serviceData: {
+              id: booking.id,
+              title: booking.service,
+              description: booking.service,
+              price: booking.amountRaw || 499,
+              discountPrice: booking.amountRaw || 499,
+              categoryId: booking.category,
+            },
+          });
+        }
+        handleDismiss();
+        router.push('/checkout');
+      } catch (err) {
+        console.warn('[BookingDetailModal] Rebook error:', err);
+        handleDismiss();
+        router.push('/checkout');
+      } finally {
+        setIsRebooking(false);
+      }
+    }, [booking, isRebooking, addItem, handleDismiss, router]);
+
+    const handleTrack = useCallback(() => {
+      if (!booking) return;
+      handleDismiss();
+      router.push({ pathname: '/', params: { tab: 'track', bookingId: booking.id } });
+    }, [booking, handleDismiss, router]);
+
+    const handleCallTech = useCallback(() => {
+      const phone = booking?.technicianPhone || '+918000000000';
+      Linking.openURL(`tel:${phone}`).catch(() => {
+        Alert.alert('Call Failed', 'Unable to initiate phone call.');
+      });
+    }, [booking]);
+
+    const handleInvoice = useCallback(() => {
+      if (booking?.invoiceUrl) {
+        Linking.openURL(booking.invoiceUrl).catch(() =>
+          Alert.alert('Error', 'Could not open invoice link')
+        );
+      } else {
+        Alert.alert('Tax Invoice', 'Your invoice is generated and will be sent to your registered email.');
+      }
+    }, [booking]);
+
+    if (!isOpen || !booking) return null;
+
+    const isCompleted = booking.status.toLowerCase().includes('complete');
+    const isCancelled = booking.status.toLowerCase().includes('cancel');
+    const orderNumber = booking.bookingId || `#MBX-${booking.id.slice(0, 8).toUpperCase()}`;
+    const displayLocation = booking.address || booking.location || 'Your Registered Service Address';
+
+    return (
+      <Modal
+        visible={isOpen}
+        transparent
+        animationType="none"
+        onRequestClose={handleDismiss}
+        statusBarTranslucent>
+        <View style={styles.modalOverlay}>
+          {/* Backdrop Tap to dismiss */}
+          <Animated.View
+            style={[
+              { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)' },
+              { opacity: fadeAnim },
+            ]}>
+            <Pressable style={{ flex: 1 }} onPress={handleDismiss} />
+          </Animated.View>
+
+          {/* Slide-up Container */}
+          <Animated.View
+            style={[
+              styles.modalContentContainer,
+              { transform: [{ translateY: slideAnim }] },
+              { paddingBottom: insets.bottom || 16 },
+            ]}>
+            <View style={styles.modalHandlePill} />
+
+            {/* Modal Header */}
+            <View style={styles.modalHeader}>
+              <View>
+                <Text style={styles.modalHeaderTitle}>Order Details</Text>
+                <Text style={styles.bookingNumberText}>{orderNumber}</Text>
+              </View>
+              <Pressable
+                style={styles.modalCloseBtn}
+                onPress={handleDismiss}
+                accessibilityRole="button"
+                accessibilityLabel="Close">
+                <CloseIcon />
+              </Pressable>
             </View>
-            <View style={styles.techInfo}>
-              <Text style={styles.techName}>{booking.technician}</Text>
-              {booking.rating > 0 && (
-                <View style={styles.ratingWrap}>
-                  <StarFilled />
-                  <Text style={styles.techRating}>{booking.rating}</Text>
+
+            {/* Modal Scroll Content */}
+            <ScrollView
+              style={styles.modalScroll}
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ paddingBottom: 24 }}>
+              {/* Stepper Timeline (Amazon/Flipkart Tracker) */}
+              <View style={styles.stepperContainer}>
+                <Text style={styles.stepperTitle}>Service Status Timeline</Text>
+
+                <View style={styles.stepRow}>
+                  <View style={[styles.stepLine, isCompleted && styles.stepLineActive]} />
+                  <View style={[styles.stepDot, styles.stepDotDone]}>
+                    <CheckmarkIcon />
+                  </View>
+                  <View style={styles.stepContent}>
+                    <Text style={[styles.stepLabel, styles.stepLabelDone]}>Booking Confirmed</Text>
+                    <Text style={styles.stepTime}>{booking.date}</Text>
+                  </View>
+                </View>
+
+                <View style={styles.stepRow}>
+                  <View style={[styles.stepLine, isCompleted && styles.stepLineActive]} />
+                  <View style={[styles.stepDot, isCompleted ? styles.stepDotDone : styles.stepDotCurrent]}>
+                    {isCompleted ? <CheckmarkIcon /> : <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#FFFFFF' }} />}
+                  </View>
+                  <View style={styles.stepContent}>
+                    <Text style={[styles.stepLabel, isCompleted ? styles.stepLabelDone : styles.stepLabelCurrent]}>
+                      Professional Assigned
+                    </Text>
+                    <Text style={styles.stepTime}>{booking.technician || 'Certified Mubryx Pro'}</Text>
+                  </View>
+                </View>
+
+                <View style={styles.stepRow}>
+                  <View style={[styles.stepDot, isCompleted ? styles.stepDotDone : isCancelled ? { backgroundColor: '#DC2626', borderColor: '#DC2626' } : styles.stepDot]}>
+                    {isCompleted ? <CheckmarkIcon /> : null}
+                  </View>
+                  <View style={styles.stepContent}>
+                    <Text style={[styles.stepLabel, isCompleted && styles.stepLabelDone, isCancelled && { color: '#DC2626' }]}>
+                      {isCancelled ? 'Booking Cancelled' : isCompleted ? 'Service Completed' : 'Service Execution'}
+                    </Text>
+                    <Text style={styles.stepTime}>
+                      {isCompleted ? 'Finished on schedule' : isCancelled ? 'Refund processed if paid' : `Slot: ${booking.time}`}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* Service & Product Info */}
+              <View style={styles.modalSection}>
+                <Text style={styles.modalSectionTitle}>Booked Service</Text>
+                <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+                  <View style={styles.thumbnailWrapper}>
+                    <Image source={booking.image} style={styles.thumbnailImage} resizeMode="cover" />
+                  </View>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={styles.serviceTitle}>{booking.service}</Text>
+                    <View style={styles.categoryBadgeRow}>
+                      <View style={styles.categoryBadge}>
+                        <Text style={styles.categoryBadgeText}>{booking.category}</Text>
+                      </View>
+                    </View>
+                    <Text style={styles.totalAmountText}>{booking.amount}</Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* Appointment Schedule & Address */}
+              <View style={styles.modalSection}>
+                <Text style={styles.modalSectionTitle}>Appointment & Address</Text>
+                <View style={styles.modalDetailRow}>
+                  <ClockIcon />
+                  <View style={styles.modalDetailTextWrap}>
+                    <Text style={styles.modalDetailLabel}>Scheduled Slot</Text>
+                    <Text style={styles.modalDetailValue}>{booking.date} • {booking.time}</Text>
+                  </View>
+                </View>
+                <View style={styles.modalDetailRow}>
+                  <MapPinIcon />
+                  <View style={styles.modalDetailTextWrap}>
+                    <Text style={styles.modalDetailLabel}>Service Location</Text>
+                    <Text style={styles.modalDetailValue}>{displayLocation}</Text>
+                  </View>
+                </View>
+              </View>
+
+              {/* Technician Profile Card */}
+              {booking.technician && booking.technician !== '-' && (
+                <View style={styles.modalSection}>
+                  <Text style={styles.modalSectionTitle}>Service Expert</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <View style={{
+                        width: 42,
+                        height: 42,
+                        borderRadius: 21,
+                        backgroundColor: $variables.primaryLight,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        borderWidth: 1,
+                        borderColor: '#BFDBFE',
+                      }}>
+                        <Text style={{ fontSize: 16, fontWeight: '700', color: $variables.primaryDark }}>
+                          {booking.technician.charAt(0).toUpperCase()}
+                        </Text>
+                      </View>
+                      <View>
+                        <Text style={{ fontSize: 14, fontWeight: '700', color: $variables.textPrimary }}>
+                          {booking.technician}
+                        </Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 }}>
+                          <StarIcon />
+                          <Text style={{ fontSize: 11, fontWeight: '700', color: $variables.textPrimary }}>
+                            {booking.rating || '4.9'}
+                          </Text>
+                          <Text style={{ fontSize: 11, color: $variables.textMuted }}>• Certified Engineer</Text>
+                        </View>
+                      </View>
+                    </View>
+                    <Pressable
+                      style={[styles.btnActionSecondary, { flexDirection: 'row', gap: 4 }]}
+                      onPress={handleCallTech}>
+                      <PhoneIcon />
+                      <Text style={styles.btnActionSecondaryText}>Call</Text>
+                    </Pressable>
+                  </View>
                 </View>
               )}
+
+              {/* Payment Breakdown (Flipkart Style) */}
+              <View style={styles.modalSection}>
+                <Text style={styles.modalSectionTitle}>Price Details</Text>
+                <View style={styles.modalBillRow}>
+                  <Text style={styles.modalBillLabel}>Service Charges</Text>
+                  <Text style={styles.modalBillValue}>{booking.amount}</Text>
+                </View>
+                <View style={styles.modalBillRow}>
+                  <Text style={styles.modalBillLabel}>Convenience & Safety Fee</Text>
+                  <Text style={[styles.modalBillValue, { color: '#059669' }]}>FREE</Text>
+                </View>
+                <View style={styles.modalBillRow}>
+                  <Text style={styles.modalBillLabel}>Applicable Taxes</Text>
+                  <Text style={styles.modalBillValue}>Included</Text>
+                </View>
+                <View style={styles.modalBillTotalRow}>
+                  <Text style={styles.modalBillTotalLabel}>Total Amount Paid</Text>
+                  <Text style={styles.modalBillTotalValue}>{booking.amount}</Text>
+                </View>
+              </View>
+            </ScrollView>
+
+            {/* Modal Bottom Actions */}
+            <View style={styles.modalFooterActions}>
+              {isCompleted ? (
+                <>
+                  <Pressable
+                    style={[styles.btnActionSecondary, { flex: 1 }]}
+                    onPress={handleInvoice}>
+                    <Text style={styles.btnActionSecondaryText}>Invoice</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[styles.btnActionPrimary, { flex: 1.6 }]}
+                    onPress={handleRebook}
+                    disabled={isRebooking}>
+                    <Text style={styles.btnActionPrimaryText}>
+                      {isRebooking ? 'Adding to Cart...' : 'Rebook Service'}
+                    </Text>
+                  </Pressable>
+                </>
+              ) : (
+                <>
+                  <Pressable
+                    style={[styles.btnActionSecondary, { flex: 1 }]}
+                    onPress={() => {
+                      handleDismiss();
+                      router.push('/help-center');
+                    }}>
+                    <Text style={styles.btnActionSecondaryText}>Need Help</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[styles.btnActionPrimary, { flex: 1.6 }]}
+                    onPress={handleTrack}>
+                    <Text style={styles.btnActionPrimaryText}>Track Pro</Text>
+                  </Pressable>
+                </>
+              )}
             </View>
-            {booking.status === 'Completed' && booking.technician !== '-' && (
-              <Pressable style={styles.reviewBtn}>
-                <Text style={styles.reviewBtnText}>Tip & Rate</Text>
-              </Pressable>
-            )}
-          </View>
+          </Animated.View>
         </View>
-
-        <View style={styles.divider} />
-
-        {/* Payment */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Payment Summary</Text>
-            <ReceiptIcon />
-          </View>
-          
-          <View style={styles.paymentRow}>
-            <Text style={styles.paymentLabel}>Item Total</Text>
-            <Text style={styles.paymentValue}>{booking.amount}</Text>
-          </View>
-          <View style={styles.paymentRow}>
-            <Text style={styles.paymentLabel}>Taxes & Fees</Text>
-            <Text style={styles.paymentValue}>Included</Text>
-          </View>
-          
-          <View style={styles.paymentTotalRow}>
-            <Text style={styles.paymentTotalLabel}>Total Amount</Text>
-            <Text style={styles.paymentTotalValue}>{booking.amount}</Text>
-          </View>
-        </View>
-
-        {/* Action Button */}
-        <View style={styles.actionContainer}>
-          <Pressable 
-            style={styles.primaryBtn} 
-            onPress={() => ref && 'current' in ref && ref.current?.dismiss()}
-          >
-            <Text style={styles.primaryBtnText}>
-              {booking.status === 'Upcoming' ? 'Track Service' : 'Rebook Service'}
-            </Text>
-          </Pressable>
-        </View>
-
-      </BottomSheetScrollView>
-    </BottomSheetModal>
-  );
-});
-
-const styles = StyleSheet.create({
-  indicator: {
-    backgroundColor: Brand.border,
-    width: 40,
-  },
-  bottomSheetBg: {
-    backgroundColor: Brand.offWhite,
-    borderTopLeftRadius: Radius.xl,
-    borderTopRightRadius: Radius.xl,
-  },
-  content: {
-    padding: Spacing.screen,
-  },
-  header: {
-    flexDirection: 'row',
-    gap: Spacing.md,
-    alignItems: 'center',
-    marginBottom: Spacing.md,
-  },
-  heroImage: {
-    width: 80,
-    height: 80,
-    borderRadius: Radius.md,
-    backgroundColor: Brand.surface,
-  },
-  headerInfo: {
-    flex: 1,
-    gap: 4,
-  },
-  statusBadge: {
-    alignSelf: 'flex-start',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radius.full,
-    marginBottom: 2,
-  },
-  statusText: {
-    ...Typography.caption,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-  },
-  serviceName: {
-    ...Typography.h3,
-    color: Brand.textPrimary,
-  },
-  categoryName: {
-    ...Typography.smallMedium,
-    color: Brand.textSecondary,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: Brand.borderLight,
-    marginVertical: Spacing.lg,
-  },
-  section: {
-    gap: Spacing.md,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  sectionTitle: {
-    ...Typography.h4,
-    color: Brand.textPrimary,
-  },
-  detailRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.md,
-  },
-  iconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: Radius.full,
-    backgroundColor: Brand.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: Brand.borderLight,
-  },
-  detailTextCol: {
-    flex: 1,
-    justifyContent: 'center',
-    paddingTop: 2,
-  },
-  detailLabel: {
-    ...Typography.caption,
-    color: Brand.textMuted,
-  },
-  detailValue: {
-    ...Typography.bodyMedium,
-    color: Brand.textPrimary,
-    fontWeight: '500',
-    marginTop: 2,
-  },
-  techCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Brand.white,
-    padding: Spacing.md,
-    borderRadius: Radius.lg,
-    borderWidth: 1,
-    borderColor: Brand.borderLight,
-    ...Shadow.sm,
-  },
-  techAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: Brand.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: Spacing.md,
-  },
-  techAvatarText: {
-    ...Typography.h3,
-    color: Brand.primary,
-  },
-  techInfo: {
-    flex: 1,
-  },
-  techName: {
-    ...Typography.bodyMedium,
-    color: Brand.textPrimary,
-    fontWeight: '600',
-  },
-  ratingWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 4,
-  },
-  techRating: {
-    ...Typography.smallMedium,
-    color: Brand.textSecondary,
-  },
-  reviewBtn: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 8,
-    backgroundColor: Brand.surface,
-    borderRadius: Radius.full,
-    borderWidth: 1,
-    borderColor: Brand.borderLight,
-  },
-  reviewBtnText: {
-    ...Typography.smallMedium,
-    color: Brand.primary,
-  },
-  paymentRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 4,
-  },
-  paymentLabel: {
-    ...Typography.body,
-    color: Brand.textSecondary,
-  },
-  paymentValue: {
-    ...Typography.body,
-    color: Brand.textPrimary,
-    fontWeight: '500',
-  },
-  paymentTotalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingTop: Spacing.md,
-    marginTop: Spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: Brand.borderLight,
-  },
-  paymentTotalLabel: {
-    ...Typography.h4,
-    color: Brand.textPrimary,
-    fontWeight: '700',
-  },
-  paymentTotalValue: {
-    ...Typography.h3,
-    color: Brand.primary,
-  },
-  actionContainer: {
-    marginTop: Spacing.xl,
-  },
-  primaryBtn: {
-    backgroundColor: Brand.primary,
-    paddingVertical: Spacing.md,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-    ...Shadow.sm,
-  },
-  primaryBtnText: {
-    ...Typography.h4,
-    color: Brand.white,
-  },
-});
+      </Modal>
+    );
+  }
+);

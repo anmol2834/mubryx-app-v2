@@ -3,7 +3,22 @@ import { useQuery } from '@tanstack/react-query';
 import { cartService } from '@/services/cartService';
 import { useAuthStore } from '@/store/authStore';
 import { useGuestCartStore } from '@/store/guestCartStore';
+import { Storage } from '@/services/storage';
 import { CartResponse } from '@/types/cart';
+
+const USER_CART_STORAGE_KEY = 'mubryx_cached_user_cart';
+let memoryCachedUserCart: CartResponse | null = null;
+
+Storage.getItem(USER_CART_STORAGE_KEY).then((stored) => {
+  if (stored) {
+    try {
+      const parsed = JSON.parse(stored);
+      if (parsed?.id) {
+        memoryCachedUserCart = parsed;
+      }
+    } catch {}
+  }
+}).catch(() => {});
 
 /**
  * Unified Cart Query Hook.
@@ -54,15 +69,22 @@ export function useCartQuery() {
 
   const query = useQuery<CartResponse, Error>({
     queryKey,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!isAuthenticated || !authReady) {
         return guestCart;
       }
-      const res = await cartService.getCart();
+      const res = await cartService.getCart({ signal });
       if (!res.ok || !res.data) {
         throw new Error(res.error || 'Failed to fetch cart');
       }
+      memoryCachedUserCart = res.data;
+      Storage.setItem(USER_CART_STORAGE_KEY, JSON.stringify(res.data)).catch(() => {});
       return res.data;
+    },
+    placeholderData: (previousData) => {
+      if (previousData) return previousData;
+      if (!isAuthenticated) return guestCart;
+      return memoryCachedUserCart ?? undefined;
     },
     enabled: isAuthenticated ? authReady : isGuestHydrated,
     staleTime: 5 * 60 * 1000, // 5 mins fresh

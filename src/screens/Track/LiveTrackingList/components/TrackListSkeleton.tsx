@@ -1,26 +1,34 @@
-import { Brand, Radius, Spacing } from '@/constants/brand';
-import { memo, useEffect, useMemo } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { memo, useEffect, useRef } from 'react';
+import { Animated, View } from 'react-native';
+import { $variables, styles } from '../../track.styles';
 
 function SkeletonBox({
   width,
   height,
-  borderRadius = Radius.sm,
+  borderRadius = $variables.radius.sm,
   style,
 }: {
-  width?: number | `${number}%`;
+  width?: number | string;
   height: number;
   borderRadius?: number;
   style?: object;
 }) {
-  const opacity = useMemo(() => new Animated.Value(0.4), []);
+  const opacity = useRef(new Animated.Value(0.35)).current;
 
   useEffect(() => {
     const anim = Animated.loop(
       Animated.sequence([
-        Animated.timing(opacity, { toValue: 1,   duration: 700, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 0.4, duration: 700, useNativeDriver: true }),
-      ]),
+        Animated.timing(opacity, {
+          toValue: 0.85,
+          duration: 750,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacity, {
+          toValue: 0.35,
+          duration: 750,
+          useNativeDriver: true,
+        }),
+      ])
     );
     anim.start();
     return () => anim.stop();
@@ -28,81 +36,74 @@ function SkeletonBox({
 
   return (
     <Animated.View
-      style={[{ width, height, borderRadius, backgroundColor: Brand.borderLight }, { opacity }, style]}
+      style={[
+        {
+          width: width ?? '100%',
+          height,
+          borderRadius,
+          backgroundColor: '#E2E8F0',
+        },
+        { opacity },
+        style,
+      ]}
     />
   );
 }
 
 function CardSkeleton() {
   return (
-    <View style={s.card}>
-      <View style={s.topRow}>
-        <SkeletonBox width={48} height={48} borderRadius={Radius.md} />
-        <View style={{ flex: 1, gap: 8 }}>
-          <SkeletonBox width="65%" height={14} />
-          <SkeletonBox width="40%" height={11} />
+    <View style={styles.trackCard}>
+      {/* Header shimmer */}
+      <View style={styles.trackCardHeader}>
+        <SkeletonBox width={130} height={18} borderRadius={$variables.radius.pill} />
+        <SkeletonBox width={85} height={12} />
+      </View>
+
+      {/* Body shimmer */}
+      <View style={styles.trackCardBody}>
+        <SkeletonBox width={76} height={76} borderRadius={$variables.radius.md} />
+        <View style={{ flex: 1, gap: 8, justifyContent: 'center' }}>
+          <SkeletonBox width="85%" height={16} />
+          <SkeletonBox width={90} height={14} />
+          <SkeletonBox width={120} height={12} />
+          <SkeletonBox width={65} height={18} />
         </View>
-        <SkeletonBox width={88} height={26} borderRadius={Radius.full} />
       </View>
-      <SkeletonBox width="100%" height={4} borderRadius={Radius.full} />
-      <View style={s.metaRow}>
-        <SkeletonBox width={90} height={11} />
-        <SkeletonBox width={60} height={11} />
-        <SkeletonBox width={50} height={11} />
+
+      {/* Progress bar shimmer */}
+      <View style={styles.miniProgressContainer}>
+        <SkeletonBox width="100%" height={4} borderRadius={2} />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+          <SkeletonBox width={45} height={10} />
+          <SkeletonBox width={45} height={10} />
+          <SkeletonBox width={45} height={10} />
+          <SkeletonBox width={55} height={10} />
+        </View>
       </View>
-      <SkeletonBox width="100%" height={40} borderRadius={Radius.full} />
+
+      {/* Engineer shimmer */}
+      <View style={styles.engineerMetaRow}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <SkeletonBox width={24} height={24} borderRadius={12} />
+          <SkeletonBox width={140} height={12} />
+        </View>
+        <SkeletonBox width={50} height={12} />
+      </View>
+
+      {/* Action shimmer */}
+      <View style={styles.cardActionsRow}>
+        <SkeletonBox width={90} height={32} borderRadius={$variables.radius.sm} />
+        <SkeletonBox width={130} height={32} borderRadius={$variables.radius.sm} />
+      </View>
     </View>
   );
 }
 
 export const TrackListSkeleton = memo(function TrackListSkeleton() {
   return (
-    <View style={s.page}>
-      {/* Header skeleton */}
-      <View style={s.header}>
-        <View style={{ flex: 1, gap: 8 }}>
-          <SkeletonBox width="40%" height={18} borderRadius={Radius.xs} />
-          <SkeletonBox width="55%" height={12} borderRadius={Radius.xs} />
-        </View>
-        <SkeletonBox width={72} height={28} borderRadius={Radius.full} />
-      </View>
-      {/* Card skeletons */}
+    <View style={styles.listContent}>
       <CardSkeleton />
       <CardSkeleton />
     </View>
   );
-});
-
-const s = StyleSheet.create({
-  page: { flex: 1, backgroundColor: Brand.offWhite },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.screen,
-    paddingVertical: Spacing.base,
-    backgroundColor: Brand.white,
-    borderBottomWidth: 1,
-    borderBottomColor: Brand.borderLight,
-    gap: Spacing.md,
-    marginBottom: Spacing.base,
-  },
-  card: {
-    backgroundColor: Brand.white,
-    borderRadius: Radius.xl,
-    padding: Spacing.base,
-    marginHorizontal: Spacing.screen,
-    marginBottom: Spacing.md,
-    borderWidth: 1,
-    borderColor: Brand.borderLight,
-    gap: Spacing.md,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    gap: Spacing.md,
-  },
 });

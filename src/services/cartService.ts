@@ -12,8 +12,8 @@ export const cartService = {
   /**
    * Get active cart for current authenticated customer.
    */
-  async getCart(): Promise<ApiResponse<CartResponse>> {
-    return apiFetch<CartResponse>('cart', { method: 'GET' });
+  async getCart(options?: { signal?: AbortSignal }): Promise<ApiResponse<CartResponse>> {
+    return apiFetch<CartResponse>('cart', { method: 'GET', signal: options?.signal });
   },
 
   /**

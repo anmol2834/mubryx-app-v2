@@ -1,14 +1,3 @@
-/**
- * ScheduleSelector — Modal-based bottom sheet.
- * Uses React Native Modal instead of @gorhom/bottom-sheet to eliminate
- * touch-bleed-through on Android and fix horizontal ScrollView conflicts.
- *
- * Exports:
- *  - ScheduleCard  : in-scroll card (ASAP / Schedule radio)
- *  - ScheduleSheet : Modal sheet, rendered at screen root
- */
-
-import { Brand, Radius, Spacing, Typography } from '@/constants/brand';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -25,16 +14,21 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Polyline } from 'react-native-svg';
 import type { ScheduleMode } from '../../hooks/useCheckout';
+import { $variables, checkoutStyles } from '../../checkout.styles';
 
 const { height: SCREEN_H } = Dimensions.get('window');
-const SHEET_HEIGHT = SCREEN_H * 0.72;
+const SHEET_HEIGHT = SCREEN_H * 0.76;
 
 // ─── Constants ────────────────────────────────────────────────────────────────
-
 const DAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const MONTHS_FULL = ['January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTHS_SHORT = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+const MONTHS_FULL = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
 
 const MORNING_SLOTS = ['08:00 AM', '09:00 AM', '10:00 AM', '11:00 AM'];
 const AFTERNOON_SLOTS = ['12:00 PM', '01:00 PM', '02:00 PM', '03:00 PM'];
@@ -50,31 +44,39 @@ function buildNextDays(count: number): Date[] {
 }
 
 // ─── Icons ────────────────────────────────────────────────────────────────────
-
-function ZapIcon({ color }: { color: string }) {
+function BoltIcon({ color = $variables.primary }: { color?: string }) {
   return (
     <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-      <Polyline points="13,2 3,14 12,14 11,22 21,10 12,10 13,2"
-        stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+      <Polyline
+        points="13,2 3,14 12,14 11,22 21,10 12,10 13,2"
+        stroke={color}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </Svg>
   );
 }
 
-function CalendarIcon({ color }: { color: string }) {
+function CalendarIcon({ color = $variables.primary }: { color?: string }) {
   return (
     <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-      <Path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"
-        stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+      <Path
+        d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"
+        stroke={color}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </Svg>
   );
 }
 
-function CheckCircleIcon() {
+function RadioSelectedIcon() {
   return (
     <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-      <Circle cx="12" cy="12" r="10" fill={Brand.primary} />
-      <Polyline points="8,12 11,15 16,9"
-        stroke={Brand.white} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Circle cx="12" cy="12" r="10" stroke={$variables.primary} strokeWidth={2} />
+      <Circle cx="12" cy="12" r="5" fill={$variables.primary} />
     </Svg>
   );
 }
@@ -82,54 +84,52 @@ function CheckCircleIcon() {
 function RadioEmptyIcon() {
   return (
     <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-      <Circle cx="12" cy="12" r="10" stroke={Brand.border} strokeWidth={2} />
+      <Circle cx="12" cy="12" r="10" stroke={$variables.borderMedium} strokeWidth={2} />
     </Svg>
   );
 }
 
-function ClockIcon({ color }: { color: string }) {
+function ClockIcon() {
   return (
-    <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
-      <Circle cx="12" cy="12" r="9" stroke={color} strokeWidth={1.8} />
-      <Polyline points="12,7 12,12 15,15" stroke={color} strokeWidth={1.8}
-        strokeLinecap="round" strokeLinejoin="round" />
+    <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="12" r="9" stroke={$variables.primary} strokeWidth={2} />
+      <Polyline
+        points="12,7 12,12 15,15"
+        stroke={$variables.primary}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </Svg>
   );
 }
 
-function ChevronRightIcon() {
-  return (
-    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
-      <Path d="M9 18l6-6-6-6" stroke={Brand.textMuted} strokeWidth={2}
-        strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
-
-function XIcon() {
-  return (
-    <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-      <Path d="M18 6L6 18M6 6l12 12" stroke={Brand.textSecondary} strokeWidth={2}
-        strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
-
-// ─── Time Slot Group ──────────────────────────────────────────────────────────
-
+// ─── Slot Group ───────────────────────────────────────────────────────────────
 const TimeSlotGroup = memo(function TimeSlotGroup({
-  label, slots, selected, onSelect,
-}: { label: string; slots: string[]; selected: string | null; onSelect: (s: string) => void }) {
+  label,
+  slots,
+  selected,
+  onSelect,
+}: {
+  label: string;
+  slots: string[];
+  selected: string | null;
+  onSelect: (s: string) => void;
+}) {
   return (
-    <View style={timeS.group}>
-      <Text style={timeS.groupLabel}>{label}</Text>
-      <View style={timeS.row}>
+    <View style={timeStyles.group}>
+      <Text style={timeStyles.groupLabel}>{label}</Text>
+      <View style={timeStyles.grid}>
         {slots.map((slot) => {
           const active = selected === slot;
           return (
-            <Pressable key={slot} style={[timeS.slot, active && timeS.slotActive]}
-              onPress={() => onSelect(slot)} android_ripple={null}>
-              <Text style={[timeS.slotText, active && timeS.slotTextActive]}>{slot}</Text>
+            <Pressable
+              key={slot}
+              style={[timeStyles.slot, active && timeStyles.slotActive]}
+              onPress={() => onSelect(slot)}>
+              <Text style={[timeStyles.slotText, active && timeStyles.slotTextActive]}>
+                {slot}
+              </Text>
             </Pressable>
           );
         })}
@@ -138,25 +138,48 @@ const TimeSlotGroup = memo(function TimeSlotGroup({
   );
 });
 
-const timeS = StyleSheet.create({
-  group: { marginBottom: Spacing.base },
+const timeStyles = StyleSheet.create({
+  group: { marginBottom: 14 },
   groupLabel: {
-    ...Typography.caption, color: Brand.textMuted, textTransform: 'uppercase',
-    letterSpacing: 0.8, marginBottom: Spacing.sm, fontWeight: '700',
+    fontSize: 11,
+    fontWeight: '700',
+    color: $variables.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 8,
   },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
   slot: {
-    paddingHorizontal: 14, paddingVertical: 10, borderRadius: Radius.lg,
-    borderWidth: 1.5, borderColor: Brand.border, backgroundColor: Brand.white,
-    minWidth: 88, alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: $variables.radiusMd,
+    borderWidth: 1.5,
+    borderColor: $variables.border,
+    backgroundColor: $variables.white,
+    minWidth: 92,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  slotActive: { borderColor: Brand.primary, backgroundColor: Brand.primarySoft },
-  slotText: { ...Typography.smallMedium, color: Brand.textSecondary, fontWeight: '500' },
-  slotTextActive: { color: Brand.primary, fontWeight: '700' },
+  slotActive: {
+    borderColor: $variables.primary,
+    backgroundColor: $variables.primaryLight,
+  },
+  slotText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: $variables.textSecondary,
+  },
+  slotTextActive: {
+    color: $variables.primary,
+    fontWeight: '800',
+  },
 });
 
-// ─── ScheduleCard (in-scroll) ─────────────────────────────────────────────────
-
+// ─── ScheduleCard ─────────────────────────────────────────────────────────────
 interface ScheduleCardProps {
   mode: ScheduleMode;
   selectedDate: Date | null;
@@ -166,110 +189,91 @@ interface ScheduleCardProps {
 }
 
 export const ScheduleCard = memo(function ScheduleCard({
-  mode, selectedDate, selectedTime, onModeChange, onOpenSheet,
+  mode,
+  selectedDate,
+  selectedTime,
+  onModeChange,
+  onOpenSheet,
 }: ScheduleCardProps) {
   const hasScheduled = selectedDate !== null && selectedTime !== null;
-
   const scheduledLabel = hasScheduled
     ? `${DAYS_SHORT[selectedDate!.getDay()]}, ${selectedDate!.getDate()} ${MONTHS_SHORT[selectedDate!.getMonth()]} · ${selectedTime}`
-    : 'Pick a date & time';
+    : 'Tap to pick date & time slot';
 
   return (
-    <View style={cardS.card}>
-      {/* ASAP option */}
-      <Pressable style={cardS.option} onPress={() => onModeChange('asap')} android_ripple={null}>
-        <View style={cardS.optionLeft}>
-          <View style={[cardS.iconWrap, cardS.iconWrapZap]}>
-            <ZapIcon color={mode === 'asap' ? Brand.primary : Brand.textMuted} />
-          </View>
-          <View style={cardS.optionTexts}>
-            <Text style={[cardS.optionTitle, mode === 'asap' && cardS.optionTitleActive]}>
-              Instant
-            </Text>
-            <Text style={cardS.optionSub}>Technician arrives within 2–4 hours</Text>
-          </View>
+    <View style={checkoutStyles.card}>
+      <Text style={styles.cardHeading}>Delivery & Service Slot</Text>
+
+      {/* Tabs */}
+      <View style={checkoutStyles.scheduleModeRow}>
+        {/* Instant / ASAP */}
+        <Pressable
+          style={[
+            checkoutStyles.scheduleModeTab,
+            mode === 'asap' && checkoutStyles.scheduleModeTabActive,
+          ]}
+          onPress={() => onModeChange('asap')}>
+          <BoltIcon color={mode === 'asap' ? $variables.primary : $variables.textMuted} />
+          <Text
+            style={[
+              checkoutStyles.scheduleModeTabText,
+              mode === 'asap' && checkoutStyles.scheduleModeTabTextActive,
+            ]}>
+            Instant (2-4 hrs)
+          </Text>
+        </Pressable>
+
+        {/* Schedule */}
+        <Pressable
+          style={[
+            checkoutStyles.scheduleModeTab,
+            mode === 'scheduled' && checkoutStyles.scheduleModeTabActive,
+          ]}
+          onPress={() => {
+            onModeChange('scheduled');
+            onOpenSheet();
+          }}>
+          <CalendarIcon color={mode === 'scheduled' ? $variables.primary : $variables.textMuted} />
+          <Text
+            style={[
+              checkoutStyles.scheduleModeTabText,
+              mode === 'scheduled' && checkoutStyles.scheduleModeTabTextActive,
+            ]}>
+            Schedule Slot
+          </Text>
+        </Pressable>
+      </View>
+
+      {/* Content depending on selected mode */}
+      {mode === 'asap' ? (
+        <View style={checkoutStyles.slotCardNotice}>
+          <Text style={{ fontSize: 16 }}>⚡</Text>
+          <Text style={checkoutStyles.slotCardNoticeText}>
+            Priority dispatch! Our nearest certified technician will arrive within 2–4 hours.
+          </Text>
         </View>
-        {mode === 'asap' ? <CheckCircleIcon /> : <RadioEmptyIcon />}
-      </Pressable>
-
-      <View style={cardS.divider} />
-
-      {/* Schedule option */}
-      <Pressable style={cardS.option} onPress={() => { onModeChange('scheduled'); onOpenSheet(); }} android_ripple={null}>
-        <View style={cardS.optionLeft}>
-          <View style={[cardS.iconWrap, cardS.iconWrapCal]}>
-            <CalendarIcon color={mode === 'scheduled' ? Brand.primary : Brand.textMuted} />
-          </View>
-          <View style={cardS.optionTexts}>
-            <Text style={[cardS.optionTitle, mode === 'scheduled' && cardS.optionTitleActive]}>
-              Schedule for Later
-            </Text>
-            <Text style={cardS.optionSub}>Choose a convenient date & time</Text>
-          </View>
-        </View>
-        {mode === 'scheduled' ? <CheckCircleIcon /> : <RadioEmptyIcon />}
-      </Pressable>
-
-      {/* Scheduled time summary row — only shown after a date/time is confirmed */}
-      {mode === 'scheduled' && hasScheduled && (
-        <Pressable style={[cardS.scheduledRow, cardS.scheduledRowFilled]}
-          onPress={onOpenSheet} android_ripple={null}>
-          <View style={cardS.scheduledLeft}>
-            <ClockIcon color={Brand.primary} />
-            <Text style={[cardS.scheduledText, cardS.scheduledTextFilled]}>
+      ) : (
+        <Pressable
+          style={[styles.scheduledSelectorBox, hasScheduled && styles.scheduledSelectorBoxFilled]}
+          onPress={onOpenSheet}>
+          <View style={styles.scheduledLeft}>
+            <ClockIcon />
+            <Text
+              style={[styles.scheduledLabel, hasScheduled && styles.scheduledLabelFilled]}
+              numberOfLines={1}>
               {scheduledLabel}
             </Text>
           </View>
-          <ChevronRightIcon />
+          <Text style={styles.changeSlotBtn}>
+            {hasScheduled ? 'Change' : 'Select'}
+          </Text>
         </Pressable>
       )}
     </View>
   );
 });
 
-const cardS = StyleSheet.create({
-  card: {
-    marginHorizontal: Spacing.screen,
-    backgroundColor: Brand.white,
-    borderRadius: Radius.xl,
-    borderWidth: 1,
-    borderColor: Brand.borderLight,
-    overflow: 'hidden',
-  },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.base,
-  },
-  optionLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, flex: 1 },
-  iconWrap: {
-    width: 38, height: 38, borderRadius: Radius.md,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  iconWrapZap: { backgroundColor: Brand.warningSoft },
-  iconWrapCal: { backgroundColor: Brand.primarySoft },
-  optionTexts: { flex: 1, gap: 2 },
-  optionTitle: { ...Typography.bodyMedium, color: Brand.textSecondary, fontWeight: '500' },
-  optionTitleActive: { color: Brand.textPrimary, fontWeight: '700' },
-  optionSub: { ...Typography.caption, color: Brand.textMuted },
-  divider: { height: 1, backgroundColor: Brand.borderLight, marginHorizontal: Spacing.base },
-  scheduledRow: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    marginHorizontal: Spacing.base, marginBottom: Spacing.base, marginTop: Spacing.sm,
-    paddingHorizontal: Spacing.md, paddingVertical: Spacing.md,
-    borderRadius: Radius.md, borderWidth: 1.5, borderColor: Brand.border,
-    backgroundColor: Brand.surface,
-  },
-  scheduledRowFilled: { borderColor: Brand.primary, backgroundColor: Brand.primarySoft },
-  scheduledLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  scheduledText: { ...Typography.smallMedium, color: Brand.textMuted },
-  scheduledTextFilled: { color: Brand.primary, fontWeight: '600' },
-});
-
-// ─── ScheduleSheet (Modal) ────────────────────────────────────────────────────
-
+// ─── ScheduleSheet (Pure Modal) ───────────────────────────────────────────────
 interface ScheduleSheetProps {
   visible: boolean;
   selectedDate: Date | null;
@@ -279,7 +283,11 @@ interface ScheduleSheetProps {
 }
 
 export const ScheduleSheet = memo(function ScheduleSheet({
-  visible, selectedDate, selectedTime, onConfirm, onClose,
+  visible,
+  selectedDate,
+  selectedTime,
+  onConfirm,
+  onClose,
 }: ScheduleSheetProps) {
   const insets = useSafeAreaInsets();
   const slideAnim = useRef(new Animated.Value(SHEET_HEIGHT)).current;
@@ -289,22 +297,20 @@ export const ScheduleSheet = memo(function ScheduleSheet({
   const [localTime, setLocalTime] = useState<string | null>(selectedTime);
   const days = buildNextDays(14);
 
-  // Sync external values when sheet opens
   useEffect(() => {
     if (visible) {
       setLocalDate(selectedDate);
       setLocalTime(selectedTime);
-      // Animate in
       Animated.parallel([
         Animated.spring(slideAnim, {
           toValue: 0,
           useNativeDriver: true,
-          damping: 20,
-          stiffness: 200,
+          damping: 24,
+          stiffness: 260,
         }),
         Animated.timing(backdropAnim, {
           toValue: 1,
-          duration: 220,
+          duration: 200,
           useNativeDriver: true,
         }),
       ]).start();
@@ -318,12 +324,12 @@ export const ScheduleSheet = memo(function ScheduleSheet({
     Animated.parallel([
       Animated.timing(slideAnim, {
         toValue: SHEET_HEIGHT,
-        duration: 240,
+        duration: 220,
         useNativeDriver: true,
       }),
       Animated.timing(backdropAnim, {
         toValue: 0,
-        duration: 200,
+        duration: 180,
         useNativeDriver: true,
       }),
     ]).start(() => onClose());
@@ -345,64 +351,59 @@ export const ScheduleSheet = memo(function ScheduleSheet({
       animationType="none"
       statusBarTranslucent
       onRequestClose={handleClose}>
-      {/* Backdrop */}
       <TouchableWithoutFeedback onPress={handleClose}>
-        <Animated.View style={[sheetS.backdrop, { opacity: backdropAnim }]} />
+        <Animated.View style={[checkoutStyles.modalBackdrop, { opacity: backdropAnim }]} />
       </TouchableWithoutFeedback>
 
-      {/* Sheet panel */}
       <Animated.View
         style={[
-          sheetS.sheet,
-          { paddingBottom: insets.bottom + 16 },
+          checkoutStyles.modalContainer,
+          { height: SHEET_HEIGHT, paddingBottom: insets.bottom + 16 },
           { transform: [{ translateY: slideAnim }] },
         ]}>
-        {/* Handle */}
-        <View style={sheetS.handleWrap}>
-          <View style={sheetS.handle} />
+        <View style={checkoutStyles.modalDragHandleWrap}>
+          <View style={checkoutStyles.modalDragHandle} />
         </View>
 
-        {/* Header */}
-        <View style={sheetS.header}>
-          <View style={sheetS.headerLeft}>
-            <CalendarIcon color={Brand.primary} />
-            <Text style={sheetS.headerTitle}>Schedule Service</Text>
+        <View style={checkoutStyles.modalHeader}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <CalendarIcon color={$variables.primary} />
+            <Text style={checkoutStyles.modalHeaderTitle}>Select Service Slot</Text>
           </View>
-          <Pressable style={sheetS.closeBtn} onPress={handleClose} hitSlop={8} android_ripple={null}>
-            <XIcon />
+          <Pressable style={checkoutStyles.modalCloseBtn} onPress={handleClose} hitSlop={8}>
+            <Text style={{ fontSize: 15, fontWeight: '700', color: $variables.textSecondary }}>✕</Text>
           </Pressable>
         </View>
 
         <ScrollView
-          style={sheetS.scrollArea}
-          contentContainerStyle={sheetS.scrollContent}
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24 }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled">
+          {/* Date Picker Header */}
+          <Text style={styles.sectionHeaderTitle}>Select Preferred Date</Text>
 
-          {/* Date picker — horizontal scroll */}
-          <Text style={sheetS.sectionLabel}>Select Date</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={sheetS.dateRow}
-            nestedScrollEnabled={true}
+            contentContainerStyle={styles.dateRow}
             keyboardShouldPersistTaps="handled">
             {days.map((day, idx) => {
               const isSelected = localDate?.toDateString() === day.toDateString();
               const isToday = idx === 0;
+
               return (
                 <Pressable
                   key={day.toISOString()}
-                  style={[sheetS.dayChip, isSelected && sheetS.dayChipActive]}
-                  onPress={() => setLocalDate(day)}
-                  android_ripple={null}>
-                  <Text style={[sheetS.dayName, isSelected && sheetS.dayNameActive]}>
+                  style={[styles.dayChip, isSelected && styles.dayChipActive]}
+                  onPress={() => setLocalDate(day)}>
+                  <Text style={[styles.dayName, isSelected && styles.dayNameActive]}>
                     {isToday ? 'Today' : DAYS_SHORT[day.getDay()]}
                   </Text>
-                  <Text style={[sheetS.dayNum, isSelected && sheetS.dayNumActive]}>
+                  <Text style={[styles.dayNum, isSelected && styles.dayNumActive]}>
                     {day.getDate()}
                   </Text>
-                  <Text style={[sheetS.dayMonth, isSelected && sheetS.dayMonthActive]}>
+                  <Text style={[styles.dayMonth, isSelected && styles.dayMonthActive]}>
                     {MONTHS_SHORT[day.getMonth()]}
                   </Text>
                 </Pressable>
@@ -410,29 +411,27 @@ export const ScheduleSheet = memo(function ScheduleSheet({
             })}
           </ScrollView>
 
-          {/* Month label */}
           {localDate && (
-            <Text style={sheetS.monthLabel}>
+            <Text style={styles.monthHeaderLabel}>
               {MONTHS_FULL[localDate.getMonth()]} {localDate.getFullYear()}
             </Text>
           )}
 
-          {/* Time slots */}
-          <Text style={[sheetS.sectionLabel, { marginTop: Spacing.base }]}>Select Time</Text>
-          <TimeSlotGroup label="Morning" slots={MORNING_SLOTS} selected={localTime} onSelect={setLocalTime} />
-          <TimeSlotGroup label="Afternoon" slots={AFTERNOON_SLOTS} selected={localTime} onSelect={setLocalTime} />
-          <TimeSlotGroup label="Evening" slots={EVENING_SLOTS} selected={localTime} onSelect={setLocalTime} />
+          {/* Time Slots */}
+          <Text style={[styles.sectionHeaderTitle, { marginTop: 16 }]}>Select Time of Arrival</Text>
+          <TimeSlotGroup label="Morning (8 AM - 12 PM)" slots={MORNING_SLOTS} selected={localTime} onSelect={setLocalTime} />
+          <TimeSlotGroup label="Afternoon (12 PM - 4 PM)" slots={AFTERNOON_SLOTS} selected={localTime} onSelect={setLocalTime} />
+          <TimeSlotGroup label="Evening (4 PM - 8 PM)" slots={EVENING_SLOTS} selected={localTime} onSelect={setLocalTime} />
         </ScrollView>
 
-        {/* Confirm button */}
-        <View style={sheetS.footer}>
+        <View style={styles.sheetFooter}>
           <Pressable
-            style={[sheetS.confirmBtn, !canConfirm && sheetS.confirmBtnDisabled]}
+            style={[styles.sheetConfirmBtn, !canConfirm && styles.sheetConfirmBtnDisabled]}
             onPress={canConfirm ? handleConfirm : undefined}
-            android_ripple={null}>
-            <Text style={sheetS.confirmText}>
+            disabled={!canConfirm}>
+            <Text style={styles.sheetConfirmBtnText}>
               {canConfirm
-                ? `Confirm · ${DAYS_SHORT[localDate!.getDay()]}, ${localDate!.getDate()} ${MONTHS_SHORT[localDate!.getMonth()]} · ${localTime}`
+                ? `Confirm Slot · ${DAYS_SHORT[localDate!.getDay()]}, ${localDate!.getDate()} ${MONTHS_SHORT[localDate!.getMonth()]} (${localTime})`
                 : 'Select date & time to confirm'}
             </Text>
           </Pressable>
@@ -442,82 +441,125 @@ export const ScheduleSheet = memo(function ScheduleSheet({
   );
 });
 
-const sheetS = StyleSheet.create({
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(10,22,40,0.55)',
+const styles = StyleSheet.create({
+  cardHeading: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: $variables.textPrimary,
+    marginBottom: 12,
   },
-  sheet: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: SHEET_HEIGHT,
-    backgroundColor: Brand.white,
-    borderTopLeftRadius: Radius.xxl,
-    borderTopRightRadius: Radius.xxl,
-    ...Platform.select({
-      ios: {
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: -4 },
-        shadowOpacity: 0.18,
-        shadowRadius: 20,
-      },
-      android: { elevation: 24 },
-    }),
+  scheduledSelectorBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 12,
+    borderRadius: $variables.radiusMd,
+    borderWidth: 1.5,
+    borderColor: $variables.border,
+    backgroundColor: $variables.surface,
   },
-  handleWrap: { alignItems: 'center', paddingTop: 10, paddingBottom: 4 },
-  handle: {
-    width: 40, height: 4, borderRadius: 2,
-    backgroundColor: Brand.border,
+  scheduledSelectorBoxFilled: {
+    borderColor: $variables.primaryBorder,
+    backgroundColor: $variables.primaryLight,
   },
-  header: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: Spacing.screen, paddingVertical: Spacing.md,
-    borderBottomWidth: 1, borderBottomColor: Brand.borderLight,
+  scheduledLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
   },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  headerTitle: { ...Typography.h4, color: Brand.textPrimary, fontWeight: '700' },
-  closeBtn: {
-    width: 34, height: 34, borderRadius: Radius.full,
-    backgroundColor: Brand.surface, alignItems: 'center', justifyContent: 'center',
+  scheduledLabel: {
+    fontSize: 13,
+    color: $variables.textMuted,
+    fontWeight: '500',
   },
-  scrollArea: { flex: 1 },
-  scrollContent: { paddingHorizontal: Spacing.screen, paddingTop: Spacing.base, paddingBottom: Spacing.sm },
-  sectionLabel: {
-    ...Typography.caption, color: Brand.textMuted, textTransform: 'uppercase',
-    letterSpacing: 0.8, fontWeight: '700', marginBottom: Spacing.sm,
+  scheduledLabelFilled: {
+    color: $variables.primary,
+    fontWeight: '700',
   },
-  dateRow: { gap: Spacing.sm, paddingBottom: Spacing.sm },
+  changeSlotBtn: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: $variables.primary,
+    marginLeft: 8,
+  },
+  sectionHeaderTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: $variables.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginBottom: 8,
+  },
+  dateRow: {
+    gap: 8,
+    paddingBottom: 4,
+  },
   dayChip: {
-    alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10,
-    borderRadius: Radius.lg, borderWidth: 1.5, borderColor: Brand.border,
-    backgroundColor: Brand.white, minWidth: 62,
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: $variables.radiusMd,
+    borderWidth: 1.5,
+    borderColor: $variables.border,
+    backgroundColor: $variables.white,
+    minWidth: 64,
   },
-  dayChipActive: { borderColor: Brand.primary, backgroundColor: Brand.primarySoft },
-  dayName: { ...Typography.caption, color: Brand.textMuted, fontWeight: '600' },
-  dayNameActive: { color: Brand.primary },
-  dayNum: { fontSize: 20, fontWeight: '700', color: Brand.textPrimary, lineHeight: 26 },
-  dayNumActive: { color: Brand.primary },
-  dayMonth: { ...Typography.caption, color: Brand.textMuted },
-  dayMonthActive: { color: Brand.primary },
-  monthLabel: {
-    ...Typography.smallMedium, color: Brand.textSecondary,
-    marginTop: Spacing.sm, marginBottom: Spacing.xs,
+  dayChipActive: {
+    borderColor: $variables.primary,
+    backgroundColor: $variables.primaryLight,
   },
-  footer: {
-    paddingHorizontal: Spacing.screen,
-    paddingTop: Spacing.sm,
+  dayName: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: $variables.textMuted,
+    textTransform: 'uppercase',
+  },
+  dayNameActive: {
+    color: $variables.primary,
+  },
+  dayNum: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: $variables.textPrimary,
+    marginVertical: 1,
+  },
+  dayNumActive: {
+    color: $variables.primary,
+  },
+  dayMonth: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: $variables.textMuted,
+  },
+  dayMonthActive: {
+    color: $variables.primary,
+  },
+  monthHeaderLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: $variables.textSecondary,
+    marginTop: 8,
+  },
+  sheetFooter: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: Brand.borderLight,
+    borderTopColor: $variables.borderLight,
   },
-  confirmBtn: {
-    backgroundColor: Brand.navy, borderRadius: Radius.xl,
-    paddingVertical: 16, alignItems: 'center',
+  sheetConfirmBtn: {
+    backgroundColor: $variables.navy,
+    borderRadius: $variables.radiusLg,
+    paddingVertical: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  confirmBtnDisabled: { opacity: 0.4 },
-  confirmText: {
-    ...Typography.bodyMedium, color: Brand.white,
-    fontWeight: '700', letterSpacing: -0.2,
+  sheetConfirmBtnDisabled: {
+    opacity: 0.45,
+  },
+  sheetConfirmBtnText: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: $variables.white,
   },
 });

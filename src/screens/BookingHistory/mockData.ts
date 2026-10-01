@@ -37,6 +37,7 @@ export interface UpcomingBooking {
   timestamp: number;
   invoiceNumber?: string | null;
   invoiceUrl?: string | null;
+  items?: any[];
 }
 
 export const STATUS_CONFIG: Record<BookingStatus, { color: string; bg: string }> = {

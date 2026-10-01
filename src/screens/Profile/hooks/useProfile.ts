@@ -58,10 +58,25 @@ export function useProfile(onNavigateToTrack?: (bookingId?: string) => void): Pr
   const { createAddress, updateAddress, setDefaultAddress } = useAddressMutations();
   const upcomingQuery = useBookingsQuery('upcoming');
 
-  const isRefreshing = isAddressesRefetching || upcomingQuery.isRefetching;
-  const onRefresh = useCallback(() => {
-    refetchAddresses();
-    upcomingQuery.refetch();
+  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
+  const isRefreshing = isPullRefreshing;
+  const onRefresh = useCallback(async () => {
+    setIsPullRefreshing(true);
+    const start = Date.now();
+    try {
+      await Promise.allSettled([
+        refetchAddresses(),
+        upcomingQuery.refetch(),
+      ]);
+    } finally {
+      const elapsed = Date.now() - start;
+      const minDelay = Math.max(0, 400 - elapsed);
+      if (minDelay > 0) {
+        setTimeout(() => setIsPullRefreshing(false), minDelay);
+      } else {
+        setIsPullRefreshing(false);
+      }
+    }
   }, [refetchAddresses, upcomingQuery]);
 
   const onEditProfile = useCallback(() => {}, []);

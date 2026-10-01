@@ -1,13 +1,25 @@
-import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
-import { SavedAddress } from '@/types/address';
+import React, { forwardRef, useCallback, useImperativeHandle, useRef, useState } from 'react';
 import {
-  BottomSheetBackdrop,
-  BottomSheetModal,
-  BottomSheetScrollView,
-} from '@gorhom/bottom-sheet';
-import React, { forwardRef, useCallback, useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+  Animated,
+  Dimensions,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableWithoutFeedback,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SavedAddress } from '@/types/address';
+
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
+
+export interface AddressSelectorHandle {
+  present: () => void;
+  dismiss: () => void;
+}
 
 interface SavedAddressSelectorSheetProps {
   addresses: SavedAddress[];
@@ -24,194 +36,313 @@ const LABEL_ICONS: Record<string, string> = {
   Other: '📍',
 };
 
-export const SavedAddressSelectorSheet = forwardRef<BottomSheetModal, SavedAddressSelectorSheetProps>(
+export const SavedAddressSelectorSheet = forwardRef<AddressSelectorHandle, SavedAddressSelectorSheetProps>(
   function SavedAddressSelectorSheet(
     { addresses, selectedAddressId, onSelectAddress, onSetDefaultAddress, onAddNewAddress, onClose },
     ref
   ) {
     const insets = useSafeAreaInsets();
-    const snapPoints = useMemo(() => ['65%', '85%'], []);
+    const [visible, setVisible] = useState(false);
 
-    const renderBackdrop = useCallback(
-      (props: any) => (
-        <BottomSheetBackdrop
-          {...props}
-          disappearsOnIndex={-1}
-          appearsOnIndex={0}
-          opacity={0.4}
-        />
-      ),
-      []
+    const slideAnim = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
+    const backdropAnim = useRef(new Animated.Value(0)).current;
+
+    const animateIn = useCallback(() => {
+      setVisible(true);
+      Animated.parallel([
+        Animated.spring(slideAnim, {
+          toValue: 0,
+          useNativeDriver: true,
+          damping: 24,
+          stiffness: 260,
+        }),
+        Animated.timing(backdropAnim, {
+          toValue: 1,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }, [slideAnim, backdropAnim]);
+
+    const animateOut = useCallback(
+      (callback?: () => void) => {
+        Animated.parallel([
+          Animated.timing(slideAnim, {
+            toValue: SCREEN_HEIGHT,
+            duration: 220,
+            useNativeDriver: true,
+          }),
+          Animated.timing(backdropAnim, {
+            toValue: 0,
+            duration: 180,
+            useNativeDriver: true,
+          }),
+        ]).start(() => {
+          setVisible(false);
+          callback?.();
+          onClose?.();
+        });
+      },
+      [slideAnim, backdropAnim, onClose]
     );
 
-    const handleAddressPress = (item: SavedAddress) => {
+    useImperativeHandle(
+      ref,
+      () => ({
+        present: () => animateIn(),
+        dismiss: () => animateOut(),
+      }),
+      [animateIn, animateOut]
+    );
+
+    const handleSelect = (item: SavedAddress) => {
       onSelectAddress(item);
       if (onSetDefaultAddress && !item.isDefault) {
         onSetDefaultAddress(item.id);
       }
+      animateOut();
     };
 
+    const handleAdd = () => {
+      animateOut(() => {
+        onAddNewAddress();
+      });
+    };
+
+    if (!visible) return null;
+
     return (
-      <BottomSheetModal
-        ref={ref}
-        index={0}
-        snapPoints={snapPoints}
-        backdropComponent={renderBackdrop}
-        onDismiss={onClose}
-        handleIndicatorStyle={styles.indicator}
-        backgroundStyle={styles.sheetBackground}
-        enablePanDownToClose
-      >
-        <BottomSheetScrollView
-          contentContainerStyle={[
-            styles.contentContainer,
-            { paddingBottom: insets.bottom + Spacing.xl },
-          ]}
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={styles.header}>
-            <Text style={styles.title}>Select Service Address</Text>
-            <Text style={styles.subtitle}>
-              Where should our technician perform the service?
-            </Text>
-          </View>
+      <Modal
+        visible={visible}
+        transparent
+        animationType="none"
+        statusBarTranslucent
+        onRequestClose={() => animateOut()}>
+        <View style={styles.modalOverlay}>
+          <TouchableWithoutFeedback onPress={() => animateOut()}>
+            <Animated.View style={[styles.backdrop, { opacity: backdropAnim }]} />
+          </TouchableWithoutFeedback>
 
-          <View style={styles.addressList}>
-            {addresses.map((item) => {
-              const isSelected = item.id === selectedAddressId;
-              const icon = LABEL_ICONS[item.label] || '📍';
+          <Animated.View
+            style={[
+              styles.sheetContainer,
+              { paddingBottom: insets.bottom + 16 },
+              { transform: [{ translateY: slideAnim }] },
+            ]}>
+            {/* Top Indicator */}
+            <View style={styles.handleWrap}>
+              <View style={styles.handle} />
+            </View>
 
-              return (
-                <Pressable
-                  key={item.id}
-                  style={({ pressed }) => [
-                    styles.addressCard,
-                    isSelected && styles.addressCardSelected,
-                    pressed && { opacity: 0.8 },
-                  ]}
-                  onPress={() => handleAddressPress(item)}
-                >
-                  <View style={styles.radioOuter}>
-                    {isSelected ? (
-                      <View style={styles.radioInnerSelected}>
-                        <Text style={styles.checkmarkText}>✓</Text>
+            {/* Header */}
+            <View style={styles.header}>
+              <View>
+                <Text style={styles.title}>Select Delivery Address</Text>
+                <Text style={styles.subtitle}>Where should our technician perform the service?</Text>
+              </View>
+              <Pressable style={styles.closeBtn} onPress={() => animateOut()} hitSlop={8}>
+                <Text style={styles.closeBtnText}>✕</Text>
+              </Pressable>
+            </View>
+
+            {/* Address List */}
+            <ScrollView
+              style={styles.scrollArea}
+              contentContainerStyle={styles.scrollContent}
+              showsVerticalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled">
+              <View style={styles.addressList}>
+                {addresses.map((item) => {
+                  const isSelected = item.id === selectedAddressId;
+                  const icon = LABEL_ICONS[item.label] || '📍';
+
+                  return (
+                    <Pressable
+                      key={item.id}
+                      style={({ pressed }) => [
+                        styles.addressCard,
+                        isSelected && styles.addressCardSelected,
+                        pressed && { opacity: 0.85 },
+                      ]}
+                      onPress={() => handleSelect(item)}>
+                      {/* Radio Indicator */}
+                      <View style={styles.radioOuter}>
+                        {isSelected ? (
+                          <View style={styles.radioSelectedInner}>
+                            <View style={styles.radioDot} />
+                          </View>
+                        ) : (
+                          <View style={styles.radioUnselected} />
+                        )}
                       </View>
-                    ) : (
-                      <View style={styles.radioInnerUnselected} />
-                    )}
-                  </View>
 
-                  <View style={styles.cardContent}>
-                    <View style={styles.labelRow}>
-                      <Text style={styles.iconText}>{icon}</Text>
-                      <Text style={styles.labelTitle}>{item.label}</Text>
-                      {item.isDefault ? (
-                        <View style={styles.defaultBadge}>
-                          <Text style={styles.defaultBadgeText}>Default</Text>
+                      {/* Content */}
+                      <View style={styles.cardContent}>
+                        <View style={styles.labelRow}>
+                          <Text style={styles.iconText}>{icon}</Text>
+                          <Text style={[styles.labelTitle, isSelected && styles.labelTitleSelected]}>
+                            {item.label}
+                          </Text>
+                          {item.isDefault ? (
+                            <View style={styles.defaultBadge}>
+                              <Text style={styles.defaultBadgeText}>DEFAULT</Text>
+                            </View>
+                          ) : (
+                            onSetDefaultAddress && (
+                              <Pressable
+                                style={styles.setDefaultLink}
+                                onPress={() => onSetDefaultAddress(item.id)}
+                                hitSlop={8}>
+                                <Text style={styles.setDefaultLinkText}>Set Default</Text>
+                              </Pressable>
+                            )
+                          )}
                         </View>
-                      ) : (
-                        onSetDefaultAddress && (
-                          <Pressable
-                            style={styles.setDefaultLink}
-                            onPress={() => onSetDefaultAddress(item.id)}
-                            hitSlop={8}
-                          >
-                            <Text style={styles.setDefaultLinkText}>Set Default</Text>
-                          </Pressable>
-                        )
-                      )}
-                    </View>
-                    <Text style={styles.addressText} numberOfLines={3}>
-                      {item.completeAddress || item.address}
-                      {item.landmark ? ` (${item.landmark})` : ''}
-                    </Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
+                        <Text style={styles.addressText} numberOfLines={3}>
+                          {item.completeAddress || item.address}
+                          {item.landmark ? ` (Near ${item.landmark})` : ''}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
 
-          <Pressable
-            style={({ pressed }) => [styles.addBtn, pressed && { opacity: 0.85 }]}
-            onPress={onAddNewAddress}
-          >
-            <Text style={styles.addBtnIcon}>+</Text>
-            <Text style={styles.addBtnText}>Add New Address</Text>
-          </Pressable>
-        </BottomSheetScrollView>
-      </BottomSheetModal>
+              {/* Add New Address Button */}
+              <Pressable
+                style={({ pressed }) => [styles.addBtn, pressed && { opacity: 0.85 }]}
+                onPress={handleAdd}>
+                <Text style={styles.addBtnIcon}>+</Text>
+                <Text style={styles.addBtnText}>Add New Address</Text>
+              </Pressable>
+            </ScrollView>
+          </Animated.View>
+        </View>
+      </Modal>
     );
   }
 );
 
 const styles = StyleSheet.create({
-  sheetBackground: {
-    backgroundColor: Brand.white,
-    borderRadius: 24,
+  modalOverlay: {
+    ...StyleSheet.absoluteFill,
+    justifyContent: 'flex-end',
   },
-  indicator: {
-    backgroundColor: Brand.borderLight,
-    width: 48,
-    height: 6,
-    borderRadius: 3,
-    marginTop: 10,
+  backdrop: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
   },
-  contentContainer: {
-    paddingHorizontal: Spacing.screen,
-    paddingTop: Spacing.md,
+  sheetContainer: {
+    maxHeight: SCREEN_HEIGHT * 0.82,
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: -6 },
+        shadowOpacity: 0.16,
+        shadowRadius: 18,
+      },
+      android: {
+        elevation: 24,
+      },
+    }),
+  },
+  handleWrap: {
+    alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 4,
+  },
+  handle: {
+    width: 44,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#CBD5E1',
   },
   header: {
-    marginBottom: Spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
   },
   title: {
-    ...Typography.h3,
-    color: Brand.textPrimary,
-    marginBottom: 4,
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.3,
   },
   subtitle: {
-    ...Typography.body,
-    color: Brand.textSecondary,
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  closeBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closeBtnText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  scrollArea: {
+    flexGrow: 0,
+  },
+  scrollContent: {
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 24,
   },
   addressList: {
-    gap: Spacing.md,
-    marginBottom: Spacing.xl,
+    gap: 12,
+    marginBottom: 16,
   },
   addressCard: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: Brand.offWhite,
-    borderRadius: Radius.lg,
-    padding: Spacing.base,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    padding: 14,
     borderWidth: 1.5,
-    borderColor: Brand.borderLight,
-    gap: Spacing.md,
+    borderColor: '#E2E8F0',
+    gap: 12,
   },
   addressCardSelected: {
-    backgroundColor: Brand.primarySoft,
-    borderColor: Brand.primary,
+    backgroundColor: '#EFF6FF',
+    borderColor: '#2874F0',
   },
   radioOuter: {
-    marginTop: 2,
+    marginTop: 3,
   },
-  radioInnerSelected: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: Brand.primary,
+  radioSelectedInner: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: '#2874F0',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkmarkText: {
-    color: Brand.white,
-    fontSize: 12,
-    fontWeight: '800',
+  radioDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#2874F0',
   },
-  radioInnerUnselected: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+  radioUnselected: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
     borderWidth: 2,
-    borderColor: Brand.borderLight,
+    borderColor: '#CBD5E1',
   },
   cardContent: {
     flex: 1,
@@ -223,61 +354,64 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   iconText: {
-    fontSize: 18,
+    fontSize: 16,
   },
   labelTitle: {
-    ...Typography.bodyMedium,
-    color: Brand.textPrimary,
+    fontSize: 14,
     fontWeight: '700',
+    color: '#0F172A',
+  },
+  labelTitleSelected: {
+    color: '#2874F0',
   },
   defaultBadge: {
-    backgroundColor: Brand.primary,
-    paddingHorizontal: 8,
+    backgroundColor: '#2874F0',
+    paddingHorizontal: 7,
     paddingVertical: 2,
-    borderRadius: Radius.full,
+    borderRadius: 6,
   },
   defaultBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: Brand.white,
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
   setDefaultLink: {
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: Radius.sm,
-    backgroundColor: Brand.surface,
+    borderRadius: 6,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: Brand.borderLight,
+    borderColor: '#E2E8F0',
   },
   setDefaultLinkText: {
     fontSize: 10,
-    fontWeight: '600',
-    color: Brand.primary,
+    fontWeight: '700',
+    color: '#2874F0',
   },
   addressText: {
-    ...Typography.small,
-    color: Brand.textSecondary,
+    fontSize: 12,
+    color: '#475569',
     lineHeight: 18,
   },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Brand.white,
+    backgroundColor: '#FFFFFF',
     borderWidth: 1.5,
-    borderColor: Brand.primary,
-    borderRadius: Radius.md,
+    borderColor: '#2874F0',
+    borderRadius: 12,
     paddingVertical: 14,
-    gap: 8,
+    gap: 6,
   },
   addBtnIcon: {
     fontSize: 18,
-    fontWeight: '700',
-    color: Brand.primary,
+    fontWeight: '800',
+    color: '#2874F0',
   },
   addBtnText: {
-    ...Typography.bodyMedium,
+    fontSize: 14,
     fontWeight: '700',
-    color: Brand.primary,
+    color: '#2874F0',
   },
 });

@@ -1,29 +1,24 @@
-import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
 import { useSubCategoriesQuery } from '@/hooks/queries/useSubCategoriesQuery';
 import { SubCategoryApiDto } from '@/types/category';
 import { getCategoryAssetSource } from '@/utils/categoryImages';
-import { CategoryIcon } from '@/components/common/CategoryIcon';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Image } from 'expo-image';
-import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
+  Animated,
   Dimensions,
   FlatList,
+  Image,
   Platform,
   Pressable,
   ScrollView,
   StatusBar,
-  StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Line, Path, Polyline, Rect } from 'react-native-svg';
-
-const { width: SCREEN_W } = Dimensions.get('window');
-const COLUMN_W = (SCREEN_W - Spacing.screen * 2 - Spacing.md) / 2;
+import Svg, { Circle, Line, Polyline } from 'react-native-svg';
+import { styles } from './subcategories.styles';
 
 type FilterTab = 'all' | 'home' | 'deep' | 'commercial' | 'specialized';
 
@@ -35,6 +30,237 @@ const TABS: { id: FilterTab; label: string }[] = [
   { id: 'specialized', label: 'Specialized' },
 ];
 
+// ── Metadata & Badges for Cleaning Services (Flipkart / Amazon standard) ──────
+const CLEANING_META: Record<
+  string,
+  { price: string; rating: string; reviews: string; tag: string }
+> = {
+  'full-home-cleaning': { price: '₹2,999', rating: '4.9', reviews: '2.1k', tag: 'Bestseller' },
+  'sofa-cleaning': { price: '₹599', rating: '4.8', reviews: '1.8k', tag: 'Popular' },
+  'bathroom-cleaning': { price: '₹449', rating: '4.9', reviews: '3.4k', tag: 'Top Rated' },
+  'kitchen-cleaning': { price: '₹1,299', rating: '4.8', reviews: '1.2k', tag: 'Deep Clean' },
+  'bedroom-cleaning': { price: '₹799', rating: '4.7', reviews: '890', tag: 'Fast Pro' },
+  'living-room-cleaning': { price: '₹899', rating: '4.8', reviews: '760', tag: 'Sanitized' },
+  'window-glass-cleaning': { price: '₹399', rating: '4.7', reviews: '540', tag: 'Streak-Free' },
+  'curtain-cleaning': { price: '₹499', rating: '4.8', reviews: '420', tag: 'Fabric Care' },
+  'furniture-cleaning': { price: '₹699', rating: '4.8', reviews: '610', tag: 'Polishing' },
+  'floor-tile-cleaning': { price: '₹999', rating: '4.9', reviews: '1.5k', tag: 'Machine Scrub' },
+  'balcony-outdoor-cleaning': { price: '₹499', rating: '4.7', reviews: '380', tag: 'Jet Wash' },
+  'water-tank-cleaning': { price: '₹799', rating: '4.9', reviews: '950', tag: 'Anti-Bacterial' },
+  'commercial-cleaning': { price: '₹1,999', rating: '4.9', reviews: '720', tag: 'GST Invoice' },
+  'office-cleaning': { price: '₹1,499', rating: '4.8', reviews: '640', tag: 'Corporate' },
+  'retail-showroom-cleaning': { price: '₹1,799', rating: '4.8', reviews: '310', tag: 'Showcase' },
+  'restaurant-cafe-cleaning': { price: '₹2,499', rating: '4.9', reviews: '480', tag: 'Hygiene Grade' },
+  'industrial-warehouse-cleaning': { price: '₹3,999', rating: '4.8', reviews: '220', tag: 'Heavy Duty' },
+  'event-venue-cleaning': { price: '₹2,999', rating: '4.7', reviews: '190', tag: 'Express' },
+};
+
+// ── Instant Fallback for Instant Offline / 0ms Load ────────────────────────────
+const DEFAULT_CLEANING_SUBCATEGORIES: SubCategoryApiDto[] = [
+  {
+    id: 'sub-1',
+    categoryId: 'cleaning-services',
+    name: 'Full Home Deep Clean',
+    slug: 'full-home-cleaning',
+    description: 'Whole-home, apartment and bungalow deep cleaning',
+    image: 'full-home-cleaning.webp',
+    isActive: true,
+  },
+  {
+    id: 'sub-2',
+    categoryId: 'cleaning-services',
+    name: 'Sofa & Upholstery Cleaning',
+    slug: 'sofa-cleaning',
+    description: 'Fabric, leather, sofa sets and upholstery shampooing',
+    image: 'sofa-cleaning.webp',
+    isActive: true,
+  },
+  {
+    id: 'sub-3',
+    categoryId: 'cleaning-services',
+    name: 'Bathroom Deep Cleaning',
+    slug: 'bathroom-cleaning',
+    description: 'Bathroom and toilet deep stain sanitization',
+    image: 'bathroom-cleaning.webp',
+    isActive: true,
+  },
+  {
+    id: 'sub-4',
+    categoryId: 'cleaning-services',
+    name: 'Kitchen Deep Cleaning',
+    slug: 'kitchen-cleaning',
+    description: 'Kitchen deep cleaning, grease and cabinet/exterior cleaning',
+    image: 'kitchen-cleaning.webp',
+    isActive: true,
+  },
+  {
+    id: 'sub-5',
+    categoryId: 'cleaning-services',
+    name: 'Bedroom Deep Cleaning',
+    slug: 'bedroom-cleaning',
+    description: 'Complete bedroom dust, sanitization & wardrobe cleaning',
+    image: 'bedroom-cleaning.webp',
+    isActive: true,
+  },
+  {
+    id: 'sub-6',
+    categoryId: 'cleaning-services',
+    name: 'Living Room Cleaning',
+    slug: 'living-room-cleaning',
+    description: 'Living room, hall, furniture & floor deep vacuuming',
+    image: 'living-room-cleaning.webp',
+    isActive: true,
+  },
+  {
+    id: 'sub-7',
+    categoryId: 'cleaning-services',
+    name: 'Floor & Tile Deep Cleaning',
+    slug: 'floor-tile-cleaning',
+    description: 'Single disc machine scrub, grout cleaning & polishing',
+    image: 'floor-cleaning.webp',
+    isActive: true,
+  },
+  {
+    id: 'sub-8',
+    categoryId: 'cleaning-services',
+    name: 'Water Tank Cleaning',
+    slug: 'water-tank-cleaning',
+    description: 'Underground & overhead water tank mechanized cleaning',
+    image: 'watertank-cleaning.webp',
+    isActive: true,
+  },
+  {
+    id: 'sub-9',
+    categoryId: 'cleaning-services',
+    name: 'Balcony & Outdoor Cleaning',
+    slug: 'balcony-outdoor-cleaning',
+    description: 'Balcony, terrace, railing & outdoor floor pressure wash',
+    image: 'balcony-outdoor-cleaning.webp',
+    isActive: true,
+  },
+  {
+    id: 'sub-10',
+    categoryId: 'cleaning-services',
+    name: 'Window & Glass Cleaning',
+    slug: 'window-glass-cleaning',
+    description: 'Streak-free window, mesh & glass pane cleaning',
+    image: 'window-cleaning.webp',
+    isActive: true,
+  },
+  {
+    id: 'sub-11',
+    categoryId: 'cleaning-services',
+    name: 'Curtain & Blind Cleaning',
+    slug: 'curtain-cleaning',
+    description: 'Steam vacuuming & dust mite removal for curtains & blinds',
+    image: 'curtain-cleaning.webp',
+    isActive: true,
+  },
+  {
+    id: 'sub-12',
+    categoryId: 'cleaning-services',
+    name: 'Furniture Cleaning & Polish',
+    slug: 'furniture-cleaning',
+    description: 'Dining chairs, wooden polish & mattress steam cleaning',
+    image: 'furniture-cleaning.webp',
+    isActive: true,
+  },
+  {
+    id: 'sub-13',
+    categoryId: 'cleaning-services',
+    name: 'Commercial & Office Cleaning',
+    slug: 'commercial-cleaning',
+    description: 'Full office sanitization, workstations & meeting rooms',
+    image: 'commercial-cleaning.webp',
+    isActive: true,
+  },
+  {
+    id: 'sub-14',
+    categoryId: 'cleaning-services',
+    name: 'Office Deep Cleaning',
+    slug: 'office-cleaning',
+    description: 'Workstations, carpet shampooing & pantry disinfection',
+    image: 'office-cleaning.webp',
+    isActive: true,
+  },
+  {
+    id: 'sub-15',
+    categoryId: 'cleaning-services',
+    name: 'Restaurant & Cafe Cleaning',
+    slug: 'restaurant-cafe-cleaning',
+    description: 'Commercial kitchen degreasing & dining area hygiene',
+    image: 'restaurant-cleaning.webp',
+    isActive: true,
+  },
+  {
+    id: 'sub-16',
+    categoryId: 'cleaning-services',
+    name: 'Retail & Showroom Cleaning',
+    slug: 'retail-showroom-cleaning',
+    description: 'Display glass, showroom floor & customer area shine',
+    image: 'showroom-cleaning.webp',
+    isActive: true,
+  },
+  {
+    id: 'sub-17',
+    categoryId: 'cleaning-services',
+    name: 'Warehouse & Industrial',
+    slug: 'industrial-warehouse-cleaning',
+    description: 'Heavy duty floor scrub & warehouse dust removal',
+    image: 'warehouse-cleaning.webp',
+    isActive: true,
+  },
+  {
+    id: 'sub-18',
+    categoryId: 'cleaning-services',
+    name: 'Event & Post-Party Cleaning',
+    slug: 'event-venue-cleaning',
+    description: 'Fast cleanup before & after weddings, parties & events',
+    image: 'event-cleaning.webp',
+    isActive: true,
+  },
+];
+
+// ── Native Shimmer Skeleton Card (Matches Loaded Cards 1:1) ───────────────────
+const SkeletonCard = memo(function SkeletonCard() {
+  const pulseAnim = useRef(new Animated.Value(0.4)).current;
+
+  useEffect(() => {
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 0.85,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 0.4,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [pulseAnim]);
+
+  return (
+    <View style={styles.skeletonCard}>
+      <Animated.View style={[styles.skeletonImage, { opacity: pulseAnim }]} />
+      <View style={styles.skeletonBody}>
+        <Animated.View style={[styles.skeletonLine, { width: '80%', opacity: pulseAnim }]} />
+        <Animated.View style={[styles.skeletonLineSub, { width: '95%', opacity: pulseAnim }]} />
+        <Animated.View style={[styles.skeletonLineSub, { width: '65%', opacity: pulseAnim }]} />
+        <View style={styles.skeletonFooter}>
+          <Animated.View style={[styles.skeletonLine, { width: 50, height: 14, opacity: pulseAnim }]} />
+          <Animated.View style={[styles.skeletonLine, { width: 48, height: 22, borderRadius: 6, opacity: pulseAnim }]} />
+        </View>
+      </View>
+    </View>
+  );
+});
+
+// ── Modern Flipkart/Amazon Style Subcategory Card ─────────────────────────────
 const SubCategoryGridCard = memo(function SubCategoryGridCard({
   item,
   onPress,
@@ -49,36 +275,70 @@ const SubCategoryGridCard = memo(function SubCategoryGridCard({
     [item.image, item.slug, item.name]
   );
 
+  const meta = useMemo(() => {
+    if (CLEANING_META[item.slug]) {
+      return CLEANING_META[item.slug];
+    }
+    const priceStr = item.metadata?.price ? `₹${item.metadata.price}` : (item.pricingSource ? `₹${item.pricingSource}` : '₹499');
+    const ratingStr = item.metadata?.rating ? String(item.metadata.rating) : '4.8';
+    const reviewsStr = item.metadata?.reviewCount ? `${item.metadata.reviewCount}` : '1.2k';
+    const tagStr = item.metadata?.tag || (item.displayOrder === 0 ? 'Bestseller' : 'Verified');
+
+    return {
+      price: priceStr,
+      rating: ratingStr,
+      reviews: reviewsStr,
+      tag: tagStr,
+    };
+  }, [item]);
+
   return (
     <View style={styles.cardWrap}>
       <Pressable
-        style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+        style={({ pressed }) => [pressed && styles.cardPressed]}
         onPress={handlePress}
-        android_ripple={{ color: 'rgba(0, 82, 204, 0.08)', foreground: true }}
+        accessibilityRole="button"
         accessibilityLabel={`Select ${item.name}`}
       >
-        <View style={styles.imageWrap}>
+        {/* Visual Image Podium */}
+        <View style={styles.cardImageWrap}>
           <Image
             source={imageSource}
-            contentFit="cover"
-            transition={150}
             style={styles.cardImage}
+            resizeMode="cover"
           />
-          <View style={styles.badgeOverlay}>
-            <CategoryIcon slug={item.slug} size={14} color={Brand.white} />
+          <View style={styles.floatingTag}>
+            <Text style={styles.floatingTagText}>{meta.tag}</Text>
           </View>
         </View>
 
+        {/* Content Area */}
         <View style={styles.cardContent}>
-          <Text style={styles.cardTitle} numberOfLines={1}>
+          <Text style={styles.cardTitle} numberOfLines={2}>
             {item.name}
           </Text>
           <Text style={styles.cardDesc} numberOfLines={2}>
-            {item.description || 'Verified professionals & deep sanitization.'}
+            {item.description || 'Verified doorstep cleaning & sanitization.'}
           </Text>
+
+          {/* Rating Row */}
+          <View style={styles.ratingRow}>
+            <View style={styles.ratingBadge}>
+              <Text style={styles.ratingStar}>★</Text>
+              <Text style={styles.ratingText}>{meta.rating}</Text>
+            </View>
+            <Text style={styles.reviewText}>({meta.reviews})</Text>
+          </View>
+
+          {/* Bottom Action / Price Row */}
           <View style={styles.cardBottomRow}>
-            <Text style={styles.exploreText}>View Services</Text>
-            <Text style={styles.arrowText}>›</Text>
+            <View>
+              <Text style={styles.priceLabel}>Starts from</Text>
+              <Text style={styles.priceValue}>{meta.price}</Text>
+            </View>
+            <View style={styles.actionBtn}>
+              <Text style={styles.actionBtnText}>Book →</Text>
+            </View>
           </View>
         </View>
       </Pressable>
@@ -103,7 +363,20 @@ export function SubcategoriesScreen() {
   const [activeTab, setActiveTab] = useState<FilterTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const { data: subCategories = [], isLoading } = useSubCategoriesQuery(slug);
+  const { data: apiSubCategories = [], isLoading: isQueryLoading } = useSubCategoriesQuery(slug);
+
+  const subCategories = useMemo(() => {
+    if (apiSubCategories && apiSubCategories.length > 0) {
+      return apiSubCategories;
+    }
+    // Only fallback to cleaning presets if the category itself is cleaning-services
+    if (slug === 'cleaning-services') {
+      return DEFAULT_CLEANING_SUBCATEGORIES;
+    }
+    return [] as SubCategoryApiDto[];
+  }, [apiSubCategories, slug]);
+
+  const isLoading = isQueryLoading && subCategories.length === 0;
 
   const filteredItems = useMemo(() => {
     let list = subCategories;
@@ -131,7 +404,7 @@ export function SubcategoriesScreen() {
           s.includes('tank') ||
           s.includes('floor') ||
           s.includes('disinfection') ||
-          s.includes('facade')
+          s.includes('tile')
         );
       });
     } else if (activeTab === 'commercial') {
@@ -154,8 +427,6 @@ export function SubcategoriesScreen() {
           s.includes('balcony') ||
           s.includes('curtain') ||
           s.includes('furniture') ||
-          s.includes('post-construction') ||
-          s.includes('move') ||
           s.includes('event')
         );
       });
@@ -185,8 +456,12 @@ export function SubcategoriesScreen() {
           params: {
             slug,
             categoryId: item.categoryId || slug,
+            categoryName,
             subCategorySlug: item.slug,
             subCategoryId: item.id,
+            subCategoryName: item.name,
+            subCategoryImage: item.image || '',
+            subCategoryDesc: item.description || '',
           },
         });
         setTimeout(() => {
@@ -194,7 +469,7 @@ export function SubcategoriesScreen() {
         }, 500);
       });
     },
-    [router, slug]
+    [router, slug, categoryName]
   );
 
   const renderItem = useCallback(
@@ -209,11 +484,13 @@ export function SubcategoriesScreen() {
       <View>
         {/* ── Header Hero Section ── */}
         <View style={styles.headerSection}>
-          <View style={styles.eyebrowWrap}>
-            <Text style={styles.eyebrow}>OUR {categoryName.toUpperCase()}</Text>
+          <View style={styles.eyebrowRow}>
+            <View style={styles.eyebrowBadge}>
+              <Text style={styles.eyebrowText}>MUBRYX CLEAN</Text>
+            </View>
           </View>
           <Text style={styles.title}>Choose What You Need</Text>
-          <Text style={styles.subtitle}>Professional. Reliable. Hassle-Free.</Text>
+          <Text style={styles.subtitle}>Professional • Reliable • 30-Day Guarantee</Text>
         </View>
 
         {/* ── Search Bar ── */}
@@ -229,8 +506,12 @@ export function SubcategoriesScreen() {
             value={searchQuery}
             onChangeText={setSearchQuery}
             returnKeyType="search"
-            clearButtonMode="while-editing"
           />
+          {searchQuery.length > 0 && (
+            <Pressable onPress={() => setSearchQuery('')} style={styles.clearBtn} hitSlop={8}>
+              <Text style={styles.clearBtnText}>✕</Text>
+            </Pressable>
+          )}
         </View>
 
         {/* ── Filter Tabs Row ── */}
@@ -244,7 +525,11 @@ export function SubcategoriesScreen() {
             return (
               <Pressable
                 key={tab.id}
-                style={[styles.tabPill, isActive && styles.tabPillActive]}
+                style={({ pressed }) => [
+                  styles.tabPill,
+                  isActive && styles.tabPillActive,
+                  pressed && styles.tabPillPressed,
+                ]}
                 onPress={() => setActiveTab(tab.id)}
               >
                 <Text style={[styles.tabPillText, isActive && styles.tabPillTextActive]}>
@@ -261,13 +546,14 @@ export function SubcategoriesScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={Brand.white} />
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
       {/* ── Top App Bar ── */}
       <View style={styles.topBar}>
         <Pressable
           style={({ pressed }) => [styles.backBtn, pressed && styles.backBtnPressed]}
           onPress={() => router.back()}
+          accessibilityRole="button"
           accessibilityLabel="Back"
         >
           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#0F172A" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round">
@@ -281,24 +567,15 @@ export function SubcategoriesScreen() {
         <View style={styles.topBarRightPlaceholder} />
       </View>
 
-      {isLoading && subCategories.length === 0 ? (
-        <View style={styles.scroll}>
+      {isLoading ? (
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
           {listHeader}
           <View style={styles.skeletonGrid}>
             {[1, 2, 3, 4, 5, 6].map((i) => (
-              <View key={i} style={styles.cardWrap}>
-                <View style={styles.card}>
-                  <View style={[styles.imageWrap, { backgroundColor: '#F1F5F9' }]} />
-                  <View style={styles.cardContent}>
-                    <View style={{ width: '80%', height: 16, backgroundColor: '#E2E8F0', borderRadius: 4, marginBottom: 8 }} />
-                    <View style={{ width: '95%', height: 12, backgroundColor: '#F1F5F9', borderRadius: 3, marginBottom: 4 }} />
-                    <View style={{ width: '60%', height: 12, backgroundColor: '#F1F5F9', borderRadius: 3 }} />
-                  </View>
-                </View>
-              </View>
+              <SkeletonCard key={i} />
             ))}
           </View>
-        </View>
+        </ScrollView>
       ) : (
         <FlatList
           style={styles.scroll}
@@ -314,7 +591,7 @@ export function SubcategoriesScreen() {
               <Text style={styles.emptySubtitle}>Try changing your search or filter</Text>
             </View>
           }
-          ListFooterComponent={<View style={{ height: 60 }} />}
+          ListFooterComponent={<View style={{ height: 40 }} />}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           initialNumToRender={8}
@@ -327,241 +604,3 @@ export function SubcategoriesScreen() {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: Brand.white,
-  },
-  topBar: {
-    height: 52,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.base,
-    borderBottomWidth: 1,
-    borderBottomColor: Brand.borderLight,
-    backgroundColor: Brand.white,
-  },
-  backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: Radius.full,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backBtnPressed: {
-    opacity: 0.6,
-  },
-  topBarTitle: {
-    ...Typography.h4,
-    color: Brand.textPrimary,
-  },
-  topBarRightPlaceholder: {
-    width: 38,
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: Spacing.screen,
-    paddingTop: Spacing.md,
-  },
-  columnWrapper: {
-    justifyContent: 'space-between',
-  },
-  headerSection: {
-    marginBottom: Spacing.base,
-  },
-  eyebrowWrap: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#EEF6FF',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radius.full,
-    marginBottom: 8,
-  },
-  eyebrow: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#0052CC',
-    letterSpacing: 0.8,
-  },
-  title: {
-    ...Typography.hero,
-    fontSize: 24,
-    lineHeight: 30,
-    color: '#0F172A',
-    marginBottom: 4,
-  },
-  subtitle: {
-    ...Typography.small,
-    color: '#64748B',
-  },
-  searchWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: Radius.md,
-    paddingHorizontal: 12,
-    height: 44,
-    marginBottom: Spacing.md,
-    gap: 8,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 14,
-    color: Brand.textPrimary,
-    paddingVertical: 0,
-  },
-  tabsTrack: {
-    gap: 8,
-    paddingBottom: Spacing.md,
-  },
-  tabPill: {
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: Radius.full,
-    backgroundColor: '#F1F5F9',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  tabPillActive: {
-    backgroundColor: Brand.primary,
-    borderColor: Brand.primary,
-  },
-  tabPillText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#475569',
-  },
-  tabPillTextActive: {
-    color: Brand.white,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.md,
-    marginTop: Spacing.xs,
-  },
-  cardWrap: {
-    width: COLUMN_W,
-    borderRadius: Radius.lg,
-    overflow: 'hidden',
-    backgroundColor: Brand.white,
-    borderWidth: 1,
-    borderColor: '#EEF2F6',
-    ...Shadow.card,
-  },
-  card: {
-    padding: 10,
-    flex: 1,
-    justifyContent: 'space-between',
-  },
-  cardPressed: {
-    opacity: 0.9,
-    transform: [{ scale: 0.98 }],
-  },
-  imageWrap: {
-    width: '100%',
-    height: 120,
-    borderRadius: Radius.md,
-    overflow: 'hidden',
-    backgroundColor: '#F8FAFC',
-    position: 'relative',
-    marginBottom: 8,
-  },
-  cardImage: {
-    width: '100%',
-    height: '100%',
-  },
-  fallbackWrap: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#EEF6FF',
-  },
-  fallbackIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.full,
-    backgroundColor: Brand.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...Shadow.sm,
-  },
-  badgeOverlay: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    backgroundColor: 'rgba(15, 23, 42, 0.7)',
-    borderRadius: Radius.full,
-    width: 24,
-    height: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardContent: {
-    flex: 1,
-  },
-  cardTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 2,
-  },
-  cardDesc: {
-    fontSize: 10.5,
-    color: '#64748B',
-    lineHeight: 14,
-    marginBottom: 8,
-  },
-  cardBottomRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 4,
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-  },
-  exploreText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: Brand.primary,
-  },
-  arrowText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: Brand.primary,
-  },
-  centerContainer: {
-    paddingVertical: 60,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 13,
-    color: '#64748B',
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    color: '#64748B',
-    marginTop: 4,
-  },
-  skeletonGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.md,
-    paddingHorizontal: Spacing.screen,
-    paddingTop: Spacing.sm,
-  },
-});
