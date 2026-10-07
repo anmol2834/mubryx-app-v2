@@ -1,5 +1,6 @@
 import { memo, useCallback } from 'react';
-import { Alert, Image, Pressable, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { useRouter } from 'expo-router';
 import Svg, { Circle, Path, Polyline, Rect } from 'react-native-svg';
 import { $variables, styles } from '../bookingHistory.styles';
@@ -109,7 +110,14 @@ export const UpcomingCard = memo(function UpcomingCard({ item, onPress, onViewDe
       {/* Main Body */}
       <View style={styles.cardBody}>
         <View style={styles.thumbnailWrapper}>
-          <Image source={item.image} style={styles.thumbnailImage} resizeMode="cover" />
+          <ExpoImage
+            source={item.image}
+            style={styles.thumbnailImage}
+            contentFit="cover"
+            priority="high"
+            cachePolicy="memory-disk"
+            transition={0}
+          />
         </View>
 
         <View style={styles.bodyDetails}>

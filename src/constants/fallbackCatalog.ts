@@ -1,4 +1,5 @@
 import { CategoryApiDto } from '@/types/category';
+import { DEFAULT_CLEANING_SUBCATEGORIES } from './cleaningSubcategories';
 
 /**
  * Enterprise Static Fallback Catalog (0ms synchronous cold-start cache).
@@ -143,11 +144,12 @@ export const FALLBACK_CATEGORIES: CategoryApiDto[] = [
     name: 'Cleaning Services',
     slug: 'cleaning-services',
     icon: 'sparkles',
-    image: '/images/cleaning/hero-cleaning.jpg',
+    image: 'hero-cleaning-exact.webp',
     displayOrder: 11,
     placement: 'CLEANING',
     bgColor: '#F0FDF4',
     iconBg: '#DCFCE7',
     iconColor: '#16A34A',
+    subCategories: DEFAULT_CLEANING_SUBCATEGORIES,
   },
 ];

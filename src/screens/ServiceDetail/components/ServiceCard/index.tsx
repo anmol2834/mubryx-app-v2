@@ -1,5 +1,6 @@
 import { memo, useCallback } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import Svg, { Path, Polyline } from 'react-native-svg';
 import { ServiceItem } from '@/constants/serviceDetail';
 import { getCategoryAssetSource } from '@/utils/categoryImages';
@@ -98,10 +99,13 @@ export const ServiceCard = memo(function ServiceCard({
       {/* Top row: Appliance Image + Details */}
       <View style={styles.cardTopRow}>
         <View style={styles.cardImageWrapper}>
-          <Image
+          <ExpoImage
             source={imageSource}
             style={styles.cardImage}
-            resizeMode="cover"
+            contentFit="cover"
+            priority="high"
+            cachePolicy="memory-disk"
+            transition={0}
           />
         </View>
 

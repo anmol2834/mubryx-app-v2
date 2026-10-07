@@ -1,5 +1,6 @@
 import { memo, useMemo } from 'react';
-import { Image, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { ServiceDetailData } from '@/constants/serviceDetail';
 import { getCategoryAssetSource } from '@/utils/categoryImages';
 import { styles } from '../../serviceDetail.styles';
@@ -28,9 +29,12 @@ export const ServiceOverview = memo(function ServiceOverview({ data }: ServiceOv
         </Text>
       </View>
       <View style={styles.overviewImageBox}>
-        <Image
+        <ExpoImage
           source={imageSource}
-          resizeMode="cover"
+          contentFit="cover"
+          priority="high"
+          cachePolicy="memory-disk"
+          transition={0}
           style={styles.overviewImage}
         />
       </View>

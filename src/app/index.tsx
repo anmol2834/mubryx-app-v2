@@ -49,29 +49,25 @@ export default function HomeScreen() {
   const [hasOpenedNotifs, setHasOpenedNotifs] = useState(false);
 
   // ── Ultra-Fast Background Prefetch for Bookings ─────────────────────────────
-  // Deferred by 1500ms so Home page renders completely first with zero network competition
+  // Runs in background after initial paint with zero UI blocking
   useEffect(() => {
     if (user?.id && tokens?.accessToken) {
-      const timer = setTimeout(() => {
-        queryClient.prefetchQuery({
-          queryKey: ['bookings', user.id, 'completed'],
-          queryFn: async () => {
-            const res = await bookingService.getBookings('completed');
-            return res.data || [];
-          },
-          staleTime: 5 * 60 * 1000,
-        });
-        queryClient.prefetchQuery({
-          queryKey: ['bookings', user.id, 'upcoming'],
-          queryFn: async () => {
-            const res = await bookingService.getBookings('upcoming');
-            return res.data || [];
-          },
-          staleTime: 5 * 60 * 1000,
-        });
-      }, 1500);
-
-      return () => clearTimeout(timer);
+      queryClient.prefetchQuery({
+        queryKey: ['bookings', user.id, 'completed'],
+        queryFn: async () => {
+          const res = await bookingService.getBookings('completed');
+          return res.data || [];
+        },
+        staleTime: 5 * 60 * 1000,
+      });
+      queryClient.prefetchQuery({
+        queryKey: ['bookings', user.id, 'upcoming'],
+        queryFn: async () => {
+          const res = await bookingService.getBookings('upcoming');
+          return res.data || [];
+        },
+        staleTime: 5 * 60 * 1000,
+      });
     }
   }, [user?.id, tokens?.accessToken, queryClient]);
 
@@ -120,7 +116,6 @@ export default function HomeScreen() {
 
   const handleHomeRefresh = useCallback(async () => {
     setIsPullRefreshing(true);
-    const start = Date.now();
     try {
       await Promise.allSettled([
         refetchCategories(),
@@ -128,13 +123,7 @@ export default function HomeScreen() {
         refreshLocation(true),
       ]);
     } finally {
-      const elapsed = Date.now() - start;
-      const minDelay = Math.max(0, 400 - elapsed);
-      if (minDelay > 0) {
-        setTimeout(() => setIsPullRefreshing(false), minDelay);
-      } else {
-        setIsPullRefreshing(false);
-      }
+      setIsPullRefreshing(false);
     }
   }, [refetchCategories, refetchCart, refreshLocation]);
 

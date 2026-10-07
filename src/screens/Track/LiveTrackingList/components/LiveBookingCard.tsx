@@ -1,11 +1,11 @@
 import { memo, useCallback } from 'react';
 import {
-  Image,
   Linking,
   Pressable,
   Text,
   View,
 } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import Svg, { Circle, Path, Polyline } from 'react-native-svg';
 import { getCategoryAssetSource } from '@/utils/categoryImages';
 import { $variables, styles } from '../../track.styles';
@@ -184,7 +184,14 @@ export const LiveBookingCard = memo(function LiveBookingCard({
       {/* Main Body */}
       <View style={styles.trackCardBody}>
         <View style={styles.thumbnailWrapper}>
-          <Image source={imageSource} style={styles.thumbnailImage} resizeMode="cover" />
+          <ExpoImage
+            source={imageSource}
+            style={styles.thumbnailImage}
+            contentFit="cover"
+            priority="high"
+            cachePolicy="memory-disk"
+            transition={0}
+          />
         </View>
 
         <View style={styles.bodyDetails}>

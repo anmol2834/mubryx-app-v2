@@ -22,7 +22,7 @@ export function useServicesQuery(optionsOrCategoryId?: UseServicesOptions | stri
       ? { categoryId: optionsOrCategoryId, search: searchArg }
       : optionsOrCategoryId || {};
 
-  const { categoryId, categorySlug, subCategoryId, subCategorySlug, search, isPopular, limit = 5 } = options;
+  const { categoryId, categorySlug, subCategoryId, subCategorySlug, search, isPopular, limit = 50 } = options;
 
   const queryKey = useMemo(
     () => [
@@ -95,8 +95,8 @@ export function useServicesQuery(optionsOrCategoryId?: UseServicesOptions | stri
       }
       return undefined;
     },
-    staleTime: 5 * 60 * 1000, // 5 minutes cache validity
-    gcTime: 30 * 60 * 1000, // 30 minutes garbage collection
+    staleTime: 24 * 60 * 60 * 1000, // 24 hours fresh cache validity
+    gcTime: 7 * 24 * 60 * 60 * 1000, // 7 days retention
     refetchOnMount: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,

@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import { Image, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { $variables, styles } from '../../Track/track.styles';
 import type { Engineer } from '../../Profile/constants';
@@ -50,10 +51,13 @@ export const EngineerCard = memo(function EngineerCard({
       <View style={styles.proCardRow}>
         <View style={styles.proLeftCol}>
           {photoUri && /^(http|https|data):/i.test(photoUri) ? (
-            <Image
+            <ExpoImage
               source={{ uri: photoUri }}
               style={styles.proAvatarLg}
-              resizeMode="cover"
+              contentFit="cover"
+              priority="high"
+              cachePolicy="memory-disk"
+              transition={0}
             />
           ) : (
             <View style={styles.proAvatarLg}>

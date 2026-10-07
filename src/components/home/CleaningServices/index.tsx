@@ -1,6 +1,7 @@
 import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
 import { useSubCategoriesQuery } from '@/hooks/queries/useSubCategoriesQuery';
 import { getCategoryAssetSource } from '@/utils/categoryImages';
+import { DEFAULT_CLEANING_SUBCATEGORIES } from '@/constants/cleaningSubcategories';
 import { CategoryIcon } from '@/components/common/CategoryIcon';
 import { useRouter } from 'expo-router';
 import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
@@ -50,6 +51,9 @@ const CleaningSubCategoryCard = memo(function CleaningSubCategoryCard({
               source={imageSource}
               style={styles.cardImage}
               contentFit="cover"
+              priority="high"
+              cachePolicy="memory-disk"
+              transition={0}
               onError={() => setImgError(true)}
             />
           ) : (
@@ -86,8 +90,8 @@ export const CleaningServices = memo(function CleaningServices() {
   const { data: apiSubCategories = [], isLoading } = useSubCategoriesQuery('cleaning-services');
 
   const subCategories = useMemo(() => {
-    if (!apiSubCategories || !Array.isArray(apiSubCategories)) return [];
-    return [...apiSubCategories].sort((a: any, b: any) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+    const list = apiSubCategories && apiSubCategories.length > 0 ? apiSubCategories : DEFAULT_CLEANING_SUBCATEGORIES;
+    return [...list].sort((a: any, b: any) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
   }, [apiSubCategories]);
 
   const handleNavigateToSubCategory = useCallback(

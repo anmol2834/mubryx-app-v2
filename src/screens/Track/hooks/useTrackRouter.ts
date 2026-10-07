@@ -4,7 +4,7 @@ import { useBookingsQuery } from '@/hooks/queries/useBookingsQuery';
 import { mapApiBookingToActiveBooking } from '../services/trackingService';
 import { isLiveBooking, sortBookingsByProgress } from '../utils';
 import { socketManager } from '@/lib/socket';
-import { applyBookingRealtimeUpdate } from '@/services/booking/bookingCacheReconciler';
+import { applyBookingRealtimeUpdate, subscribeToAllBookingEvents } from '@/services/booking/bookingCacheReconciler';
 import type { ActiveBooking, TrackView } from '../types';
 
 export interface UseTrackRouterReturn {
@@ -53,17 +53,10 @@ export function useTrackRouter(isActive: boolean, targetBookingId?: string | nul
 
   const onRefresh = useCallback(async () => {
     setIsPullRefreshing(true);
-    const start = Date.now();
     try {
       await upcomingQuery.refetch();
     } finally {
-      const elapsed = Date.now() - start;
-      const minDelay = Math.max(0, 400 - elapsed);
-      if (minDelay > 0) {
-        setTimeout(() => setIsPullRefreshing(false), minDelay);
-      } else {
-        setIsPullRefreshing(false);
-      }
+      setIsPullRefreshing(false);
     }
   }, [upcomingQuery]);
 
@@ -79,29 +72,19 @@ export function useTrackRouter(isActive: boolean, targetBookingId?: string | nul
     setManualDetailId(null);
   }, []);
 
-  // ─── Real-Time Socket Synchronization ──────────────────────────────────────
+  // ─── Real-Time Socket Synchronization Across All Lifecycle Events ───────────
   useEffect(() => {
     const socket = socketManager.connect();
     if (!socket) return;
 
-    const onRealtimeUpdate = (envelope: any) => {
-      const payload = envelope?.data || envelope;
+    const unsubscribe = subscribeToAllBookingEvents(socket, (payload, eventName) => {
+      console.log(`[useTrackRouter] Real-time '${eventName}' received:`, payload?.id || payload?.bookingId);
       // In-place server-state cache update: ZERO redundant REST fetches!
       applyBookingRealtimeUpdate(queryClient, payload, 'useTrackRouter');
-    };
-
-    socket.on('booking:status_changed', onRealtimeUpdate);
-    socket.on('booking:assigned', onRealtimeUpdate);
-    socket.on('booking:review_requested', onRealtimeUpdate);
-    socket.on('booking:happy_code_generated', onRealtimeUpdate);
-    socket.on('booking:completed', onRealtimeUpdate);
+    });
 
     return () => {
-      socket.off('booking:status_changed', onRealtimeUpdate);
-      socket.off('booking:assigned', onRealtimeUpdate);
-      socket.off('booking:review_requested', onRealtimeUpdate);
-      socket.off('booking:happy_code_generated', onRealtimeUpdate);
-      socket.off('booking:completed', onRealtimeUpdate);
+      unsubscribe();
     };
   }, [queryClient]);
 

@@ -23,7 +23,6 @@ function delay(ms: number): Promise<void> {
 // ─── Fetch ────────────────────────────────────────────────────────────────────
 
 export async function fetchNotifications(_userId: string): Promise<Notification[]> {
-  await delay(100);
   return [];
 }
 

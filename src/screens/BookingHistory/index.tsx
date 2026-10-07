@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { socketManager } from '@/lib/socket';
 import { useBookingsQuery } from '@/hooks/queries/useBookingsQuery';
-import { applyBookingRealtimeUpdate } from '@/services/booking/bookingCacheReconciler';
+import { applyBookingRealtimeUpdate, subscribeToAllBookingEvents } from '@/services/booking/bookingCacheReconciler';
 
 import { $variables, styles } from './bookingHistory.styles';
 import { BookingHeader } from './components/BookingHeader';
@@ -110,43 +110,28 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
 
   const handleRefresh = useCallback(async () => {
     setIsPullRefreshing(true);
-    const start = Date.now();
     try {
       await Promise.allSettled([
         upcomingQuery.refetch(),
         completedQuery.refetch(),
       ]);
     } finally {
-      const elapsed = Date.now() - start;
-      const minDelay = Math.max(0, 400 - elapsed);
-      if (minDelay > 0) {
-        setTimeout(() => setIsPullRefreshing(false), minDelay);
-      } else {
-        setIsPullRefreshing(false);
-      }
+      setIsPullRefreshing(false);
     }
   }, [upcomingQuery, completedQuery]);
 
-  // Real-time socket sync for instant status changes & completed tab movement
+  // Real-time socket sync across ALL booking lifecycle events for instant UI updates
   useEffect(() => {
     const socket = socketManager.connect();
     if (!socket) return;
 
-    const onStatusUpdate = (envelope: any) => {
-      const payload = envelope?.data || envelope;
+    const unsubscribe = subscribeToAllBookingEvents(socket, (payload, eventName) => {
+      console.log(`[BookingHistory] Real-time '${eventName}' received:`, payload?.id || payload?.bookingId);
       applyBookingRealtimeUpdate(queryClient, payload, 'BookingHistory');
-    };
-
-    socket.on('booking:assigned', onStatusUpdate);
-    socket.on('booking:status_changed', onStatusUpdate);
-    socket.on('booking:review_submitted', onStatusUpdate);
-    socket.on('booking:completed', onStatusUpdate);
+    });
 
     return () => {
-      socket.off('booking:assigned', onStatusUpdate);
-      socket.off('booking:status_changed', onStatusUpdate);
-      socket.off('booking:review_submitted', onStatusUpdate);
-      socket.off('booking:completed', onStatusUpdate);
+      unsubscribe();
     };
   }, [queryClient]);
 

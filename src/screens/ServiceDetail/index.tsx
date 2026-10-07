@@ -318,17 +318,8 @@ export default function ServiceDetailScreen() {
   );
 
   const listFooter = useMemo(
-    () => (
-      <>
-        {isFetchingNextPage && (
-          <View style={{ paddingVertical: 16, alignItems: 'center' }}>
-            <ActivityIndicator size="small" color={Brand.primary} />
-          </View>
-        )}
-        <View style={styles.bottomPad} />
-      </>
-    ),
-    [isFetchingNextPage]
+    () => <View style={styles.bottomPad} />,
+    []
   );
 
   const listEmpty = useMemo(() => {
@@ -380,12 +371,10 @@ export default function ServiceDetailScreen() {
         ListEmptyComponent={listEmpty}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        onEndReached={handleEndReached}
-        onEndReachedThreshold={0.5}
-        initialNumToRender={6}
-        maxToRenderPerBatch={8}
-        windowSize={5}
-        removeClippedSubviews={Platform.OS !== 'web'}
+        initialNumToRender={50}
+        maxToRenderPerBatch={50}
+        windowSize={21}
+        removeClippedSubviews={false}
         refreshControl={
           <RefreshControl
             refreshing={isPullRefreshing}

@@ -4,13 +4,13 @@ import {
   Animated,
   Dimensions,
   FlatList,
-  Image,
   Modal,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import Svg, { Circle, Path, Polyline } from 'react-native-svg';
@@ -192,7 +192,14 @@ export const ServiceReviewsModal = memo(function ServiceReviewsModal({
     <View style={styles.headerContentWrap}>
       {/* Big Hero Banner Image */}
       <View style={styles.heroBannerWrap}>
-        <Image source={bannerSource} style={styles.heroBanner} resizeMode="cover" />
+        <ExpoImage
+          source={bannerSource}
+          style={styles.heroBanner}
+          contentFit="cover"
+          priority="high"
+          cachePolicy="memory-disk"
+          transition={0}
+        />
         <View style={styles.categoryBadge}>
           <Text style={styles.categoryBadgeText}>{categoryName}</Text>
         </View>

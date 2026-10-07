@@ -88,6 +88,7 @@ export async function apiFetch<T = any>(
     timeoutMs?: number;
     silent?: boolean;
     _isRetry?: boolean;
+    cache?: RequestCache;
   } = {}
 ): Promise<ApiResponse<T>> {
   const { method = 'GET', body, token, headers = {}, signal, timeoutMs = DEFAULT_TIMEOUT_MS, silent = false, _isRetry = false } = options;
@@ -140,7 +141,7 @@ export async function apiFetch<T = any>(
       headers: requestHeaders,
       body: body ? JSON.stringify(body) : undefined,
       signal: internalController.signal,
-      cache: 'no-store',
+      cache: options.cache ?? (method === 'GET' ? 'default' : 'no-store'),
     });
 
     if (timerId) clearTimeout(timerId);

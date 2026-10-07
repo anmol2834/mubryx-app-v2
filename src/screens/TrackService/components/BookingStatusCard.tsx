@@ -1,5 +1,6 @@
 import { memo } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { getCategoryAssetSource } from '@/utils/categoryImages';
 import { $variables, styles } from '../../Track/track.styles';
@@ -146,7 +147,14 @@ export const BookingStatusCard = memo(function BookingStatusCard({ booking }: Pr
 
       {/* Product & Service Info Row */}
       <View style={styles.heroProductRow}>
-        <Image source={imageSource} style={styles.heroProductImage} resizeMode="cover" />
+        <ExpoImage
+          source={imageSource}
+          style={styles.heroProductImage}
+          contentFit="cover"
+          priority="high"
+          cachePolicy="memory-disk"
+          transition={0}
+        />
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={styles.heroProductTitle} numberOfLines={2}>
             {booking.serviceName}

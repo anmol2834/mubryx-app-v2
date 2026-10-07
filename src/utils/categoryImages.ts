@@ -16,7 +16,7 @@ const LOCAL_WEBP_MAP: Record<string, ImageSourcePropType> = {
 
   // Cleaning Category & Subcategory local assets (19 WebP/JPG files)
   'hero-cleaning-exact.webp': require('@/assets/images/cleaning/hero-cleaning-exact.webp'),
-  'hero-cleaning.jpg': require('@/assets/images/cleaning/hero-cleaning.jpg'),
+  'hero-cleaning.jpg': require('@/assets/images/cleaning/hero-cleaning-exact.webp'),
   'balcony-outdoor-cleaning.webp': require('@/assets/images/cleaning/balcony-outdoor-cleaning.webp'),
   'bathroom-cleaning.webp': require('@/assets/images/cleaning/bathroom-cleaning.webp'),
   'bedroom-cleaning.webp': require('@/assets/images/cleaning/bedroom-cleaning.webp'),

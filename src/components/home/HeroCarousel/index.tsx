@@ -3,12 +3,13 @@ import { useRouter } from 'expo-router';
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   FlatList,
-  Image,
   NativeScrollEvent,
   NativeSyntheticEvent,
+  Platform,
   Pressable,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { $variables, styles } from './heroCarousel.scss';
 
 const ITEM_SNAP = $variables.bannerWidth + $variables.bannerGap;
@@ -39,7 +40,14 @@ const BannerItem = memo(function BannerItem({ item, onPress }: BannerItemProps) 
         accessibilityRole="button"
         accessibilityLabel={`Promotional banner ${item.id}`}
       >
-        <Image source={item.image} style={styles.bannerImage} resizeMode="cover" />
+        <Image
+          source={item.image}
+          style={styles.bannerImage}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          priority="high"
+          transition={0}
+        />
       </Pressable>
     </View>
   );
@@ -129,9 +137,11 @@ export const HeroCarousel = memo(function HeroCarousel() {
         onMomentumScrollEnd={onMomentumScrollEnd}
         onScrollBeginDrag={stopTimer}
         onScrollEndDrag={startTimer}
-        initialNumToRender={2}
-        maxToRenderPerBatch={3}
-        windowSize={3}
+        initialNumToRender={TOTAL_BANNERS}
+        maxToRenderPerBatch={TOTAL_BANNERS}
+        windowSize={TOTAL_BANNERS}
+        updateCellsBatchingPeriod={0}
+        removeClippedSubviews={false}
         getItemLayout={(_, index) => ({
           length: ITEM_SNAP,
           offset: ITEM_SNAP * index,

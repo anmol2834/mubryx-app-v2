@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { catalogService, CatalogResponse } from '@/services/catalogService';
 import { SubCategoryApiDto } from '@/types/category';
+import { DEFAULT_CLEANING_SUBCATEGORIES, CLEANING_CATEGORY_ID } from '@/constants/cleaningSubcategories';
 import { CATALOG_QUERY_KEY } from './useCatalogQuery';
 
 export function useSubCategoriesQuery(categorySlugOrId?: string) {
@@ -15,9 +16,12 @@ export function useSubCategoriesQuery(categorySlugOrId?: string) {
       }
       return res.data;
     },
-    // Instant 0ms synchronous hydration from cached catalog
+    // Instant 0ms synchronous hydration from cached catalog or pre-seeded fallbacks
     placeholderData: () => {
       if (!categorySlugOrId) return undefined;
+      if (categorySlugOrId === 'cleaning-services' || categorySlugOrId === CLEANING_CATEGORY_ID) {
+        return DEFAULT_CLEANING_SUBCATEGORIES;
+      }
       const cachedCatalog = queryClient.getQueryData<CatalogResponse>(CATALOG_QUERY_KEY);
       if (!cachedCatalog?.categories) return undefined;
       const matchedCategory = cachedCatalog.categories.find(
@@ -28,8 +32,8 @@ export function useSubCategoriesQuery(categorySlugOrId?: string) {
       }
       return undefined;
     },
-    staleTime: 10 * 60 * 1000,
-    gcTime: 60 * 60 * 1000,
+    staleTime: 24 * 60 * 60 * 1000, // 24 hours fresh cache validity
+    gcTime: 7 * 24 * 60 * 60 * 1000, // 7 days retention
     refetchOnMount: false,
     refetchOnWindowFocus: false,
     enabled: Boolean(categorySlugOrId),

@@ -1,5 +1,6 @@
 import { memo, useCallback, useState } from 'react';
-import { Alert, Image, Linking, Pressable, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, Text, View } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useCartMutations } from '@/hooks/mutations/useCartMutations';
 import Svg, { Path, Polyline } from 'react-native-svg';
@@ -140,7 +141,14 @@ export const CompletedCard = memo(function CompletedCard({ item, onPress, onView
       {/* Main Body */}
       <View style={styles.cardBody}>
         <View style={styles.thumbnailWrapper}>
-          <Image source={item.image} style={styles.thumbnailImage} resizeMode="cover" />
+          <ExpoImage
+            source={item.image}
+            style={styles.thumbnailImage}
+            contentFit="cover"
+            priority="high"
+            cachePolicy="memory-disk"
+            transition={0}
+          />
         </View>
 
         <View style={styles.bodyDetails}>

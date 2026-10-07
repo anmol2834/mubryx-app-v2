@@ -4,7 +4,7 @@ import { useBookingQuery } from '@/hooks/queries/useBookingQuery';
 import { mapApiBookingToActiveBooking } from '../services/trackingService';
 import type { ActiveBooking } from '../types';
 import { socketManager } from '@/lib/socket';
-import { applyBookingRealtimeUpdate } from '@/services/booking/bookingCacheReconciler';
+import { applyBookingRealtimeUpdate, subscribeToAllBookingEvents } from '@/services/booking/bookingCacheReconciler';
 
 export interface UseTrackDetailReturn {
   booking: ActiveBooking | null;
@@ -46,17 +46,10 @@ export function useTrackDetail(
 
   const onRefresh = useCallback(async () => {
     setIsPullRefreshing(true);
-    const start = Date.now();
     try {
       await bookingQuery.refetch();
     } finally {
-      const elapsed = Date.now() - start;
-      const minDelay = Math.max(0, 400 - elapsed);
-      if (minDelay > 0) {
-        setTimeout(() => setIsPullRefreshing(false), minDelay);
-      } else {
-        setIsPullRefreshing(false);
-      }
+      setIsPullRefreshing(false);
     }
   }, [bookingQuery]);
 
@@ -64,7 +57,7 @@ export function useTrackDetail(
     bookingQuery.refetch();
   }, [bookingQuery]);
 
-  // ─── Real-Time Socket Synchronization ──────────────────────────────────────
+  // ─── Real-Time Socket Synchronization Across All Lifecycle Events ───────────
   useEffect(() => {
     if (!bookingId) return;
 
@@ -73,15 +66,14 @@ export function useTrackDetail(
     const socket = socketManager.connect();
     if (!socket) return;
 
-    const onStatusUpdate = (envelope: any) => {
-      const payload = envelope?.data || envelope;
+    const unsubscribeBookings = subscribeToAllBookingEvents(socket, (payload, eventName) => {
       const targetId = String(payload?.bookingId || payload?.id || '').trim();
       if (targetId === bookingId) {
-        console.log('[useTrackDetail] Authoritative status update applied in-place:', targetId);
+        console.log(`[useTrackDetail] Authoritative '${eventName}' applied in-place for:`, targetId);
         // Mutate TanStack Query cache directly in-place: ZERO redundant REST refetches!
         applyBookingRealtimeUpdate(queryClient, payload, 'useTrackDetail');
       }
-    };
+    });
 
     const onLocationUpdate = (envelope: any) => {
       const payload = envelope?.data || envelope;
@@ -100,21 +92,10 @@ export function useTrackDetail(
       }
     };
 
-    socket.on('booking:status_changed', onStatusUpdate);
-    socket.on('booking:assigned', onStatusUpdate);
-    socket.on('booking:review_requested', onStatusUpdate);
-    socket.on('booking:happy_code_generated', onStatusUpdate);
-    socket.on('booking:review_submitted', onStatusUpdate);
-    socket.on('booking:completed', onStatusUpdate);
     socket.on('technician:location_updated', onLocationUpdate);
 
     return () => {
-      socket.off('booking:status_changed', onStatusUpdate);
-      socket.off('booking:assigned', onStatusUpdate);
-      socket.off('booking:review_requested', onStatusUpdate);
-      socket.off('booking:happy_code_generated', onStatusUpdate);
-      socket.off('booking:review_submitted', onStatusUpdate);
-      socket.off('booking:completed', onStatusUpdate);
+      unsubscribeBookings();
       socket.off('technician:location_updated', onLocationUpdate);
       socketManager.leaveBooking(bookingId);
     };

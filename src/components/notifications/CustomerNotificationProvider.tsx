@@ -6,7 +6,7 @@ import { customerNotificationService } from '@/services/notifications/customerNo
 import { useSafeLastNotificationResponse } from '@/services/notifications/safeNotifications';
 import { socketManager } from '@/lib/socket';
 
-import { applyBookingRealtimeUpdate } from '@/services/booking/bookingCacheReconciler';
+import { applyBookingRealtimeUpdate, subscribeToAllBookingEvents } from '@/services/booking/bookingCacheReconciler';
 
 export function CustomerNotificationProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -43,7 +43,11 @@ export function CustomerNotificationProvider({ children }: { children: React.Rea
     // Route to appropriate screen
     if (type.includes('BOOKING') || type.includes('TECHNICIAN') || type.includes('REVIEW') || bookingId) {
       try {
-        router.push('/tracker');
+        if (bookingId) {
+          router.push({ pathname: '/tracker', params: { bookingId } });
+        } else {
+          router.push('/tracker');
+        }
       } catch (err) {
         console.warn('[CustomerNotifications] Deep-link navigation error:', err);
       }
@@ -110,24 +114,14 @@ export function CustomerNotificationProvider({ children }: { children: React.Rea
     const socket = socketManager.connect();
     if (!socket) return;
 
-    const onRealtimeBookingEvent = (envelope: any) => {
-      const payload = envelope?.data || envelope;
+    const unsubscribe = subscribeToAllBookingEvents(socket, (payload, eventName) => {
+      console.log(`[CustomerNotificationProvider] Real-time '${eventName}' received:`, payload?.id || payload?.bookingId);
       // In-place server-state cache reconciliation: ZERO redundant REST fetches!
       applyBookingRealtimeUpdate(queryClient, payload, 'CustomerNotificationProvider');
-    };
-
-    socket.on('booking:assigned', onRealtimeBookingEvent);
-    socket.on('booking:status_changed', onRealtimeBookingEvent);
-    socket.on('booking:completed', onRealtimeBookingEvent);
-    socket.on('booking:cancelled', onRealtimeBookingEvent);
-    socket.on('booking:review_requested', onRealtimeBookingEvent);
+    });
 
     return () => {
-      socket.off('booking:assigned', onRealtimeBookingEvent);
-      socket.off('booking:status_changed', onRealtimeBookingEvent);
-      socket.off('booking:completed', onRealtimeBookingEvent);
-      socket.off('booking:cancelled', onRealtimeBookingEvent);
-      socket.off('booking:review_requested', onRealtimeBookingEvent);
+      unsubscribe();
     };
   }, [tokens?.accessToken, queryClient]);
 

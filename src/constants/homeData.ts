@@ -1,11 +1,11 @@
 export const HERO_BANNERS = [
-  { id: '1', image: require('@/assets/images/ac-new.png') },
-  { id: '2', image: require('@/assets/images/electrician-new.png') },
-  { id: '3', image: require('@/assets/images/geyser-new.png') },
-  { id: '4', image: require('@/assets/images/plumbing-new.png') },
-  { id: '5', image: require('@/assets/images/refragirator-new.png') },
-  { id: '6', image: require('@/assets/images/tv-new.png') },
-  { id: '7', image: require('@/assets/images/whashing-new.png') },
+  { id: '1', image: require('@/assets/images/ac-new.webp') },
+  { id: '2', image: require('@/assets/images/electrician-new.webp') },
+  { id: '3', image: require('@/assets/images/geyser-new.webp') },
+  { id: '4', image: require('@/assets/images/plumbing-new.webp') },
+  { id: '5', image: require('@/assets/images/refragirator-new.webp') },
+  { id: '6', image: require('@/assets/images/tv-new.webp') },
+  { id: '7', image: require('@/assets/images/whashing-new.webp') },
 ] as const;
 
 export const SPECIAL_OFFERS = [

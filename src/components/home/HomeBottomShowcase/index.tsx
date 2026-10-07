@@ -5,12 +5,13 @@ import { useRouter } from 'expo-router';
 import React, { memo, useCallback, useMemo, useRef } from 'react';
 import {
   Dimensions,
-  Image,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { Image } from 'expo-image';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const GRID_GAP = Spacing.md;
@@ -288,7 +289,10 @@ export const HomeBottomShowcase = memo(function HomeBottomShowcase() {
           <Image
             source={require('@/assets/images/cleaning/hero-cleaning-exact.webp')}
             style={styles.bannerImage}
-            resizeMode="cover"
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            priority="high"
+            transition={0}
           />
         </Pressable>
       </View>
@@ -318,7 +322,14 @@ export const HomeBottomShowcase = memo(function HomeBottomShowcase() {
             accessibilityLabel={item.title}
           >
             <View style={styles.cardImageWrap}>
-              <Image source={item.image} style={styles.cardImage} resizeMode="cover" />
+              <Image
+                source={item.image}
+                style={styles.cardImage}
+                contentFit="cover"
+                cachePolicy="memory-disk"
+                priority="high"
+                transition={0}
+              />
               <View style={styles.badgeWrap}>
                 <Text style={styles.badgeText}>{item.badge}</Text>
               </View>
@@ -376,7 +387,14 @@ export const HomeBottomShowcase = memo(function HomeBottomShowcase() {
           >
             {/* Visual Image Podium */}
             <View style={styles.applianceImagePodium}>
-              <Image source={app.image} style={styles.applianceImage} resizeMode="cover" />
+              <Image
+                source={app.image}
+                style={styles.applianceImage}
+                contentFit="cover"
+                cachePolicy="memory-disk"
+                priority="high"
+                transition={0}
+              />
               <View style={styles.applianceTagBadge}>
                 <Text style={styles.applianceTagText}>{app.tag}</Text>
               </View>

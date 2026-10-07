@@ -1,13 +1,13 @@
 import { useSubCategoriesQuery } from '@/hooks/queries/useSubCategoriesQuery';
 import { SubCategoryApiDto } from '@/types/category';
 import { getCategoryAssetSource } from '@/utils/categoryImages';
+import { DEFAULT_CLEANING_SUBCATEGORIES } from '@/constants/cleaningSubcategories';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Dimensions,
   FlatList,
-  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -16,6 +16,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 import { styles } from './subcategories.styles';
@@ -55,171 +56,7 @@ const CLEANING_META: Record<
   'event-venue-cleaning': { price: '₹2,999', rating: '4.7', reviews: '190', tag: 'Express' },
 };
 
-// ── Instant Fallback for Instant Offline / 0ms Load ────────────────────────────
-const DEFAULT_CLEANING_SUBCATEGORIES: SubCategoryApiDto[] = [
-  {
-    id: 'sub-1',
-    categoryId: 'cleaning-services',
-    name: 'Full Home Deep Clean',
-    slug: 'full-home-cleaning',
-    description: 'Whole-home, apartment and bungalow deep cleaning',
-    image: 'full-home-cleaning.webp',
-    isActive: true,
-  },
-  {
-    id: 'sub-2',
-    categoryId: 'cleaning-services',
-    name: 'Sofa & Upholstery Cleaning',
-    slug: 'sofa-cleaning',
-    description: 'Fabric, leather, sofa sets and upholstery shampooing',
-    image: 'sofa-cleaning.webp',
-    isActive: true,
-  },
-  {
-    id: 'sub-3',
-    categoryId: 'cleaning-services',
-    name: 'Bathroom Deep Cleaning',
-    slug: 'bathroom-cleaning',
-    description: 'Bathroom and toilet deep stain sanitization',
-    image: 'bathroom-cleaning.webp',
-    isActive: true,
-  },
-  {
-    id: 'sub-4',
-    categoryId: 'cleaning-services',
-    name: 'Kitchen Deep Cleaning',
-    slug: 'kitchen-cleaning',
-    description: 'Kitchen deep cleaning, grease and cabinet/exterior cleaning',
-    image: 'kitchen-cleaning.webp',
-    isActive: true,
-  },
-  {
-    id: 'sub-5',
-    categoryId: 'cleaning-services',
-    name: 'Bedroom Deep Cleaning',
-    slug: 'bedroom-cleaning',
-    description: 'Complete bedroom dust, sanitization & wardrobe cleaning',
-    image: 'bedroom-cleaning.webp',
-    isActive: true,
-  },
-  {
-    id: 'sub-6',
-    categoryId: 'cleaning-services',
-    name: 'Living Room Cleaning',
-    slug: 'living-room-cleaning',
-    description: 'Living room, hall, furniture & floor deep vacuuming',
-    image: 'living-room-cleaning.webp',
-    isActive: true,
-  },
-  {
-    id: 'sub-7',
-    categoryId: 'cleaning-services',
-    name: 'Floor & Tile Deep Cleaning',
-    slug: 'floor-tile-cleaning',
-    description: 'Single disc machine scrub, grout cleaning & polishing',
-    image: 'floor-cleaning.webp',
-    isActive: true,
-  },
-  {
-    id: 'sub-8',
-    categoryId: 'cleaning-services',
-    name: 'Water Tank Cleaning',
-    slug: 'water-tank-cleaning',
-    description: 'Underground & overhead water tank mechanized cleaning',
-    image: 'watertank-cleaning.webp',
-    isActive: true,
-  },
-  {
-    id: 'sub-9',
-    categoryId: 'cleaning-services',
-    name: 'Balcony & Outdoor Cleaning',
-    slug: 'balcony-outdoor-cleaning',
-    description: 'Balcony, terrace, railing & outdoor floor pressure wash',
-    image: 'balcony-outdoor-cleaning.webp',
-    isActive: true,
-  },
-  {
-    id: 'sub-10',
-    categoryId: 'cleaning-services',
-    name: 'Window & Glass Cleaning',
-    slug: 'window-glass-cleaning',
-    description: 'Streak-free window, mesh & glass pane cleaning',
-    image: 'window-cleaning.webp',
-    isActive: true,
-  },
-  {
-    id: 'sub-11',
-    categoryId: 'cleaning-services',
-    name: 'Curtain & Blind Cleaning',
-    slug: 'curtain-cleaning',
-    description: 'Steam vacuuming & dust mite removal for curtains & blinds',
-    image: 'curtain-cleaning.webp',
-    isActive: true,
-  },
-  {
-    id: 'sub-12',
-    categoryId: 'cleaning-services',
-    name: 'Furniture Cleaning & Polish',
-    slug: 'furniture-cleaning',
-    description: 'Dining chairs, wooden polish & mattress steam cleaning',
-    image: 'furniture-cleaning.webp',
-    isActive: true,
-  },
-  {
-    id: 'sub-13',
-    categoryId: 'cleaning-services',
-    name: 'Commercial & Office Cleaning',
-    slug: 'commercial-cleaning',
-    description: 'Full office sanitization, workstations & meeting rooms',
-    image: 'commercial-cleaning.webp',
-    isActive: true,
-  },
-  {
-    id: 'sub-14',
-    categoryId: 'cleaning-services',
-    name: 'Office Deep Cleaning',
-    slug: 'office-cleaning',
-    description: 'Workstations, carpet shampooing & pantry disinfection',
-    image: 'office-cleaning.webp',
-    isActive: true,
-  },
-  {
-    id: 'sub-15',
-    categoryId: 'cleaning-services',
-    name: 'Restaurant & Cafe Cleaning',
-    slug: 'restaurant-cafe-cleaning',
-    description: 'Commercial kitchen degreasing & dining area hygiene',
-    image: 'restaurant-cleaning.webp',
-    isActive: true,
-  },
-  {
-    id: 'sub-16',
-    categoryId: 'cleaning-services',
-    name: 'Retail & Showroom Cleaning',
-    slug: 'retail-showroom-cleaning',
-    description: 'Display glass, showroom floor & customer area shine',
-    image: 'showroom-cleaning.webp',
-    isActive: true,
-  },
-  {
-    id: 'sub-17',
-    categoryId: 'cleaning-services',
-    name: 'Warehouse & Industrial',
-    slug: 'industrial-warehouse-cleaning',
-    description: 'Heavy duty floor scrub & warehouse dust removal',
-    image: 'warehouse-cleaning.webp',
-    isActive: true,
-  },
-  {
-    id: 'sub-18',
-    categoryId: 'cleaning-services',
-    name: 'Event & Post-Party Cleaning',
-    slug: 'event-venue-cleaning',
-    description: 'Fast cleanup before & after weddings, parties & events',
-    image: 'event-cleaning.webp',
-    isActive: true,
-  },
-];
+// ── Instant Fallback for Instant Offline / 0ms Load (Imported with exact PostgreSQL UUIDs) ──
 
 // ── Native Shimmer Skeleton Card (Matches Loaded Cards 1:1) ───────────────────
 const SkeletonCard = memo(function SkeletonCard() {
@@ -302,10 +139,13 @@ const SubCategoryGridCard = memo(function SubCategoryGridCard({
       >
         {/* Visual Image Podium */}
         <View style={styles.cardImageWrap}>
-          <Image
+          <ExpoImage
             source={imageSource}
             style={styles.cardImage}
-            resizeMode="cover"
+            contentFit="cover"
+            priority="high"
+            cachePolicy="memory-disk"
+            transition={0}
           />
           <View style={styles.floatingTag}>
             <Text style={styles.floatingTagText}>{meta.tag}</Text>
@@ -594,10 +434,10 @@ export function SubcategoriesScreen() {
           ListFooterComponent={<View style={{ height: 40 }} />}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          initialNumToRender={8}
-          maxToRenderPerBatch={10}
-          windowSize={5}
-          removeClippedSubviews={Platform.OS !== 'web'}
+          initialNumToRender={20}
+          maxToRenderPerBatch={20}
+          windowSize={21}
+          removeClippedSubviews={false}
           contentContainerStyle={styles.scrollContent}
         />
       )}

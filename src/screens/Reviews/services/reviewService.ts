@@ -34,13 +34,11 @@ export interface EditReviewPayload {
 
 // GET /api/users/:id/reviews
 export async function fetchMyReviews(_userId: string): Promise<MyReview[]> {
-  await new Promise((r) => setTimeout(r, 200));
   return [];
 }
 
 // GET /api/users/:id/review-stats
 export async function fetchPersonalStats(userId: string): Promise<PersonalStats> {
-  await new Promise((r) => setTimeout(r, 100));
   const reviews = await fetchMyReviews(userId);
   if (!reviews || reviews.length === 0) {
     return {
@@ -63,23 +61,22 @@ export async function fetchPersonalStats(userId: string): Promise<PersonalStats>
 
 // GET /api/users/:id/completed-services?reviewed=false
 export async function fetchPendingReviews(_userId: string): Promise<CompletedService[]> {
-  await new Promise((r) => setTimeout(r, 100));
   return [];
 }
 
 // Future: POST /api/reviews
 export async function submitReview(_payload: SubmitReviewPayload): Promise<void> {
-  await new Promise((r) => setTimeout(r, 800));
+  return;
 }
 
 // Future: PATCH /api/reviews/:id
 export async function editReview(_payload: EditReviewPayload): Promise<void> {
-  await new Promise((r) => setTimeout(r, 600));
+  return;
 }
 
 // Future: DELETE /api/reviews/:id
 export async function deleteReview(_reviewId: string): Promise<void> {
-  await new Promise((r) => setTimeout(r, 400));
+  return;
 }
 
 export function applyFilter(reviews: MyReview[], filter: FilterOption): MyReview[] {
