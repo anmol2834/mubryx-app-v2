@@ -158,8 +158,8 @@ export function mapApiBookingToActiveBooking(b: any): ActiveBooking {
     landmark: b.serviceAddress?.landmark || b.address?.landmark || '',
     contactPerson: b.address?.contactPerson || 'Customer',
     contactPhone: b.address?.contactPhone || '',
-    otp: b.otp || null,
-    happyCode: b.happyCode || null,
+    otp: b.otp || b.serviceStartOtp || b.startOtp || null,
+    happyCode: b.happyCode || b.review?.happyCode || null,
     invoiceNumber: b.invoiceNumber || null,
     invoiceUrl: b.invoiceUrl || null,
     stages: [

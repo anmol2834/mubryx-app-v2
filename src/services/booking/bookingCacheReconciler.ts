@@ -34,6 +34,7 @@ export interface BookingRealtimePayload {
   previousStatus?: BookingStatus;
   customerId?: string;
   technicianId?: string;
+  otp?: string | null;
   happyCode?: string | null;
   invoiceNumber?: string | null;
   invoiceUrl?: string | null;
@@ -137,6 +138,7 @@ export function applyBookingRealtimeUpdate(
         technicianId: payload.technicianId || null,
         engineer: payload.engineer || null,
         technician: payload.technician || null,
+        otp: payload.otp ?? null,
         happyCode: payload.happyCode ?? null,
         invoiceNumber: payload.invoiceNumber ?? null,
         invoiceUrl: payload.invoiceUrl ?? null,
@@ -166,7 +168,9 @@ export function applyBookingRealtimeUpdate(
       technicianId: payload.technicianId || current.technicianId,
       engineer: mergedEngineer,
       technician: mergedTechnician,
+      otp: payload.otp !== undefined ? payload.otp : current.otp,
       happyCode: payload.happyCode !== undefined ? payload.happyCode : current.happyCode,
+      reviewRequested: payload.reviewRequested !== undefined ? Boolean(payload.reviewRequested) : current.reviewRequested,
       invoiceNumber: payload.invoiceNumber !== undefined ? payload.invoiceNumber : current.invoiceNumber,
       invoiceUrl: payload.invoiceUrl !== undefined ? payload.invoiceUrl : current.invoiceUrl,
       updatedAt: payload.updatedAt || new Date().toISOString(),
@@ -208,7 +212,9 @@ export function applyBookingRealtimeUpdate(
             technicianId: payload.technicianId || item.technicianId,
             engineer: payload.engineer ? { ...(item.engineer || {}), ...payload.engineer } : item.engineer,
             technician: payload.technician ? { ...(item.technician || {}), ...payload.technician } : item.technician,
+            otp: payload.otp !== undefined ? payload.otp : item.otp,
             happyCode: payload.happyCode !== undefined ? payload.happyCode : item.happyCode,
+            reviewRequested: payload.reviewRequested !== undefined ? Boolean(payload.reviewRequested) : item.reviewRequested,
             invoiceNumber: payload.invoiceNumber !== undefined ? payload.invoiceNumber : item.invoiceNumber,
             invoiceUrl: payload.invoiceUrl !== undefined ? payload.invoiceUrl : item.invoiceUrl,
             updatedAt: payload.updatedAt || new Date().toISOString(),
@@ -224,7 +230,9 @@ export function applyBookingRealtimeUpdate(
             technicianId: payload.technicianId || null,
             engineer: payload.engineer || null,
             technician: payload.technician || null,
+            otp: payload.otp || null,
             happyCode: payload.happyCode || null,
+            reviewRequested: Boolean(payload.reviewRequested),
             invoiceNumber: payload.invoiceNumber || null,
             invoiceUrl: payload.invoiceUrl || null,
             updatedAt: payload.updatedAt || new Date().toISOString(),

@@ -216,7 +216,7 @@ class SocketManager {
     // polling-to-websocket upgrade abort errors (transport error).
     this.socket = io(SOCKET_URL, {
       auth: { token },
-      transports: ['websocket'],
+      transports: ['websocket', 'polling'],
       reconnection: true,
       reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,

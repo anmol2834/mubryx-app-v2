@@ -27,11 +27,12 @@ export function CompulsoryReviewProvider({ children }: { children: React.ReactNo
         const currentRevealed = useCompulsoryReviewStore.getState().revealedHappyCode;
         const currentPending = useCompulsoryReviewStore.getState().pendingBooking;
 
-        // Find booking in SERVICE_STARTED where technician has requested review (happyCode exists) but review is not yet submitted
+        // Find booking where technician has requested review or completed service, but review is not yet submitted
         const pendingBooking = bookings.find(
           (b: any) =>
-            b.status === 'SERVICE_STARTED' &&
-            Boolean(b.happyCode) &&
+            ((b.status === 'SERVICE_STARTED' && Boolean(b.reviewRequested)) ||
+              b.status === 'SERVICE_COMPLETED' ||
+              b.status === 'COMPLETED') &&
             !b.review &&
             !b.isReviewed &&
             !dismissedBookingIds.includes(b.id)
@@ -66,21 +67,30 @@ export function CompulsoryReviewProvider({ children }: { children: React.ReactNo
     hydrateStore();
   }, [hydrateStore]);
 
-  // 3. Perform check on mount and app state foreground transitions
+  // 3. Perform check on mount, app state foreground transitions, and active interval
   useEffect(() => {
     if (token && user?.id) {
       checkPendingReviewFromApi();
     }
 
+    // High-frequency reconciliation poll (every 4s) to ensure zero missed reviews if socket briefly drops
+    const interval = setInterval(() => {
+      if (token && user?.id && appStateRef.current === 'active') {
+        checkPendingReviewFromApi();
+      }
+    }, 4000);
+
     const subscription = AppState.addEventListener('change', (nextAppState) => {
       if (appStateRef.current.match(/inactive|background/) && nextAppState === 'active') {
         console.log('[CompulsoryReviewProvider] App brought to foreground — checking pending reviews');
+        socketManager.connect();
         checkPendingReviewFromApi();
       }
       appStateRef.current = nextAppState;
     });
 
     return () => {
+      clearInterval(interval);
       subscription.remove();
     };
   }, [token, user?.id, checkPendingReviewFromApi]);
@@ -120,6 +130,14 @@ export function CompulsoryReviewProvider({ children }: { children: React.ReactNo
       }
     };
 
+    // Also handle status_changed if it carries reviewRequested flag
+    const handleStatusChanged = (envelope: any) => {
+      const payload = envelope?.data || envelope;
+      if (payload?.reviewRequested && payload?.bookingId) {
+        handleReviewRequested(envelope);
+      }
+    };
+
     // Listen for review submission confirmation -> reveals happy code
     const handleReviewSubmitted = (envelope: any) => {
       const payload = envelope?.data || envelope;
@@ -138,10 +156,12 @@ export function CompulsoryReviewProvider({ children }: { children: React.ReactNo
     };
 
     socket.on('booking:review_requested', handleReviewRequested);
+    socket.on('booking:status_changed', handleStatusChanged);
     socket.on('booking:review_submitted', handleReviewSubmitted);
 
     return () => {
       socket.off('booking:review_requested', handleReviewRequested);
+      socket.off('booking:status_changed', handleStatusChanged);
       socket.off('booking:review_submitted', handleReviewSubmitted);
     };
   }, [token, user?.id, setPendingReview, setHappyCodeRevealed]);
