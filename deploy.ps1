@@ -1,5 +1,5 @@
 param (
-    [string]$Message    = "",
+    [string]$Message    = "Fast update and bug fixes",
     [switch]$Build,
     [switch]$SkipDoctor
 )
@@ -13,8 +13,7 @@ function Write-Info { param($text)     Write-Host "${ESC}[33m ->  $text${ESC}[0m
 $ProjectDir = $PSScriptRoot
 Set-Location $ProjectDir
 
-$Timestamp = Get-Date -Format "yyyy-MM-dd HH:mm"
-if (-not $Message) { $Message = "OTA update - $Timestamp" }
+if (-not $Message) { $Message = "Fast update and bug fixes" }
 
 Write-Host ""
 Write-Host "${ESC}[35m========================================${ESC}[0m"
@@ -68,7 +67,7 @@ Write-Ok "Pushed to remote."
 # STEP 4: EAS OTA Update
 Write-Step "4/5" "Publishing OTA update..."
 Write-Info "Installed apps receive this on next launch."
-eas update --channel production --message $Message --environment production
+eas update --channel production --message "$Message"
 if ($LASTEXITCODE -ne 0) { Write-Fail "eas update failed." }
 Write-Ok "OTA update published! Users get it on next app open."
 
