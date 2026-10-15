@@ -215,7 +215,8 @@ class SocketManager {
     // Note: React Native / OkHttp prefers pure 'websocket' transport to avoid
     // polling-to-websocket upgrade abort errors (transport error).
     this.socket = io(SOCKET_URL, {
-      auth: { token },
+      auth: { token, appType: 'CUSTOMER' },
+      query: { appType: 'CUSTOMER' },
       transports: ['websocket', 'polling'],
       reconnection: true,
       reconnectionAttempts: Infinity,

@@ -12,6 +12,8 @@ export interface DeviceTokenPayload {
   deviceId: string;
   platform: 'android' | 'ios' | 'web';
   appVersion: string;
+  appType?: 'CUSTOMER' | 'TECHNICIAN';
+  role?: string;
 }
 
 // Configure foreground presentation behavior safely
@@ -226,6 +228,8 @@ class CustomerNotificationService {
           deviceId: Device.osBuildId || Device.modelName || 'android-customer-device',
           platform: Platform.OS as 'android' | 'ios' | 'web',
           appVersion: Constants.expoConfig?.version ?? '1.0.0',
+          appType: 'CUSTOMER',
+          role: 'CUSTOMER',
         };
 
         console.log('[CustomerNotifications] Registering native FCM token with backend...');
