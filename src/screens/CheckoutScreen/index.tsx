@@ -129,6 +129,11 @@ export default function CheckoutScreen() {
   }, [router]);
 
   const handleConfirmBooking = useCallback(async () => {
+    // 0. Prevent duplicate in-flight submissions
+    if (bookingFlow.activeSheet === 'finding') {
+      return;
+    }
+
     // 1. Validate address
     if (!checkout.address) {
       addressEditRef.current?.present();
@@ -147,11 +152,9 @@ export default function CheckoutScreen() {
       return;
     }
 
-    // 4. Build idempotency key
-    if (!idempotencyKeyRef.current) {
-      idempotencyKeyRef.current = `mbx-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
-    }
-    const idempotencyKey = idempotencyKeyRef.current;
+    // 4. Build fresh idempotency key per checkout attempt
+    const idempotencyKey = `mbx-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+    idempotencyKeyRef.current = idempotencyKey;
 
     // 5. Build scheduledAt ISO string if scheduled
     let scheduledAt: string | null = null;
@@ -197,6 +200,7 @@ export default function CheckoutScreen() {
 
   const handleTrackService = useCallback(
     (bookingId?: string) => {
+      idempotencyKeyRef.current = null;
       const targetId =
         bookingId ||
         bookingFlow.bookingResult?.bookingId ||
@@ -218,6 +222,7 @@ export default function CheckoutScreen() {
   );
 
   const handleBackHome = useCallback(() => {
+    idempotencyKeyRef.current = null;
     bookingFlow.closeAssignedSheet();
     router.replace('/');
   }, [bookingFlow, router]);

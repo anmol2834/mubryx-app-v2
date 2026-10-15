@@ -20,6 +20,11 @@ Storage.getItem(USER_CART_STORAGE_KEY).then((stored) => {
   }
 }).catch(() => {});
 
+export function clearLocalCartCache(): void {
+  memoryCachedUserCart = null;
+  Storage.removeItem(USER_CART_STORAGE_KEY).catch(() => {});
+}
+
 /**
  * Unified Cart Query Hook.
  * For authenticated users: fetches persistent cart from backend database with queryKey ['cart', userId].

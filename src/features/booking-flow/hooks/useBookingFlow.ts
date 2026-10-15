@@ -10,6 +10,8 @@ import { bookingService as apiBookingService } from '@/services/bookingService';
 import { queryClient } from '@/api/queryClient';
 import { socketManager } from '@/lib/socket';
 import { useAuthStore } from '@/store/authStore';
+import { clearLocalCartCache } from '@/hooks/queries/useCartQuery';
+import type { CartResponse } from '@/types/cart';
 import type {
   BookingFlowStatus,
   BookingResult,
@@ -350,11 +352,33 @@ export function useBookingFlow(): UseBookingFlowReturn {
         backendDone = true;
         setBookingResult(result);
 
-        // Clear cart display in React Query cache (backend already converted the cart)
+        // Atomically reset cart cache to clean empty state (prevents stale placeholder resurrection)
+        clearLocalCartCache();
+
+        const emptyCart: CartResponse = {
+          id: '',
+          cartId: '',
+          status: 'ACTIVE',
+          currency: 'INR',
+          version: 1,
+          lastActivityAt: new Date().toISOString(),
+          items: [],
+          itemCount: 0,
+          appliedCoupon: null,
+          summary: {
+            subtotal: 0,
+            discount: 0,
+            taxableAmount: 0,
+            tax: 0,
+            platformFee: 0,
+            total: 0,
+          },
+        };
+
         const cartQueryKey = user?.id ? ['cart', user.id] : ['cart', 'guest'];
         const bookingsQueryKey = user?.id ? ['bookings', user.id] : ['bookings'];
-        queryClient.setQueryData(cartQueryKey, null);
-        queryClient.removeQueries({ queryKey: cartQueryKey });
+        queryClient.setQueryData(cartQueryKey, emptyCart);
+        queryClient.invalidateQueries({ queryKey: cartQueryKey });
         queryClient.invalidateQueries({ queryKey: bookingsQueryKey });
 
         checkAndTransition();
