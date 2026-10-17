@@ -160,12 +160,15 @@ export const BookingStatusCard = memo(function BookingStatusCard({ booking }: Pr
   const hasReviewed = Boolean(
     (booking as any)?.review ||
     (booking as any)?.isReviewed ||
-    (isMatchingStoreBooking && revealedHappyCode)
+    (isMatchingStoreBooking && revealedHappyCode) ||
+    booking.currentStage === 'completed'
   );
 
-  const effectiveHappyCode = hasReviewed
-    ? revealedHappyCode || (booking as any)?.review?.happyCode || booking.happyCode || null
-    : null;
+  const effectiveHappyCode =
+    booking.happyCode ||
+    revealedHappyCode ||
+    (booking as any)?.review?.happyCode ||
+    null;
 
   const [copiedOtp, setCopiedOtp] = useState(false);
   const [copiedHappy, setCopiedHappy] = useState(false);
@@ -278,31 +281,35 @@ export const BookingStatusCard = memo(function BookingStatusCard({ booking }: Pr
       {/* 2. COMPLETION HAPPY CODE BANNER                                         */}
       {/* Visible when service is underway (started) or completed                 */}
       {/* ──────────────────────────────────────────────────────────────────────── */}
-      {isStarted ? (
-        <View style={[localStyles.codeCard, localStyles.codeCardHappy]}>
+      {(isStarted || isCompleted) ? (
+        <View style={[localStyles.codeCard, localStyles.codeCardHappy, isCompleted && { borderColor: '#86EFAC', backgroundColor: '#F0FDF4' }]}>
           <View style={localStyles.codeCardHeader}>
             <View style={localStyles.codeCardHeaderLeft}>
-              <View style={[localStyles.iconBubble, localStyles.iconBubbleHappy]}>
-                <CheckShieldIcon color="#7C3AED" />
+              <View style={[localStyles.iconBubble, localStyles.iconBubbleHappy, isCompleted && { backgroundColor: '#DCFCE7' }]}>
+                <CheckShieldIcon color={isCompleted ? '#16A34A' : '#7C3AED'} />
               </View>
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={[localStyles.codeTitle, { color: '#5B21B6' }]}>
+                  <Text style={[localStyles.codeTitle, { color: isCompleted ? '#166534' : '#5B21B6' }]}>
                     Completion Happy Code
                   </Text>
-                  <View style={localStyles.workBadge}>
-                    <Text style={localStyles.workBadgeText}>In Progress</Text>
+                  <View style={[localStyles.workBadge, isCompleted && { backgroundColor: '#BBF7D0' }]}>
+                    <Text style={[localStyles.workBadgeText, isCompleted && { color: '#166534' }]}>
+                      {isCompleted ? '✓ Completed' : 'In Progress'}
+                    </Text>
                   </View>
                 </View>
                 <Text style={localStyles.codeSubtitle}>
-                  Share with technician only after service is completed to your satisfaction
+                  {isCompleted
+                    ? 'Verified service completion code'
+                    : 'Share with technician only after service is completed to your satisfaction'}
                 </Text>
               </View>
             </View>
 
             {effectiveHappyCode && (
               <TouchableOpacity
-                style={[localStyles.copyButton, localStyles.copyButtonHappy]}
+                style={[localStyles.copyButton, localStyles.copyButtonHappy, isCompleted && { backgroundColor: '#DCFCE7', borderColor: '#86EFAC' }]}
                 onPress={handleCopyHappyCode}
                 activeOpacity={0.7}
                 accessibilityLabel="Copy Happy Code">
@@ -313,8 +320,8 @@ export const BookingStatusCard = memo(function BookingStatusCard({ booking }: Pr
                   </>
                 ) : (
                   <>
-                    <CopyIcon color="#7C3AED" />
-                    <Text style={[localStyles.copyButtonText, { color: '#7C3AED' }]}>Copy</Text>
+                    <CopyIcon color={isCompleted ? '#16A34A' : '#7C3AED'} />
+                    <Text style={[localStyles.copyButtonText, { color: isCompleted ? '#16A34A' : '#7C3AED' }]}>Copy</Text>
                   </>
                 )}
               </TouchableOpacity>
@@ -326,17 +333,17 @@ export const BookingStatusCard = memo(function BookingStatusCard({ booking }: Pr
               {String(effectiveHappyCode)
                 .split('')
                 .map((digit, idx) => (
-                  <View key={`happy-${idx}`} style={[localStyles.digitBox, localStyles.digitBoxHappy]}>
-                    <Text style={[localStyles.digitText, localStyles.digitTextHappy]}>{digit}</Text>
+                  <View key={`happy-${idx}`} style={[localStyles.digitBox, localStyles.digitBoxHappy, isCompleted && { backgroundColor: '#FFFFFF', borderColor: '#86EFAC' }]}>
+                    <Text style={[localStyles.digitText, localStyles.digitTextHappy, isCompleted && { color: '#166534' }]}>{digit}</Text>
                   </View>
                 ))}
             </View>
-          ) : (booking as any)?.reviewRequested ? (
+          ) : ((booking as any)?.reviewRequested || (pendingBooking && isMatchingStoreBooking)) ? (
             <TouchableOpacity
               style={localStyles.rateNowButton}
               activeOpacity={0.85}
               onPress={() => {
-                useCompulsoryReviewStore.getState().setPendingReview({
+                useCompulsoryReviewStore.getState().openModal({
                   bookingId: booking.id || booking.bookingId,
                   bookingNumber: booking.bookingNumber,
                   serviceTitle: booking.serviceName || booking.applianceName || 'Service Request',

@@ -24,6 +24,7 @@ export function CompulsoryReviewProvider({ children }: { children: React.ReactNo
       if (res.ok && Array.isArray(res.data)) {
         const bookings = res.data;
         const dismissedBookingIds = useCompulsoryReviewStore.getState().dismissedBookingIds;
+        const dismissedModalBookingIds = useCompulsoryReviewStore.getState().dismissedModalBookingIds;
         const currentRevealed = useCompulsoryReviewStore.getState().revealedHappyCode;
         const currentPending = useCompulsoryReviewStore.getState().pendingBooking;
 
@@ -44,17 +45,22 @@ export function CompulsoryReviewProvider({ children }: { children: React.ReactNo
             return;
           }
 
-          console.log('[CompulsoryReviewProvider] Pending review booking detected:', pendingBooking.id);
+          const isUserDismissed = dismissedModalBookingIds.includes(pendingBooking.id);
+
           const techName = pendingBooking.technician?.fullName || pendingBooking.technician?.user?.name || 'Your Technician';
           const serviceTitle = pendingBooking.items?.[0]?.serviceTitleSnapshot || 'Service Request';
 
-          await setPendingReview({
-            bookingId: pendingBooking.id,
-            bookingNumber: pendingBooking.bookingNumber,
-            serviceTitle,
-            technicianName: techName,
-            technicianPhoto: pendingBooking.technician?.profilePhoto || null,
-          });
+          // If user previously dismissed, preserve pending state for Track screen banner without forcing modal open
+          await setPendingReview(
+            {
+              bookingId: pendingBooking.id,
+              bookingNumber: pendingBooking.bookingNumber,
+              serviceTitle,
+              technicianName: techName,
+              technicianPhoto: pendingBooking.technician?.profilePhoto || null,
+            },
+            !isUserDismissed,
+          );
         }
       }
     } catch (err) {
@@ -120,13 +126,17 @@ export function CompulsoryReviewProvider({ children }: { children: React.ReactNo
         const techName = payload.technician?.fullName || payload.engineer?.name || 'Your Technician';
         const serviceTitle = payload.serviceTitle || 'Service Request';
 
-        setPendingReview({
-          bookingId: payload.bookingId,
-          bookingNumber: payload.bookingNumber,
-          serviceTitle,
-          technicianName: techName,
-          technicianPhoto: payload.technician?.profilePhoto || payload.engineer?.photo || null,
-        });
+        setPendingReview(
+          {
+            bookingId: payload.bookingId,
+            bookingNumber: payload.bookingNumber,
+            serviceTitle,
+            technicianName: techName,
+            technicianPhoto:
+              payload.technician?.profilePhoto || payload.engineer?.photo || null,
+          },
+          true,
+        );
       }
     };
 

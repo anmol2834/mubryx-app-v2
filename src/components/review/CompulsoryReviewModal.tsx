@@ -86,6 +86,14 @@ function CheckCircleIcon() {
   );
 }
 
+function CloseIcon() {
+  return (
+    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="#4B5563" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M18 6L6 18M6 6l12 12" />
+    </Svg>
+  );
+}
+
 export const CompulsoryReviewModal = memo(function CompulsoryReviewModal() {
   const insets = useSafeAreaInsets();
   const pendingBooking = useCompulsoryReviewStore((s) => s.pendingBooking);
@@ -93,6 +101,7 @@ export const CompulsoryReviewModal = memo(function CompulsoryReviewModal() {
   const revealedHappyCode = useCompulsoryReviewStore((s) => s.revealedHappyCode);
   const setHappyCodeRevealed = useCompulsoryReviewStore((s) => s.setHappyCodeRevealed);
   const clearPendingReview = useCompulsoryReviewStore((s) => s.clearPendingReview);
+  const dismissModal = useCompulsoryReviewStore((s) => s.dismissModal);
 
   const [rating, setRating] = useState<number>(0);
   const [selectedSuggestion, setSelectedSuggestion] = useState<string | null>(null);
@@ -131,6 +140,11 @@ export const CompulsoryReviewModal = memo(function CompulsoryReviewModal() {
     if (selectedSuggestion) return true;
     return reviewText.trim().length >= 10;
   }, [rating, selectedSuggestion, reviewText]);
+
+  const handleDismiss = useCallback(async () => {
+    Keyboard.dismiss();
+    await dismissModal();
+  }, [dismissModal]);
 
   const handleSubmitReview = useCallback(async () => {
     if (!pendingBooking?.bookingId || !isValidToSubmit || isSubmitting) return;
@@ -182,14 +196,21 @@ export const CompulsoryReviewModal = memo(function CompulsoryReviewModal() {
       transparent
       animationType="slide"
       statusBarTranslucent
-      onRequestClose={() => {
-        // NON-DISMISSIBLE: Block back button on Android until review is finished
-      }}>
+      onRequestClose={handleDismiss}>
       <View style={styles.backdrop}>
         <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-          {/* Header handle indicator */}
+          {/* Header handle indicator & Close button */}
           <View style={styles.handleWrap}>
             <View style={styles.handle} />
+            <TouchableOpacity
+              style={styles.closeBtn}
+              onPress={handleDismiss}
+              activeOpacity={0.7}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+              accessibilityLabel="Dismiss review modal"
+              accessibilityRole="button">
+              <CloseIcon />
+            </TouchableOpacity>
           </View>
 
           {revealedHappyCode ? (
@@ -360,14 +381,27 @@ const styles = StyleSheet.create({
   },
   handleWrap: {
     alignItems: 'center',
+    justifyContent: 'center',
     paddingTop: 12,
     paddingBottom: 6,
+    position: 'relative',
   },
   handle: {
     width: 44,
     height: 5,
     borderRadius: 3,
     backgroundColor: '#E5E7EB',
+  },
+  closeBtn: {
+    position: 'absolute',
+    right: 16,
+    top: 10,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   // ── Form State Styles ──
