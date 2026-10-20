@@ -28,6 +28,10 @@ export function GluestackUIProvider({
   }, [mode]);
 
   return (
-    <OverlayProvider children={<ToastProvider children={props.children} />} />
+    <OverlayProvider>
+      <ToastProvider>
+        {props.children}
+      </ToastProvider>
+    </OverlayProvider>
   );
 }

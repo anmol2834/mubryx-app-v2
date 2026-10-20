@@ -43,9 +43,9 @@ export const EmptyState = memo(function EmptyState({ onExplore }: Props) {
         <BellIllustration />
       </View>
 
-      <Text style={s.title}>You're all caught up!</Text>
+      <Text style={s.title}>You&apos;re all caught up!</Text>
       <Text style={s.subtitle}>
-        We'll notify you whenever something{'\n'}important happens.
+        We&apos;ll notify you whenever something{'\n'}important happens.
       </Text>
 
       {onExplore && (

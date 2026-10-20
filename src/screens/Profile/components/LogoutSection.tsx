@@ -121,7 +121,7 @@ export const LogoutSection = memo(function LogoutSection({ visible, onLogoutPres
 
           <View style={sheetS.content}>
             <Text style={sheetS.sheetSubtitle}>
-              You'll need to sign in again to access your bookings, wallet, and saved addresses.
+              You&apos;ll need to sign in again to access your bookings, wallet, and saved addresses.
             </Text>
             
             <View style={sheetS.footer}>

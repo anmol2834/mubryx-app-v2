@@ -70,7 +70,7 @@ export function useCartQuery() {
 
   const queryKey = useMemo(() => {
     return isAuthenticated && user?.id ? ['cart', user.id] : ['cart', 'guest'];
-  }, [isAuthenticated, user?.id]);
+  }, [isAuthenticated, user]);
 
   const query = useQuery<CartResponse, Error>({
     queryKey,

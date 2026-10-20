@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Animated, ScrollView, View } from 'react-native';
 import { $variables, styles } from '../serviceDetail.styles';
 
@@ -13,7 +13,7 @@ function SkeletonBox({
   borderRadius?: number;
   style?: object;
 }) {
-  const opacity = useRef(new Animated.Value(0.35)).current;
+  const [opacity] = useState(() => new Animated.Value(0.35));
 
   useEffect(() => {
     const anim = Animated.loop(

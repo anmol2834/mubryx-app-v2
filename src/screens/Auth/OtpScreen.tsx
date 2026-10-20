@@ -214,7 +214,7 @@ const NameToaster = memo(function NameToaster({ visible, onSubmit }: NameToaster
             />
             {!!error
               ? <Text style={ns.errorText}>{typeof error === 'string' ? error : (error as any)?.message || String(error)}</Text>
-              : <Text style={ns.helperText}>This is how you'll appear in your profile.</Text>
+              : <Text style={ns.helperText}>This is how you&apos;ll appear in your profile.</Text>
             }
           </View>
 
@@ -231,7 +231,7 @@ const NameToaster = memo(function NameToaster({ visible, onSubmit }: NameToaster
                 ? <ActivityIndicator color={Brand.white} />
                 : (
                   <>
-                    <Text style={ns.btnText}>Let's Go</Text>
+                    <Text style={ns.btnText}>Let&apos;s Go</Text>
                     <View style={ns.btnArrow}><ArrowRight /></View>
                   </>
                 )}
@@ -372,7 +372,6 @@ export const OtpScreen = memo(function OtpScreen() {
   const [resending,    setResending]    = useState(false);
 
   const inputRefs = useRef<(TextInput | null)[]>([]);
-  const timerRef  = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Auto-focus first box
   useEffect(() => {
@@ -380,21 +379,24 @@ export const OtpScreen = memo(function OtpScreen() {
     return () => clearTimeout(t);
   }, []);
 
-  // Countdown timer derived from authStore state
+  // Countdown timer interval
   useEffect(() => {
-    if (!otpResendAvailableAt) {
-      setTimer(0);
-      return;
-    }
-    const updateTimer = () => {
+    if (!otpResendAvailableAt) return;
+    const t = setTimeout(() => {
       const remaining = Math.max(0, Math.floor((otpResendAvailableAt - Date.now()) / 1000));
       setTimer(remaining);
-      if (remaining > 0) {
-        timerRef.current = setTimeout(updateTimer, 1000);
+    }, 0);
+    const interval = setInterval(() => {
+      const remaining = Math.max(0, Math.floor((otpResendAvailableAt - Date.now()) / 1000));
+      setTimer(remaining);
+      if (remaining <= 0) {
+        clearInterval(interval);
       }
+    }, 1000);
+    return () => {
+      clearTimeout(t);
+      clearInterval(interval);
     };
-    updateTimer();
-    return () => { if (timerRef.current) clearTimeout(timerRef.current); };
   }, [otpResendAvailableAt]);
 
   const handleChange = useCallback((text: string) => {

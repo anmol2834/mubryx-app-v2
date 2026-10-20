@@ -26,7 +26,7 @@ export const TrackEmptyState = memo(function TrackEmptyState({ onBookService }: 
       </View>
       <Text style={styles.emptyTitle}>No Active Tracking</Text>
       <Text style={styles.emptySubtitle}>
-        You don't have any ongoing or upcoming service appointments in progress right now.
+        You don&apos;t have any ongoing or upcoming service appointments in progress right now.
       </Text>
       {onBookService && (
         <Pressable

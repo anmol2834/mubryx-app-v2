@@ -29,7 +29,7 @@ const ReviewCard = memo(function ReviewCard({
   return (
     <View style={styles.card}>
       {/* Quote mark */}
-      <Text style={styles.quote}>"</Text>
+      <Text style={styles.quote}>&quot;</Text>
 
       <Text style={styles.review}>{item.review}</Text>
 

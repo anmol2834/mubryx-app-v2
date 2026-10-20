@@ -29,7 +29,7 @@ const DetailError = memo(function DetailError({ onRetry }: { onRetry: () => void
       <Text style={{ fontSize: 36, marginBottom: 8 }}>📡</Text>
       <Text style={styles.emptyTitle}>Unable to Load Tracking Details</Text>
       <Text style={styles.emptySubtitle}>
-        We couldn't connect to our live tracking service. Please check your network and try again.
+        We couldn&apos;t connect to our live tracking service. Please check your network and try again.
       </Text>
       <Pressable
         style={styles.emptyBtn}

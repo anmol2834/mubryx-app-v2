@@ -33,7 +33,7 @@ export const BottomBookingBar = memo(function BottomBookingBar({
   const hasSelection = selectedCount > 0;
 
   return (
-    <View style={[styles.bottomBarWrapper, { paddingBottom: insets.bottom + 8 }]}>
+    <View style={[styles.bottomBarWrapper, { paddingBottom: Math.max(insets.bottom, 12) + 4 }]}>
       <View style={styles.bottomBarRow}>
         <View>
           <Text style={styles.bottomBarCount}>
@@ -42,7 +42,7 @@ export const BottomBookingBar = memo(function BottomBookingBar({
               : 'No service selected'}
           </Text>
           <Text style={styles.bottomBarPrice}>
-            {hasSelection ? `₹${totalPrice}` : '—'}
+            {hasSelection ? `₹${totalPrice}` : '₹0'}
           </Text>
         </View>
 
@@ -53,8 +53,8 @@ export const BottomBookingBar = memo(function BottomBookingBar({
           ]}
           onPress={hasSelection ? onContinue : undefined}
           accessibilityRole="button"
-          accessibilityLabel="Continue to checkout">
-          <Text style={styles.bottomBarBtnText}>Continue</Text>
+          accessibilityLabel="Proceed to booking">
+          <Text style={styles.bottomBarBtnText}>Proceed to Book</Text>
           <ArrowRight />
         </Pressable>
       </View>

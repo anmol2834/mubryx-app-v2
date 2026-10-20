@@ -414,7 +414,7 @@ export function useBookingFlow(): UseBookingFlowReturn {
 
     resetState();
     setActiveSheet('none');
-  }, [clearTimers, bookingResult?.bookingId, resetState]);
+  }, [clearTimers, bookingResult, resetState]);
 
   // ─── Close assigned sheet ────────────────────────────────────────────────
 

@@ -295,12 +295,18 @@ export const ScheduleSheet = memo(function ScheduleSheet({
 
   const [localDate, setLocalDate] = useState<Date | null>(selectedDate);
   const [localTime, setLocalTime] = useState<string | null>(selectedTime);
+  const [prevVisible, setPrevVisible] = useState(visible);
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
+    if (visible) {
+      setLocalDate(selectedDate);
+      setLocalTime(selectedTime);
+    }
+  }
   const days = buildNextDays(14);
 
   useEffect(() => {
     if (visible) {
-      setLocalDate(selectedDate);
-      setLocalTime(selectedTime);
       Animated.parallel([
         Animated.spring(slideAnim, {
           toValue: 0,

@@ -105,7 +105,7 @@ export function useServicesQuery(optionsOrCategoryId?: UseServicesOptions | stri
   const apiServices = useMemo(() => {
     if (!infiniteQuery.data?.pages) return [] as ServiceApiDto[];
     return infiniteQuery.data.pages.flatMap((page) => page.data || []) as ServiceApiDto[];
-  }, [infiniteQuery.data?.pages]);
+  }, [infiniteQuery.data]);
 
   return {
     ...infiniteQuery,

@@ -434,10 +434,11 @@ export function SubcategoriesScreen() {
           ListFooterComponent={<View style={{ height: 40 }} />}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          initialNumToRender={20}
-          maxToRenderPerBatch={20}
-          windowSize={21}
-          removeClippedSubviews={false}
+          initialNumToRender={8}
+          maxToRenderPerBatch={8}
+          windowSize={5}
+          updateCellsBatchingPeriod={50}
+          removeClippedSubviews={Platform.OS === 'android'}
           contentContainerStyle={styles.scrollContent}
         />
       )}

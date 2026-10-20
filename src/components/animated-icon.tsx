@@ -58,9 +58,11 @@ export function AnimatedSplashOverlay() {
       isExpanding.current = true;
 
       // Fade out logo text inside circle as it begins expanding
+      // eslint-disable-next-line react-hooks/immutability
       contentOpacity.value = withTiming(0, { duration: 180 });
 
       // Expand circle to cover full device screen
+      // eslint-disable-next-line react-hooks/immutability
       circleScale.value = withTiming(
         EXPAND_TARGET_SCALE,
         {

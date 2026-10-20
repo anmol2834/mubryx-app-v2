@@ -11,7 +11,7 @@ import Svg, {
   Ellipse,
 } from 'react-native-svg';
 
-export const HeaderIllustration: React.FC = React.memo(() => {
+export const HeaderIllustration: React.FC = React.memo(function HeaderIllustration() {
   return (
     <View style={styles.container}>
       <Svg width={110} height={76} viewBox="0 0 110 76" fill="none">

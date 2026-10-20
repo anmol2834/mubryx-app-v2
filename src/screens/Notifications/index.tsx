@@ -46,7 +46,7 @@ const ErrorState = memo(function ErrorState({ onRetry }: { onRetry: () => void }
   return (
     <View style={es.container}>
       <Text style={es.emoji}>📡</Text>
-      <Text style={es.title}>Couldn't load notifications</Text>
+      <Text style={es.title}>Couldn&apos;t load notifications</Text>
       <Text style={es.subtitle}>Check your connection and try again.</Text>
       <Text onPress={onRetry} style={es.retry}>Retry</Text>
     </View>

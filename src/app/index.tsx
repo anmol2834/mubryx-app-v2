@@ -80,16 +80,24 @@ export default function HomeScreen() {
     });
   }, []);
 
-  useEffect(() => {
-    if (params.tab) {
-      setActiveTab(params.tab);
-      markTabVisited(params.tab);
-      setNotifVisible(false);
-    }
-    if (params.bookingId) {
-      setTargetTrackBookingId(params.bookingId);
-    }
-  }, [params.tab, params.bookingId, markTabVisited]);
+  const [prevParamsTab, setPrevParamsTab] = useState(params.tab);
+  if (params.tab && params.tab !== prevParamsTab) {
+    setPrevParamsTab(params.tab);
+    setActiveTab(params.tab);
+    setVisitedTabs((prev) => {
+      if (prev.has(params.tab!)) return prev;
+      const next = new Set(prev);
+      next.add(params.tab!);
+      return next;
+    });
+    setNotifVisible(false);
+  }
+
+  const [prevBookingId, setPrevBookingId] = useState(params.bookingId);
+  if (params.bookingId !== prevBookingId) {
+    setPrevBookingId(params.bookingId);
+    setTargetTrackBookingId(params.bookingId || null);
+  }
 
   const { refetch: refetchCategories } = useCategoriesQuery();
   const { refetch: refetchCart } = useCartQuery();

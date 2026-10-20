@@ -24,8 +24,9 @@ import { ServiceHeader } from './components/ServiceHeader';
 import { ServiceOverview } from './components/ServiceOverview';
 import { ServiceSelectionHeader } from './components/ServiceSelectionHeader';
 import { TrustIndicators } from './components/TrustIndicators';
-import { CardSkeleton, ServiceDetailSkeleton } from './components/ServiceDetailSkeleton';
+import { CardSkeleton } from './components/ServiceDetailSkeleton';
 import { ServiceReviewsModal } from '@/components/review/ServiceReviewsModal';
+import { styles } from './serviceDetail.styles';
 
 export default function ServiceDetailScreen() {
   const router = useRouter();
@@ -79,6 +80,7 @@ export default function ServiceDetailScreen() {
     categorySlug: slug,
     subCategorySlug,
     subCategoryId,
+    limit: 12,
   });
 
   const handlePullRefresh = useCallback(async () => {
@@ -97,7 +99,7 @@ export default function ServiceDetailScreen() {
       .split('-')
       .map((w: string) => w.charAt(0).toUpperCase() + w.slice(1))
       .join(' ');
-    
+
     const subCategoryTitle = rawSubCategoryName || (subCategorySlug
       ? subCategorySlug
           .split('-')
@@ -126,7 +128,6 @@ export default function ServiceDetailScreen() {
         if (subCategorySlug && svc.subCategory?.slug) {
           return svc.subCategory.slug.toLowerCase() === subCategorySlug.toLowerCase();
         }
-        // If subcategory filter was explicitly requested but service has no subcategory attached
         return svc.subCategoryId === subCategoryId;
       });
     }
@@ -169,7 +170,7 @@ export default function ServiceDetailScreen() {
       }
     }
     return map;
-  }, [cart?.items]);
+  }, [cart]);
 
   const selectedIds = useMemo(() => {
     const set = new Set<string>();
@@ -230,7 +231,7 @@ export default function ServiceDetailScreen() {
     } else {
       setPendingToggles((prev) => ({ ...prev, [serviceId]: true }));
       const serviceObj = services.find((s: any) => s.id === serviceId);
-      const exactCategoryId = (serviceObj as any)?.categoryId || categoryId || apiCategory?.id || slug;
+      const exactCategoryId = (serviceObj as any)?.categoryId || categoryId;
       addItem.mutate(
         {
           serviceId,
@@ -275,7 +276,7 @@ export default function ServiceDetailScreen() {
   }, [selectedIds.size, router]);
 
   const renderItem = useCallback(
-    ({ item, index }: { item: any; index: number }) => (
+    ({ item, index }: { item: ServiceItem; index: number }) => (
       <ServiceCard
         key={item.id}
         item={item}
@@ -295,12 +296,12 @@ export default function ServiceDetailScreen() {
         <TrustIndicators />
         <ServiceSelectionHeader serviceTitle={data.title} selectedCount={selectedIds.size} />
         {subCategorySlug && (
-          <View style={styles.subCategoryBadgeWrap}>
-            <View style={styles.subCategoryBadge}>
-              <Text style={styles.subCategoryBadgeText}>Showing: {data.title}</Text>
+          <View style={localStyles.subCategoryBadgeWrap}>
+            <View style={localStyles.subCategoryBadge}>
+              <Text style={localStyles.subCategoryBadgeText}>Showing: {data.title}</Text>
             </View>
             <Pressable
-              style={styles.viewAllSubCatsBtn}
+              style={localStyles.viewAllSubCatsBtn}
               onPress={() =>
                 router.push({
                   pathname: '/subcategories' as any,
@@ -308,7 +309,7 @@ export default function ServiceDetailScreen() {
                 })
               }
               accessibilityLabel="View all subcategories">
-              <Text style={styles.viewAllSubCatsText}>All Subcategories ›</Text>
+              <Text style={localStyles.viewAllSubCatsText}>All Subcategories ›</Text>
             </Pressable>
           </View>
         )}
@@ -317,9 +318,33 @@ export default function ServiceDetailScreen() {
     [data, selectedIds.size, subCategorySlug, slug, router]
   );
 
+  const handleEndReached = useCallback(() => {
+    if (hasNextPage && !isFetchingNextPage) {
+      fetchNextPage();
+    }
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
   const listFooter = useMemo(
-    () => <View style={styles.bottomPad} />,
-    []
+    () => (
+      <View style={styles.footerContainer}>
+        {isFetchingNextPage ? (
+          <View style={styles.loadingMoreRow}>
+            <ActivityIndicator size="small" color="#0052CC" />
+            <Text style={styles.loadingMoreText}>Loading more services...</Text>
+          </View>
+        ) : !hasNextPage && data.services.length > 0 ? (
+          <View style={styles.endOfListRow}>
+            <View style={styles.endOfListLine} />
+            <View style={styles.endOfListBadge}>
+              <Text style={styles.endOfListBadgeText}>{"✓ You've viewed all services"}</Text>
+            </View>
+            <View style={styles.endOfListLine} />
+          </View>
+        ) : null}
+        <View style={localStyles.bottomPad} />
+      </View>
+    ),
+    [isFetchingNextPage, hasNextPage, data.services.length]
   );
 
   const listEmpty = useMemo(() => {
@@ -333,27 +358,21 @@ export default function ServiceDetailScreen() {
       );
     }
     return (
-      <View style={styles.emptyWrap}>
-        <Text style={styles.emptyTitle}>No services found in this subcategory</Text>
+      <View style={localStyles.emptyWrap}>
+        <Text style={localStyles.emptyTitle}>No services found in this subcategory</Text>
         <Pressable
-          style={styles.emptyBtn}
+          style={localStyles.emptyBtn}
           onPress={() =>
             router.push({
               pathname: '/subcategories' as any,
               params: { slug, categoryName: data.category },
             })
           }>
-          <Text style={styles.emptyBtnText}>Browse other subcategories</Text>
+          <Text style={localStyles.emptyBtnText}>Browse other subcategories</Text>
         </Pressable>
       </View>
     );
   }, [isLoading, data.services.length, slug, data.category, router]);
-
-  const handleEndReached = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) {
-      fetchNextPage();
-    }
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   return (
     <View style={styles.root}>
@@ -371,10 +390,13 @@ export default function ServiceDetailScreen() {
         ListEmptyComponent={listEmpty}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        initialNumToRender={50}
-        maxToRenderPerBatch={50}
-        windowSize={21}
-        removeClippedSubviews={false}
+        onEndReached={handleEndReached}
+        onEndReachedThreshold={0.4}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={5}
+        updateCellsBatchingPeriod={50}
+        removeClippedSubviews={Platform.OS === 'android'}
         refreshControl={
           <RefreshControl
             refreshing={isPullRefreshing}
@@ -407,17 +429,7 @@ export default function ServiceDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: Brand.white,
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    backgroundColor: Brand.white,
-  },
+const localStyles = StyleSheet.create({
   subCategoryBadgeWrap: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -447,9 +459,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: '#0052CC',
-  },
-  cardList: {
-    gap: 0,
   },
   emptyWrap: {
     paddingVertical: 40,

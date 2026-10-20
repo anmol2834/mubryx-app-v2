@@ -45,28 +45,19 @@ interface RowProps {
 }
 
 const SettingsRow = memo(function SettingsRow({ row, onPress, biometricEnabled, onToggleBiometric, isLast, user, onUpdateName }: RowProps) {
-  const handlePress = useCallback(() => {
-    if (row.id === 'edit_profile') {
-      startEditing();
-    } else {
-      onPress(row.id);
-    }
-  }, [row.id, onPress]);
-
   // Animation State
   const [isEditing, setIsEditing] = useState(false);
   const [tempName, setTempName] = useState(user?.name || '');
-  
+  const [prevUserName, setPrevUserName] = useState(user?.name);
+  if (user?.name !== prevUserName) {
+    setPrevUserName(user?.name);
+    setTempName(user?.name || '');
+  }
+
   const animValue = useRef(new Animated.Value(0)).current;
-
-  // Sync tempName when user changes
-  useEffect(() => {
-    if (user?.name) setTempName(user.name);
-  }, [user?.name]);
-
   const inputRef = useRef<TextInput>(null);
 
-  const startEditing = () => {
+  const startEditing = useCallback(() => {
     setIsEditing(true);
     Animated.timing(animValue, {
       toValue: 1,
@@ -74,12 +65,20 @@ const SettingsRow = memo(function SettingsRow({ row, onPress, biometricEnabled, 
       easing: Easing.bezier(0.25, 0.1, 0.25, 1),
       useNativeDriver: true,
     }).start();
-    
+
     // Focus keyboard smoothly after animation begins
     setTimeout(() => {
       inputRef.current?.focus();
     }, 100);
-  };
+  }, [animValue]);
+
+  const handlePress = useCallback(() => {
+    if (row.id === 'edit_profile') {
+      startEditing();
+    } else {
+      onPress(row.id);
+    }
+  }, [row.id, onPress, startEditing]);
 
   const closeEditing = () => {
     Keyboard.dismiss();

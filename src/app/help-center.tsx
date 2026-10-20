@@ -199,7 +199,7 @@ export default function HelpCenterScreen() {
             ))
           ) : (
             <View style={styles.emptyState}>
-              <Text style={styles.emptyText}>No results found for "{searchQuery}"</Text>
+              <Text style={styles.emptyText}>No results found for &quot;{searchQuery}&quot;</Text>
             </View>
           )}
         </View>

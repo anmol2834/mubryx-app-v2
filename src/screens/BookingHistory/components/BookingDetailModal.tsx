@@ -109,13 +109,21 @@ function CheckmarkIcon() {
 const SCREEN_HEIGHT = Dimensions.get('window').height;
 
 export const BookingDetailModal = forwardRef<BookingDetailModalRef, BookingDetailModalProps>(
-  ({ booking, visible: propsVisible, onClose }, ref) => {
+  function BookingDetailModal({ booking, visible: propsVisible, onClose }, ref) {
     const insets = useSafeAreaInsets();
     const router = useRouter();
     const { addItem } = useCartMutations();
 
     const [isOpen, setIsOpen] = useState(Boolean(propsVisible));
+    const [prevVisible, setPrevVisible] = useState(propsVisible);
     const [isRebooking, setIsRebooking] = useState(false);
+
+    if (propsVisible !== undefined && propsVisible !== prevVisible) {
+      setPrevVisible(propsVisible);
+      if (propsVisible) {
+        setIsOpen(true);
+      }
+    }
 
     const slideAnim = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
     const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -165,14 +173,10 @@ export const BookingDetailModal = forwardRef<BookingDetailModalRef, BookingDetai
     }), [animateOut, onClose]);
 
     useEffect(() => {
-      if (propsVisible !== undefined) {
-        if (propsVisible) {
-          setIsOpen(true);
-        } else {
-          animateOut(onClose);
-        }
+      if (propsVisible === false && isOpen) {
+        animateOut(onClose);
       }
-    }, [propsVisible, animateOut, onClose]);
+    }, [propsVisible, isOpen, animateOut, onClose]);
 
     useEffect(() => {
       if (isOpen) {
