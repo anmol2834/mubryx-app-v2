@@ -19,6 +19,12 @@ function getSocketAuthToken(): string | null {
 const DEFAULT_PRODUCTION_URL = 'https://api.mubryx.com';
 
 const getBaseUrl = (): string => {
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return 'http://127.0.0.1:3000';
+    }
+  }
   if (process.env.EXPO_PUBLIC_API_URL) {
     const raw = process.env.EXPO_PUBLIC_API_URL.replace(/\/$/, '');
     if (!__DEV__ && (raw.includes('10.') || raw.includes('localhost') || raw.includes('192.168.'))) {

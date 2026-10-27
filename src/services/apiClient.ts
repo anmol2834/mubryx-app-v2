@@ -7,6 +7,12 @@ const DEFAULT_DEV_API_URL = Platform.OS === 'android' ? 'http://10.0.2.2:3000/ap
 const DEFAULT_TIMEOUT_MS = 15000;
 
 const resolveApiBaseUrl = (): string => {
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return 'http://127.0.0.1:3000/api/v1';
+    }
+  }
   const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
   if (envUrl) {
     // In release/production builds, guarantee we never connect to a local/stale IP
