@@ -108,13 +108,24 @@ export const CompletedCard = memo(function CompletedCard({ item, onPress, onView
   }, [item, addItem, router, isRebooking]);
 
   const handleInvoice = useCallback(() => {
-    if (item.invoiceUrl) {
-      Linking.openURL(item.invoiceUrl).catch(() =>
-        Alert.alert('Error', 'Could not open invoice URL')
-      );
-    } else {
-      Alert.alert('Tax Invoice', 'Your invoice is generated and will be sent to your registered email.');
+    const invoiceUrl = item.invoiceUrl;
+    const downloadFallback = item.id ? `/api/v1/bookings/${item.id}/invoice` : null;
+    const targetUrl = invoiceUrl || downloadFallback;
+
+    if (!targetUrl) {
+      Alert.alert('Tax Invoice', 'Your invoice is being processed and will be available shortly.');
+      return;
     }
+
+    const rawApi = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
+    const serverOrigin = rawApi.replace(/\/api\/v1\/?$/, '').replace(/\/v1\/?$/, '').replace(/\/$/, '');
+    const fullUrl = targetUrl.startsWith('http')
+      ? targetUrl
+      : `${serverOrigin}${targetUrl.startsWith('/') ? '' : '/'}${targetUrl}`;
+
+    Linking.openURL(fullUrl).catch(() =>
+      Alert.alert('Error', 'Could not open invoice URL')
+    );
   }, [item]);
 
   const handleRate = useCallback(() => {

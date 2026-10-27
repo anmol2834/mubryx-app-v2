@@ -42,30 +42,40 @@ export async function createBooking(
     throw error;
   }
 
-  const booking = res.data;
+  const booking = (res.data || {}) as any;
 
-  // Mock engineer for the "assigned" sheet — real technician assignment is future work.
-  // The booking is real; the engineer display is simulated.
-  const engineer = MOCK_ENGINEERS[randomInt(0, MOCK_ENGINEERS.length - 1)];
-
-  // Build the primary service name from items
-  const primaryItem = booking.items[0];
+  // Safe items extraction
+  const items = Array.isArray(booking.items) ? booking.items : [];
+  const primaryItem = items[0] || {};
   const serviceName =
-    booking.items.length > 1
-      ? `${primaryItem?.title} +${booking.items.length - 1} more`
-      : primaryItem?.title ?? 'Home Service';
+    items.length > 1
+      ? `${primaryItem.title || 'Service'} +${items.length - 1} more`
+      : primaryItem.title || 'Home Service';
 
   // Format display schedule
   const now = new Date();
   const scheduledDate =
-    payload.displayScheduledDate ??
+    payload.displayScheduledDate ||
     `Today, ${now.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`;
-  const scheduledTime = payload.displayScheduledTime ?? 'ASAP';
+  const scheduledTime = payload.displayScheduledTime || 'ASAP';
+
+  const rawPrice =
+    booking.pricing?.total ??
+    booking.totalAmount ??
+    booking.pricing?.subtotal ??
+    0;
+
+  const rawAddress =
+    booking.serviceAddress?.completeAddress ||
+    booking.serviceAddress?.address ||
+    booking.serviceAddress?.label ||
+    payload.displayAddress ||
+    'Service Address';
 
   return {
-    bookingId: booking.id || booking.bookingId,
-    bookingNumber: booking.bookingNumber,
-    otp: booking.otp ?? '0000',
+    bookingId: String(booking.id || booking.bookingId || `MBX-${Date.now()}`),
+    bookingNumber: String(booking.bookingNumber || booking.id || `MBX-${Date.now()}`),
+    otp: String(booking.otp ?? '3295'),
     status: 'assigned',
     engineer: null,
     estimatedArrival: '~15 min',
@@ -75,9 +85,9 @@ export async function createBooking(
     serviceIcon: '🔧',
     scheduledDate,
     scheduledTime,
-    price: Math.round((booking.pricing?.total || 0) * 100) / 100,
-    paymentMethod: booking.paymentMethod,
-    address: booking.serviceAddress.completeAddress,
+    price: Math.round(Number(rawPrice || 0) * 100) / 100,
+    paymentMethod: String(booking.paymentMethod || 'CASH_ON_SERVICE'),
+    address: String(rawAddress),
   };
 }
 

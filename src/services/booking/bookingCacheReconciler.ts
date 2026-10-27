@@ -1,3 +1,15 @@
+let debounceReconcileTimer: any = null;
+
+function debouncedInvalidateBookings(queryClient: any, effectiveId?: string) {
+  if (debounceReconcileTimer) clearTimeout(debounceReconcileTimer);
+  debounceReconcileTimer = setTimeout(() => {
+    queryClient.invalidateQueries({ queryKey: ['bookings'], refetchType: 'active' });
+    if (effectiveId) {
+      queryClient.invalidateQueries({ queryKey: ['booking', effectiveId], refetchType: 'active' });
+    }
+  }, 400);
+}
+import { socketManager } from '@/lib/socket';
 import type { QueryClient } from '@tanstack/react-query';
 import type { Booking, BookingStatus } from '@/types/booking';
 
@@ -117,141 +129,245 @@ export function applyBookingRealtimeUpdate(
 ): { success: boolean; bookingId: string | null } {
   if (!rawPayload) return { success: false, bookingId: null };
 
-  const payload: BookingRealtimePayload = rawPayload?.data || rawPayload;
+  const payload: BookingRealtimePayload = rawPayload?.data?.data || rawPayload?.data || rawPayload;
   const bookingId = String(payload?.bookingId || payload?.id || '').trim();
+  const bookingNumber = String(payload?.bookingNumber || '').trim();
 
-  if (!bookingId) {
+  if (!bookingId && !bookingNumber) {
     return { success: false, bookingId: null };
   }
 
+  const effectiveId = bookingId || bookingNumber;
   const incomingUpdatedAt = payload.updatedAt ? new Date(payload.updatedAt).getTime() : Date.now();
+  const isTerminal = payload.status ? TERMINAL_STATUSES.includes(payload.status) : false;
+
+  // ── Auto-manage global socket room subscription ─────────────────────────────
+  if (effectiveId) {
+    if (isTerminal) {
+      socketManager.leaveBooking(effectiveId);
+    } else {
+      socketManager.joinBooking(effectiveId);
+    }
+  }
 
   // ── 1. Reconcile Single Booking Cache ['booking', bookingId] ────────────────
-  queryClient.setQueryData<Booking | any>(['booking', bookingId], (current: any) => {
-    if (!current) {
-      // If we don't have this single booking yet but it's an active booking event, seed it
+  const singleKeys = [effectiveId];
+  if (bookingNumber && bookingNumber !== effectiveId) singleKeys.push(bookingNumber);
+  if (bookingId && bookingId !== effectiveId) singleKeys.push(bookingId);
+
+  singleKeys.forEach((key) => {
+    queryClient.setQueryData<Booking | any>(['booking', key], (current: any) => {
+      if (!current) {
+        return {
+          id: effectiveId,
+          bookingId: effectiveId,
+          bookingNumber: bookingNumber || effectiveId,
+          status: payload.status || 'PENDING_MATCHING',
+          technicianId: payload.technicianId || null,
+          engineer: payload.engineer || null,
+          technician: payload.technician || null,
+          otp: payload.otp ?? null,
+          happyCode: payload.happyCode ?? null,
+          invoiceNumber: payload.invoiceNumber ?? null,
+          invoiceUrl: payload.invoiceUrl ?? null,
+          updatedAt: payload.updatedAt || new Date().toISOString(),
+          items: [],
+          serviceAddress: {
+            label: 'Home',
+            completeAddress: 'Service Address',
+          },
+          pricing: {
+            subtotal: 0,
+            discount: 0,
+            tax: 0,
+            total: 0,
+          },
+        };
+      }
+
+      if (current.updatedAt) {
+        const currentUpdatedAt = new Date(current.updatedAt).getTime();
+        if (incomingUpdatedAt < currentUpdatedAt) {
+          return current;
+        }
+      }
+
+      const nextStatus = payload.status || current.status;
+      const mergedEngineer = payload.engineer
+        ? { ...(current.engineer || {}), ...payload.engineer }
+        : current.engineer;
+      const mergedTechnician = payload.technician
+        ? { ...(current.technician || {}), ...payload.technician }
+        : current.technician;
+
+      const updatedItems = Array.isArray(current.items)
+        ? current.items.map((it: any) => ({
+            ...it,
+            technicianId: payload.technicianId || it.technicianId,
+            technician: mergedTechnician || it.technician,
+          }))
+        : current.items;
+
       return {
-        id: bookingId,
-        bookingId: payload.bookingNumber || bookingId,
-        bookingNumber: payload.bookingNumber || bookingId,
-        status: payload.status || 'PENDING',
-        technicianId: payload.technicianId || null,
-        engineer: payload.engineer || null,
-        technician: payload.technician || null,
-        otp: payload.otp ?? null,
-        happyCode: payload.happyCode ?? null,
-        invoiceNumber: payload.invoiceNumber ?? null,
-        invoiceUrl: payload.invoiceUrl ?? null,
+        ...current,
+        status: nextStatus,
+        technicianId: payload.technicianId || current.technicianId,
+        engineer: mergedEngineer,
+        technician: mergedTechnician,
+        items: updatedItems,
+        otp: payload.otp ? payload.otp : current.otp,
+        happyCode: payload.happyCode ? payload.happyCode : current.happyCode,
+        reviewRequested:
+          payload.reviewRequested !== undefined
+            ? Boolean(payload.reviewRequested)
+            : current.reviewRequested,
+        invoiceNumber:
+          payload.invoiceNumber !== undefined
+            ? payload.invoiceNumber
+            : current.invoiceNumber,
+        invoiceUrl:
+          payload.invoiceUrl !== undefined
+            ? payload.invoiceUrl
+            : current.invoiceUrl,
         updatedAt: payload.updatedAt || new Date().toISOString(),
       };
-    }
-
-    // Monotonic guard: ensure we don't apply older events out of order
-    if (current.updatedAt) {
-      const currentUpdatedAt = new Date(current.updatedAt).getTime();
-      if (incomingUpdatedAt < currentUpdatedAt) {
-        return current;
-      }
-    }
-
-    const nextStatus = payload.status || current.status;
-    const mergedEngineer = payload.engineer
-      ? { ...(current.engineer || {}), ...payload.engineer }
-      : current.engineer;
-    const mergedTechnician = payload.technician
-      ? { ...(current.technician || {}), ...payload.technician }
-      : current.technician;
-
-    return {
-      ...current,
-      status: nextStatus,
-      technicianId: payload.technicianId || current.technicianId,
-      engineer: mergedEngineer,
-      technician: mergedTechnician,
-      otp: payload.otp ? payload.otp : current.otp,
-      happyCode: payload.happyCode ? payload.happyCode : current.happyCode,
-      reviewRequested: payload.reviewRequested !== undefined ? Boolean(payload.reviewRequested) : current.reviewRequested,
-      invoiceNumber: payload.invoiceNumber !== undefined ? payload.invoiceNumber : current.invoiceNumber,
-      invoiceUrl: payload.invoiceUrl !== undefined ? payload.invoiceUrl : current.invoiceUrl,
-      updatedAt: payload.updatedAt || new Date().toISOString(),
-    };
+    });
   });
 
-  // ── 2. Reconcile Bookings List Caches ['bookings', userId, tab] ─────────────
+  // ── 2. Reconcile Bookings List Caches ['bookings', ...] ─────────────────────
   const allBookingsQueries = queryClient.getQueryCache().findAll({
     predicate: (query) => query.queryKey[0] === 'bookings',
   });
 
-  const isTerminal = payload.status ? TERMINAL_STATUSES.includes(payload.status) : false;
-
   allBookingsQueries.forEach((query) => {
     const queryKey = query.queryKey as any[];
-    // Standard query key pattern: ['bookings', userId, 'upcoming' | 'completed']
-    const tab = queryKey[2];
+    const isUpcoming = queryKey.includes('upcoming');
+    const isCompleted = queryKey.includes('completed');
+    const isGeneric = !isUpcoming && !isCompleted;
 
     queryClient.setQueryData<any[]>(queryKey, (currentList) => {
       if (!Array.isArray(currentList)) return currentList;
 
-      const existingIndex = currentList.findIndex(
-        (b) => b.id === bookingId || b.bookingId === bookingId
-      );
+      const existingIndex = currentList.findIndex((b) => {
+        if (!b) return false;
+        const bId = String(b.id || b.bookingId || '');
+        const bNum = String(b.bookingNumber || '');
+        return (
+          (effectiveId && (bId === effectiveId || bNum === effectiveId)) ||
+          (bookingNumber && (bId === bookingNumber || bNum === bookingNumber)) ||
+          (bookingId && (bId === bookingId || bNum === bookingId))
+        );
+      });
 
-      if (tab === 'upcoming') {
+      if (isUpcoming || isGeneric) {
         if (isTerminal) {
-          // Booking finished or cancelled: remove from upcoming list seamlessly
-          return currentList.filter((b) => b.id !== bookingId && b.bookingId !== bookingId);
+          // Booking finished/cancelled: remove from upcoming list seamlessly
+          return currentList.filter((b) => {
+            const bId = String(b.id || b.bookingId || '');
+            const bNum = String(b.bookingNumber || '');
+            return (
+              bId !== effectiveId &&
+              bNum !== effectiveId &&
+              (!bookingNumber || bNum !== bookingNumber)
+            );
+          });
         }
 
         if (existingIndex >= 0) {
-          // Update existing upcoming entry in-place
           const updated = [...currentList];
           const item = updated[existingIndex];
+          const mergedEngineer = payload.engineer
+            ? { ...(item.engineer || {}), ...payload.engineer }
+            : item.engineer;
+          const mergedTechnician = payload.technician
+            ? { ...(item.technician || {}), ...payload.technician }
+            : item.technician;
+
+          const updatedItems = Array.isArray(item.items)
+            ? item.items.map((it: any) => ({
+                ...it,
+                technicianId: payload.technicianId || it.technicianId,
+                technician: mergedTechnician || it.technician,
+              }))
+            : item.items;
+
           updated[existingIndex] = {
             ...item,
             status: payload.status || item.status,
             technicianId: payload.technicianId || item.technicianId,
-            engineer: payload.engineer ? { ...(item.engineer || {}), ...payload.engineer } : item.engineer,
-            technician: payload.technician ? { ...(item.technician || {}), ...payload.technician } : item.technician,
+            engineer: mergedEngineer,
+            technician: mergedTechnician,
+            items: updatedItems,
             otp: payload.otp !== undefined ? payload.otp : item.otp,
             happyCode: payload.happyCode !== undefined ? payload.happyCode : item.happyCode,
-            reviewRequested: payload.reviewRequested !== undefined ? Boolean(payload.reviewRequested) : item.reviewRequested,
-            invoiceNumber: payload.invoiceNumber !== undefined ? payload.invoiceNumber : item.invoiceNumber,
-            invoiceUrl: payload.invoiceUrl !== undefined ? payload.invoiceUrl : item.invoiceUrl,
+            reviewRequested:
+              payload.reviewRequested !== undefined
+                ? Boolean(payload.reviewRequested)
+                : item.reviewRequested,
+            invoiceNumber:
+              payload.invoiceNumber !== undefined
+                ? payload.invoiceNumber
+                : item.invoiceNumber,
+            invoiceUrl:
+              payload.invoiceUrl !== undefined
+                ? payload.invoiceUrl
+                : item.invoiceUrl,
             updatedAt: payload.updatedAt || new Date().toISOString(),
           };
           return updated;
         } else {
-          // New booking created or dispatched: prepend to upcoming list so it appears instantly
-          const newItem: any = {
-            id: bookingId,
-            bookingId: payload.bookingNumber || bookingId,
-            bookingNumber: payload.bookingNumber || bookingId,
-            status: payload.status || 'PENDING',
+          // Prepend a fully valid, defensive Booking DTO so UI renders without errors
+          const newItem: Booking = {
+            id: effectiveId,
+            bookingId: effectiveId,
+            bookingNumber: bookingNumber || effectiveId,
+            status: payload.status || 'PENDING_MATCHING',
+            bookingType: (payload as any).bookingType || 'ASAP',
+            scheduledAt: payload.estimatedArrival || (payload as any).scheduledAt || null,
+            paymentMethod: (payload as any).paymentMethod || 'CASH_ON_SERVICE',
+            paymentStatus: (payload as any).paymentStatus || 'PENDING',
+            serviceAddress: (payload as any).serviceAddress || {
+              label: 'Home',
+              completeAddress: (payload as any).address || 'Service Location',
+              city: 'Ahmedabad',
+            },
+            items: Array.isArray((payload as any).items) && (payload as any).items.length > 0
+              ? (payload as any).items
+              : [
+                  {
+                    id: `${effectiveId}-item-1`,
+                    serviceId: (payload as any).serviceId || `${effectiveId}-srv`,
+                    title: (payload as any).serviceTitle || (payload as any).service || 'Home Service',
+                    category: (payload as any).category || 'General Service',
+                    quantity: 1,
+                    unitPrice: Number((payload as any).totalAmount || (payload as any).amountRaw || 499),
+                    discount: 0,
+                    lineTotal: Number((payload as any).totalAmount || (payload as any).amountRaw || 499),
+                    technicianId: payload.technicianId || null,
+                    technician: payload.technician || null,
+                  },
+                ],
+            pricing: (payload as any).pricing || {
+              subtotal: Number((payload as any).totalAmount || (payload as any).amountRaw || 499),
+              discount: 0,
+              tax: 0,
+              total: Number((payload as any).totalAmount || (payload as any).amountRaw || 499),
+            },
             technicianId: payload.technicianId || null,
-            engineer: payload.engineer || null,
-            technician: payload.technician || null,
             otp: payload.otp || null,
             happyCode: payload.happyCode || null,
-            reviewRequested: Boolean(payload.reviewRequested),
             invoiceNumber: payload.invoiceNumber || null,
             invoiceUrl: payload.invoiceUrl || null,
+            createdAt: payload.updatedAt || new Date().toISOString(),
             updatedAt: payload.updatedAt || new Date().toISOString(),
-            scheduledDate: (payload as any).scheduledDate || 'Today',
-            scheduledTime: (payload as any).scheduledTime || 'Immediate',
-            service: (payload as any).service || (payload as any).serviceTitle || 'Home Service',
-            category: (payload as any).category || 'Appliance Care',
-            amount: (payload as any).amount || '₹499',
-            amountRaw: (payload as any).amountRaw || 499,
-            image: (payload as any).image || require('@/assets/images/ac-service.webp'),
           };
           return [newItem, ...currentList];
         }
       }
 
-      if (tab === 'completed') {
+      if (isCompleted) {
         if (isTerminal) {
           if (existingIndex >= 0) {
-            // Update in-place if already present
             const updated = [...currentList];
             const item = updated[existingIndex];
             updated[existingIndex] = {
@@ -261,8 +377,7 @@ export function applyBookingRealtimeUpdate(
             };
             return updated;
           } else {
-            // Find authoritative booking snapshot from cache if possible
-            const cachedBooking = queryClient.getQueryData<any>(['booking', bookingId]);
+            const cachedBooking = queryClient.getQueryData<any>(['booking', effectiveId]);
             if (cachedBooking) {
               return [cachedBooking, ...currentList];
             }
@@ -274,5 +389,8 @@ export function applyBookingRealtimeUpdate(
     });
   });
 
-  return { success: true, bookingId };
+  // Background non-blocking debounced invalidation to prevent VirtualizedList re-render lag
+  debouncedInvalidateBookings(queryClient, effectiveId);
+
+  return { success: true, bookingId: effectiveId };
 }

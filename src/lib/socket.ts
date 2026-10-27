@@ -16,11 +16,14 @@ function getSocketAuthToken(): string | null {
   }
 }
 
-const DEFAULT_PRODUCTION_URL = 'https://mubryx-backend.onrender.com';
+const DEFAULT_PRODUCTION_URL = 'https://api.mubryx.com';
 
 const getBaseUrl = (): string => {
   if (process.env.EXPO_PUBLIC_API_URL) {
     const raw = process.env.EXPO_PUBLIC_API_URL.replace(/\/$/, '');
+    if (!__DEV__ && (raw.includes('10.') || raw.includes('localhost') || raw.includes('192.168.'))) {
+      return DEFAULT_PRODUCTION_URL;
+    }
     try {
       const url = new URL(raw);
       return url.origin;
@@ -291,10 +294,11 @@ class SocketManager {
 
   joinBooking(bookingId: string) {
     if (!bookingId) return;
+    const isNew = !this.joinedBookingRooms.has(bookingId);
     this.joinedBookingRooms.add(bookingId);
 
     const socket = this.connect();
-    if (socket && socket.connected) {
+    if (socket && socket.connected && isNew) {
       socket.emit('booking:join', { bookingId });
       console.log('[Socket] Emitted booking:join for', bookingId);
     }

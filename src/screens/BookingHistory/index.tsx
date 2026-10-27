@@ -1,3 +1,4 @@
+import type { Booking } from '@/types/booking';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   RefreshControl,
@@ -159,12 +160,20 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
 
   const completedList = useMemo<CompletedBooking[]>(() => {
     const raw = completedQuery.data || [];
-    return raw.map(mapBookingToCompleted);
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((b): b is Booking => Boolean(b && typeof b === 'object'))
+      .map(mapBookingToCompleted)
+      .filter((b): b is CompletedBooking => Boolean(b && b.id));
   }, [completedQuery.data]);
 
   const upcomingList = useMemo<UpcomingBooking[]>(() => {
     const raw = upcomingQuery.data || [];
-    return raw.map(mapBookingToUpcoming);
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((b): b is Booking => Boolean(b && typeof b === 'object'))
+      .map(mapBookingToUpcoming)
+      .filter((b): b is UpcomingBooking => Boolean(b && b.id));
   }, [upcomingQuery.data]);
 
   const filteredCompleted = useMemo(() => {

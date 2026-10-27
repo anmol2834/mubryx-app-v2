@@ -19,9 +19,9 @@ export function useBookingsQuery(tab?: 'upcoming' | 'completed') {
       return res.data;
     },
     enabled: isAuthenticated && authReady,
-    staleTime: 5 * 60 * 1000,        // 5 min cache
+    staleTime: 30 * 1000,        // 30 sec cache (responsive & ensures fresh state)
     gcTime: 30 * 60 * 1000,       // 30 min cache
-    refetchOnMount: false,
-    refetchOnWindowFocus: false,
+    refetchOnMount: true,         // Re-validate in background when navigating to screen
+    refetchOnWindowFocus: true,
   });
 }

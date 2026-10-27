@@ -52,15 +52,15 @@ function GlobalAppStateSync() {
     // When real-time socket synchronizes or app returns to foreground,
     // only refetch active dynamic queries if they have actually exceeded their staleTime
     const unsubscribeSync = socketManager.onSync(() => {
-      queryClient.invalidateQueries({ queryKey: ['cart'], stale: true, refetchType: 'active' });
-      queryClient.invalidateQueries({ queryKey: ['bookings'], stale: true, refetchType: 'active' });
+      queryClient.invalidateQueries({ queryKey: ['cart'], refetchType: 'all' });
+      queryClient.invalidateQueries({ queryKey: ['bookings'], refetchType: 'all' });
     });
 
     const sub = AppState.addEventListener('change', (nextAppState) => {
       if (nextAppState === 'active') {
         socketManager.connect();
-        queryClient.invalidateQueries({ queryKey: ['cart'], stale: true, refetchType: 'active' });
-        queryClient.invalidateQueries({ queryKey: ['bookings'], stale: true, refetchType: 'active' });
+        queryClient.invalidateQueries({ queryKey: ['cart'], refetchType: 'all' });
+        queryClient.invalidateQueries({ queryKey: ['bookings'], refetchType: 'all' });
       }
     });
 

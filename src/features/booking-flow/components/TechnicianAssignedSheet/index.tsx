@@ -74,8 +74,8 @@ function StarIcon() {
 
 // ─── OTP Card ─────────────────────────────────────────────────────────────────
 
-const OTPCard = memo(function OTPCard({ otp }: { otp: string | undefined }) {
-  const cleanOtp = otp || '3295';
+const OTPCard = memo(function OTPCard({ otp }: { otp: string | number | undefined }) {
+  const cleanOtp = String(otp || '3295');
   const digits = cleanOtp.slice(0, 4).split('');
   return (
     <View style={otp_s.card}>

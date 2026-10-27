@@ -274,7 +274,7 @@ export const LiveBookingCard = memo(function LiveBookingCard({
 
       {/* Action Buttons Row */}
       <View style={styles.cardActionsRow}>
-        {booking.engineer?.phone ? (
+        {booking.engineer?.phone && statusCfg.progressPercent !== '100%' ? (
           <Pressable
             style={styles.btnActionSecondary}
             onPress={handleCall}

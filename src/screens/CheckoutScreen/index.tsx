@@ -5,8 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import {
-  FindingTechnicianSheet,
-  TechnicianAssignedSheet,
+  BookingFlowModal,
   useBookingFlow,
 } from '@/features/booking-flow';
 import { useCartQuery } from '@/hooks/queries/useCartQuery';
@@ -421,21 +420,19 @@ export default function CheckoutScreen() {
         grandTotal={checkout.grandTotal}
       />
 
-      {/* Booking Flow Sheets */}
-      <FindingTechnicianSheet
-        visible={bookingFlow.activeSheet === 'finding'}
+      {/* Unified Rock-Solid Booking Flow Modal (Single dialog eliminates Android Release APK blank screen) */}
+      <BookingFlowModal
+        visible={bookingFlow.activeSheet !== 'none'}
+        activeSheet={bookingFlow.activeSheet === 'assigned' ? 'assigned' : 'finding'}
         matchingSteps={bookingFlow.matchingSteps}
         matchingProgress={bookingFlow.matchingProgress}
         matchingMetrics={bookingFlow.matchingMetrics}
         isCancelling={bookingFlow.isCancelling}
         hasError={bookingFlow.hasError}
         errorMessage={bookingFlow.errorMessage}
+        result={bookingFlow.bookingResult}
         onCancel={bookingFlow.cancelFlow}
         onRetry={bookingFlow.retryFlow}
-      />
-      <TechnicianAssignedSheet
-        visible={bookingFlow.activeSheet === 'assigned'}
-        result={bookingFlow.bookingResult}
         onTrack={handleTrackService}
         onBackHome={handleBackHome}
       />

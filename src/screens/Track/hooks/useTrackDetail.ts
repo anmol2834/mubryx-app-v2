@@ -97,7 +97,7 @@ export function useTrackDetail(
     return () => {
       unsubscribeBookings();
       socket.off('technician:location_updated', onLocationUpdate);
-      socketManager.leaveBooking(bookingId);
+      // Keep active booking room subscription alive across tab switches
     };
   }, [bookingId, queryClient]);
 

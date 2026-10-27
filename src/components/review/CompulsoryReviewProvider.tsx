@@ -20,11 +20,11 @@ export function CompulsoryReviewProvider({ children }: { children: React.ReactNo
     if (!token || !user?.id) return;
 
     try {
-      const res = await apiFetch<any[]>('/bookings?tab=upcoming', { method: 'GET' });
+      const res = await apiFetch<any[]>('bookings', { method: 'GET' });
       if (res.ok && Array.isArray(res.data)) {
         const bookings = res.data;
         const dismissedBookingIds = useCompulsoryReviewStore.getState().dismissedBookingIds;
-        const dismissedModalBookingIds = useCompulsoryReviewStore.getState().dismissedModalBookingIds;
+        const sessionDismissed = useCompulsoryReviewStore.getState().sessionDismissedBookingIds;
         const currentRevealed = useCompulsoryReviewStore.getState().revealedHappyCode;
         const currentPending = useCompulsoryReviewStore.getState().pendingBooking;
 
@@ -36,30 +36,31 @@ export function CompulsoryReviewProvider({ children }: { children: React.ReactNo
               b.status === 'COMPLETED') &&
             !b.review &&
             !b.isReviewed &&
-            !dismissedBookingIds.includes(b.id)
+            !dismissedBookingIds.includes(b.id) &&
+            !dismissedBookingIds.includes(b.bookingId)
         );
 
         if (pendingBooking) {
+          const bookingId = pendingBooking.id || pendingBooking.bookingId;
           // If the user already has this booking open and happy code is revealed, don't reset
-          if (currentPending?.bookingId === pendingBooking.id && currentRevealed) {
+          if (currentPending?.bookingId === bookingId && currentRevealed) {
             return;
           }
 
-          const isUserDismissed = dismissedModalBookingIds.includes(pendingBooking.id);
-
+          const isSessionDismissed = sessionDismissed.includes(bookingId);
           const techName = pendingBooking.technician?.fullName || pendingBooking.technician?.user?.name || 'Your Technician';
           const serviceTitle = pendingBooking.items?.[0]?.serviceTitleSnapshot || 'Service Request';
 
-          // If user previously dismissed, preserve pending state for Track screen banner without forcing modal open
           await setPendingReview(
             {
-              bookingId: pendingBooking.id,
+              bookingId,
               bookingNumber: pendingBooking.bookingNumber,
               serviceTitle,
               technicianName: techName,
               technicianPhoto: pendingBooking.technician?.profilePhoto || null,
             },
-            !isUserDismissed,
+            !isSessionDismissed,
+            false,
           );
         }
       }
@@ -79,12 +80,12 @@ export function CompulsoryReviewProvider({ children }: { children: React.ReactNo
       checkPendingReviewFromApi();
     }
 
-    // High-frequency reconciliation poll (every 4s) to ensure zero missed reviews if socket briefly drops
+    // Gentle fallback reconciliation poll (every 60s) to ensure zero missed reviews if socket briefly drops
     const interval = setInterval(() => {
       if (token && user?.id && appStateRef.current === 'active') {
         checkPendingReviewFromApi();
       }
-    }, 4000);
+    }, 60000);
 
     const subscription = AppState.addEventListener('change', (nextAppState) => {
       if (appStateRef.current.match(/inactive|background/) && nextAppState === 'active') {
@@ -115,8 +116,8 @@ export function CompulsoryReviewProvider({ children }: { children: React.ReactNo
       const payload = envelope?.data || envelope;
       const key = `review_requested_${payload?.bookingId}`;
       const now = Date.now();
-      if (lastEventTsRef.current[key] && now - lastEventTsRef.current[key] < 2000) {
-        return; // Ignore duplicate socket event delivered within 2 seconds
+      if (lastEventTsRef.current[key] && now - lastEventTsRef.current[key] < 1500) {
+        return; // Ignore duplicate network packets delivered within 1.5s
       }
       lastEventTsRef.current[key] = now;
 
@@ -126,6 +127,7 @@ export function CompulsoryReviewProvider({ children }: { children: React.ReactNo
         const techName = payload.technician?.fullName || payload.engineer?.name || 'Your Technician';
         const serviceTitle = payload.serviceTitle || 'Service Request';
 
+        // ALWAYS FORCE OPEN the modal when technician requests review or clicks Resend!
         setPendingReview(
           {
             bookingId: payload.bookingId,
@@ -136,6 +138,7 @@ export function CompulsoryReviewProvider({ children }: { children: React.ReactNo
               payload.technician?.profilePhoto || payload.engineer?.photo || null,
           },
           true,
+          true, // forceOpen = true! Clears any previous session cut and forces modal open!
         );
       }
     };

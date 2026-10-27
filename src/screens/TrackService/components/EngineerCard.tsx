@@ -33,14 +33,16 @@ function StarIcon() {
 
 interface Props {
   engineer: Engineer;
-  onCall: () => void;
-  onChat: () => void;
+  onCall?: () => void;
+  onChat?: () => void;
+  hideContactActions?: boolean;
 }
 
 export const EngineerCard = memo(function EngineerCard({
   engineer,
   onCall,
   onChat,
+  hideContactActions,
 }: Props) {
   const photoUri = engineer.photo || (engineer as any).profilePhoto;
 
@@ -80,22 +82,26 @@ export const EngineerCard = memo(function EngineerCard({
         </View>
 
         {/* Action icons: Call & WhatsApp */}
-        <View style={styles.proActionsRow}>
-          <Pressable
-            style={styles.proActionBtn}
-            onPress={onCall}
-            accessibilityRole="button"
-            accessibilityLabel="Call service technician">
-            <PhoneIcon />
-          </Pressable>
-          <Pressable
-            style={[styles.proActionBtn, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}
-            onPress={onChat}
-            accessibilityRole="button"
-            accessibilityLabel="Chat with service technician on WhatsApp">
-            <ChatIcon />
-          </Pressable>
-        </View>
+        {!hideContactActions && Boolean(engineer.phone) && onCall && (
+          <View style={styles.proActionsRow}>
+            <Pressable
+              style={styles.proActionBtn}
+              onPress={onCall}
+              accessibilityRole="button"
+              accessibilityLabel="Call service technician">
+              <PhoneIcon />
+            </Pressable>
+            {onChat && (
+              <Pressable
+                style={[styles.proActionBtn, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}
+                onPress={onChat}
+                accessibilityRole="button"
+                accessibilityLabel="Chat with service technician on WhatsApp">
+                <ChatIcon />
+              </Pressable>
+            )}
+          </View>
+        )}
       </View>
     </View>
   );

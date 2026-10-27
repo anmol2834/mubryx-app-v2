@@ -134,17 +134,28 @@ export const TrackDetails = memo(function TrackDetails({
   }, []);
 
   const handleInvoice = useCallback(() => {
-    if (booking?.invoiceUrl) {
-      Linking.openURL(booking.invoiceUrl).catch(() =>
-        Alert.alert('Error', 'Could not open invoice URL')
-      );
-    } else {
+    const invoiceUrl = booking?.invoiceUrl;
+    const downloadFallback = (booking?.id || bookingId) ? `/api/v1/bookings/${booking?.id || bookingId}/invoice` : null;
+    const targetUrl = invoiceUrl || downloadFallback;
+
+    if (!targetUrl) {
       Alert.alert(
         'Invoice Pending',
         'Your tax invoice is being processed and will be available shortly.'
       );
+      return;
     }
-  }, [booking?.invoiceUrl]);
+
+    const rawApi = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
+    const serverOrigin = rawApi.replace(/\/api\/v1\/?$/, '').replace(/\/v1\/?$/, '').replace(/\/$/, '');
+    const fullUrl = targetUrl.startsWith('http')
+      ? targetUrl
+      : `${serverOrigin}${targetUrl.startsWith('/') ? '' : '/'}${targetUrl}`;
+
+    Linking.openURL(fullUrl).catch(() =>
+      Alert.alert('Error', 'Could not open invoice URL')
+    );
+  }, [booking?.invoiceUrl, booking?.id, bookingId]);
 
   const handleBookAgain = useCallback(
     () => Alert.alert('Book Again', 'Redirecting to booking service...'),
@@ -197,7 +208,12 @@ export const TrackDetails = memo(function TrackDetails({
           <TrackTimeline stages={booking.stages} onLiveLocation={handleLiveLocation} />
 
           {showEngineer && booking.engineer && (
-            <EngineerCard engineer={booking.engineer} onCall={handleCall} onChat={handleChat} />
+            <EngineerCard
+              engineer={booking.engineer}
+              onCall={handleCall}
+              onChat={handleChat}
+              hideContactActions={booking.currentStage === 'completed'}
+            />
           )}
 
           <ServiceDetailsCard booking={booking} />

@@ -2,13 +2,23 @@ import { Platform } from 'react-native';
 import { ApiError } from '@/utils/errors';
 import { Storage } from '@/services/storage';
 
-const DEFAULT_API_URL = Platform.OS === 'android' ? 'http://10.0.2.2:3000/api/v1' : 'http://localhost:3000/api/v1';
-const DEFAULT_TIMEOUT_MS = 15000; // 15 seconds default API timeout
+const PRODUCTION_API_URL = 'https://api.mubryx.com/api/v1';
+const DEFAULT_DEV_API_URL = Platform.OS === 'android' ? 'http://10.0.2.2:3000/api/v1' : 'http://localhost:3000/api/v1';
+const DEFAULT_TIMEOUT_MS = 15000;
 
-const RAW_API_URL = process.env.EXPO_PUBLIC_API_URL || DEFAULT_API_URL;
-export const API_BASE_URL = RAW_API_URL.endsWith('/v1')
-  ? RAW_API_URL
-  : `${RAW_API_URL.replace(/\/$/, '')}/v1`;
+const resolveApiBaseUrl = (): string => {
+  const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+  if (envUrl) {
+    // In release/production builds, guarantee we never connect to a local/stale IP
+    if (!__DEV__ && (envUrl.includes('10.') || envUrl.includes('localhost') || envUrl.includes('192.168.'))) {
+      return PRODUCTION_API_URL;
+    }
+    return envUrl.endsWith('/v1') ? envUrl : `${envUrl.replace(/\/$/, '')}/v1`;
+  }
+  return __DEV__ ? DEFAULT_DEV_API_URL : PRODUCTION_API_URL;
+};
+
+export const API_BASE_URL = resolveApiBaseUrl();
 
 export interface ApiResponse<T = any> {
   ok: boolean;

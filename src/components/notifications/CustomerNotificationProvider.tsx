@@ -1,3 +1,4 @@
+import { useBookingsQuery } from '@/hooks/queries/useBookingsQuery';
 import React, { useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -12,6 +13,19 @@ export function CustomerNotificationProvider({ children }: { children: React.Rea
   const router = useRouter();
   const queryClient = useQueryClient();
   const tokens = useAuthStore((state) => state.tokens);
+  const upcomingQuery = useBookingsQuery('upcoming');
+
+  // Auto-join active upcoming booking rooms so real-time events & location updates arrive anywhere
+  useEffect(() => {
+    if (upcomingQuery.data && Array.isArray(upcomingQuery.data)) {
+      upcomingQuery.data.forEach((b) => {
+        const id = b.id || b.bookingId;
+        if (id && !['COMPLETED', 'CANCELLED', 'FAILED', 'SERVICE_COMPLETED'].includes(b.status)) {
+          socketManager.joinBooking(id);
+        }
+      });
+    }
+  }, [upcomingQuery.data]);
   const user = useAuthStore((state) => state.user);
 
   const lastNotificationResponse = useSafeLastNotificationResponse();

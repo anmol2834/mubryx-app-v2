@@ -3,7 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 
 const STORE_KEY = 'mubryx_pending_review_state';
 const DISMISSED_KEY = 'mubryx_dismissed_reviews';
-const USER_DISMISSED_MODAL_KEY = 'mubryx_user_dismissed_modal_ids';
+const LEGACY_USER_DISMISSED_MODAL_KEY = 'mubryx_user_dismissed_modal_ids';
 
 export interface PendingReviewBooking {
   bookingId: string;
@@ -18,8 +18,13 @@ interface CompulsoryReviewState {
   isModalVisible: boolean;
   revealedHappyCode: string | null;
   dismissedBookingIds: string[];
+  sessionDismissedBookingIds: string[];
   dismissedModalBookingIds: string[];
-  setPendingReview: (booking: PendingReviewBooking, autoOpen?: boolean) => Promise<void>;
+  setPendingReview: (
+    booking: PendingReviewBooking,
+    autoOpen?: boolean,
+    forceOpen?: boolean
+  ) => Promise<void>;
   setHappyCodeRevealed: (happyCode: string) => Promise<void>;
   dismissModal: () => Promise<void>;
   openModal: (booking?: PendingReviewBooking) => void;
@@ -32,9 +37,16 @@ export const useCompulsoryReviewStore = create<CompulsoryReviewState>((set, get)
   isModalVisible: false,
   revealedHappyCode: null,
   dismissedBookingIds: [],
-  dismissedModalBookingIds: [],
+  sessionDismissedBookingIds: [],
+  get dismissedModalBookingIds() {
+    return this.sessionDismissedBookingIds;
+  },
 
-  setPendingReview: async (booking: PendingReviewBooking, autoOpen = true) => {
+  setPendingReview: async (
+    booking: PendingReviewBooking,
+    autoOpen = true,
+    forceOpen = false
+  ) => {
     const current = get();
 
     // If user already completed review and dismissed for this booking, don't reopen
@@ -51,13 +63,21 @@ export const useCompulsoryReviewStore = create<CompulsoryReviewState>((set, get)
       return;
     }
 
-    // Check if user manually dismissed the modal for this booking
-    const isUserDismissed = current.dismissedModalBookingIds.includes(booking.bookingId);
-    const shouldOpenModal = autoOpen && !isUserDismissed;
+    // When forceOpen is true (e.g. technician clicks Resend Review Notification or new socket event):
+    // Clear session dismissal for this booking so the modal ALWAYS pops up immediately!
+    let updatedSessionDismissed = current.sessionDismissedBookingIds;
+    if (forceOpen) {
+      updatedSessionDismissed = updatedSessionDismissed.filter((id) => id !== booking.bookingId);
+    }
+
+    const isSessionDismissed = updatedSessionDismissed.includes(booking.bookingId);
+    const shouldOpenModal = forceOpen || (autoOpen && !isSessionDismissed);
 
     set({
       pendingBooking: booking,
       isModalVisible: shouldOpenModal,
+      sessionDismissedBookingIds: updatedSessionDismissed,
+      dismissedModalBookingIds: updatedSessionDismissed,
       revealedHappyCode: null,
     });
 
@@ -76,45 +96,36 @@ export const useCompulsoryReviewStore = create<CompulsoryReviewState>((set, get)
     const targetBooking = booking || current.pendingBooking;
     if (!targetBooking) return;
 
-    // Remove from dismissed modal IDs since user explicitly opened it
-    const updatedUserDismissed = current.dismissedModalBookingIds.filter(
+    // Remove from session-dismissed IDs since user explicitly opened it
+    const updated = current.sessionDismissedBookingIds.filter(
       (id) => id !== targetBooking.bookingId,
     );
 
     set({
       pendingBooking: targetBooking,
       isModalVisible: true,
-      dismissedModalBookingIds: updatedUserDismissed,
+      sessionDismissedBookingIds: updated,
+      dismissedModalBookingIds: updated,
     });
-
-    SecureStore.setItemAsync(
-      USER_DISMISSED_MODAL_KEY,
-      JSON.stringify(updatedUserDismissed),
-    ).catch(() => {});
   },
 
   dismissModal: async () => {
     const current = get();
     const bookingId = current.pendingBooking?.bookingId;
-    const updatedUserDismissed = bookingId
-      ? Array.from(new Set([...current.dismissedModalBookingIds, bookingId]))
-      : current.dismissedModalBookingIds;
+    const updated = bookingId
+      ? Array.from(new Set([...current.sessionDismissedBookingIds, bookingId]))
+      : current.sessionDismissedBookingIds;
 
-    // Close modal, but KEEP pendingBooking so customer track screen can show persistent review banner
-    // STRICT RULE: Happy Code is NEVER revealed on dismiss!
+    // Close modal for current session, but KEEP pendingBooking so customer track screen shows persistent banner.
+    // Happy Code is NEVER revealed on dismiss!
     set({
       isModalVisible: false,
-      dismissedModalBookingIds: updatedUserDismissed,
+      sessionDismissedBookingIds: updated,
+      dismissedModalBookingIds: updated,
     });
 
-    try {
-      await SecureStore.setItemAsync(
-        USER_DISMISSED_MODAL_KEY,
-        JSON.stringify(updatedUserDismissed),
-      );
-    } catch (e) {
-      console.warn('[CompulsoryReviewStore] Failed to persist dismissed modal state', e);
-    }
+    // Delete any legacy persistent dismissal key so future cold boots/restarts always present the modal
+    SecureStore.deleteItemAsync(LEGACY_USER_DISMISSED_MODAL_KEY).catch(() => {});
   },
 
   setHappyCodeRevealed: async (happyCode: string) => {
@@ -143,11 +154,14 @@ export const useCompulsoryReviewStore = create<CompulsoryReviewState>((set, get)
       pendingBooking: null,
       isModalVisible: false,
       dismissedBookingIds: updatedDismissed,
+      sessionDismissedBookingIds: [],
+      dismissedModalBookingIds: [],
     });
 
     try {
       await SecureStore.deleteItemAsync(STORE_KEY);
       await SecureStore.setItemAsync(DISMISSED_KEY, JSON.stringify(updatedDismissed));
+      await SecureStore.deleteItemAsync(LEGACY_USER_DISMISSED_MODAL_KEY);
     } catch (e) {
       console.warn('[CompulsoryReviewStore] Failed to clear SecureStore', e);
     }
@@ -155,9 +169,11 @@ export const useCompulsoryReviewStore = create<CompulsoryReviewState>((set, get)
 
   hydrateStore: async () => {
     try {
-      const [storedDismissed, storedUserDismissed, stored] = await Promise.all([
+      // Purge any legacy persistent modal dismissals so cold starts always show pending reviews
+      SecureStore.deleteItemAsync(LEGACY_USER_DISMISSED_MODAL_KEY).catch(() => {});
+
+      const [storedDismissed, stored] = await Promise.all([
         SecureStore.getItemAsync(DISMISSED_KEY),
-        SecureStore.getItemAsync(USER_DISMISSED_MODAL_KEY),
         SecureStore.getItemAsync(STORE_KEY),
       ]);
 
@@ -170,27 +186,19 @@ export const useCompulsoryReviewStore = create<CompulsoryReviewState>((set, get)
         }
       }
 
-      let userDismissed: string[] = [];
-      if (storedUserDismissed) {
-        try {
-          userDismissed = JSON.parse(storedUserDismissed);
-        } catch {
-          userDismissed = [];
-        }
-      }
-
       if (stored) {
         const parsed = JSON.parse(stored);
         if (parsed?.booking?.bookingId) {
           const bId = parsed.booking.bookingId;
           if (!dismissed.includes(bId)) {
-            const isDismissed = userDismissed.includes(bId);
+            // Fresh launch / app restart: ALWAYS open modal if review is pending!
             set({
               pendingBooking: parsed.booking,
               revealedHappyCode: parsed.revealedHappyCode || null,
-              isModalVisible: !isDismissed,
+              isModalVisible: true, // Always show modal on fresh app launch / restart until reviewed or cut
               dismissedBookingIds: dismissed,
-              dismissedModalBookingIds: userDismissed,
+              sessionDismissedBookingIds: [],
+              dismissedModalBookingIds: [],
             });
             return;
           }
@@ -199,7 +207,8 @@ export const useCompulsoryReviewStore = create<CompulsoryReviewState>((set, get)
 
       set({
         dismissedBookingIds: dismissed,
-        dismissedModalBookingIds: userDismissed,
+        sessionDismissedBookingIds: [],
+        dismissedModalBookingIds: [],
       });
     } catch (e) {
       console.warn('[CompulsoryReviewStore] Failed to hydrate state', e);

@@ -231,6 +231,7 @@ export function useBookingFlow(): UseBookingFlowReturn {
     };
 
     socket.on('booking:assigned', onAssigned);
+    socket.on('booking:accepted', onAssigned);
     socket.on('booking:status_changed', onAssigned);
 
     return () => {
@@ -238,10 +239,9 @@ export function useBookingFlow(): UseBookingFlowReturn {
         clearTimeout(debounceTimerRef.current);
       }
       socket.off('booking:assigned', onAssigned);
+      socket.off('booking:accepted', onAssigned);
       socket.off('booking:status_changed', onAssigned);
-      if (targetBookingId) {
-        socketManager.leaveBooking(targetBookingId);
-      }
+      // Keep active booking room subscription alive across modal dismiss
     };
   }, [bookingResult?.bookingId]);
 

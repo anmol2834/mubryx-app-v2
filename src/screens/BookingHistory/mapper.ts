@@ -57,79 +57,153 @@ function formatTime(isoString: string | null | undefined): string {
 import { formatPrice } from '@/utils/number';
 
 export function mapBookingToCompleted(b: Booking): CompletedBooking {
-  const primaryItem = b.items[0];
-  const serviceTitle =
-    b.items.length > 1
-      ? `${primaryItem?.title ?? 'Service'} +${b.items.length - 1} more`
-      : primaryItem?.title ?? 'Home Service';
+  if (!b) {
+    return {
+      id: '',
+      serviceId: '',
+      bookingId: '',
+      service: 'Home Service',
+      category: 'General Service',
+      date: 'Recently',
+      location: 'Service Address',
+      technician: 'Assigned Engineer',
+      amount: '₹0',
+      amountRaw: 0,
+      image: DEFAULT_SERVICE_IMAGE,
+      timestamp: Math.floor(Date.now() / 1000),
+      invoiceNumber: null,
+      invoiceUrl: null,
+      items: [],
+    };
+  }
 
-  const categoryName = primaryItem?.category ?? 'General Service';
+  const items = Array.isArray(b.items) ? b.items : [];
+  const primaryItem = items[0] || null;
+  const serviceTitle =
+    items.length > 1
+      ? `${primaryItem?.title ?? 'Service'} +${items.length - 1} more`
+      : (primaryItem?.title ?? (b as any).service ?? (b as any).serviceTitle ?? 'Home Service');
+
+  const categoryName = primaryItem?.category ?? (b as any).category ?? 'General Service';
   const assetSource = getCategoryAssetSource(categoryName) ?? DEFAULT_SERVICE_IMAGE;
 
+  const addressStr =
+    b.serviceAddress?.completeAddress ||
+    (b as any).address ||
+    (b as any).location ||
+    'Service Address';
+
+  const rawAmount =
+    b.pricing?.total ??
+    (b as any).amountRaw ??
+    (b as any).totalAmount ??
+    (b as any).amount ??
+    0;
+
+  const safeCreatedAt = b.createdAt || (b as any).updatedAt || new Date().toISOString();
+
   return {
-    id: b.bookingId,
-    serviceId: primaryItem?.serviceId || primaryItem?.id || b.bookingId,
-    bookingId: b.bookingNumber,
+    id: b.bookingId || (b as any).id || '',
+    serviceId: primaryItem?.serviceId || primaryItem?.id || b.bookingId || (b as any).id || '',
+    bookingId: b.bookingNumber || b.bookingId || (b as any).id || '',
     service: serviceTitle,
     category: categoryName,
-    date: formatDate(b.createdAt),
-    location: b.serviceAddress.completeAddress,
+    date: formatDate(safeCreatedAt),
+    location: addressStr,
     technician: 'Assigned Engineer',
-    amount: `₹${formatPrice(b.pricing.total)}`,
-    amountRaw: Math.round((b.pricing.total || 0) * 100) / 100,
+    amount: `₹${formatPrice(rawAmount)}`,
+    amountRaw: Math.round(Number(rawAmount) * 100) / 100,
     image: assetSource,
-    timestamp: Math.floor(new Date(b.createdAt).getTime() / 1000),
+    timestamp: Math.floor(new Date(safeCreatedAt).getTime() / 1000),
     invoiceNumber: b.invoiceNumber ?? null,
     invoiceUrl: b.invoiceUrl ?? null,
-    items: b.items || [],
+    items,
   };
 }
 
 export function mapBookingToUpcoming(b: Booking): UpcomingBooking {
-  const primaryItem = b.items[0];
-  const serviceTitle =
-    b.items.length > 1
-      ? `${primaryItem?.title ?? 'Service'} +${b.items.length - 1} more`
-      : primaryItem?.title ?? 'Home Service';
+  if (!b) {
+    return {
+      id: '',
+      bookingId: '',
+      service: 'Home Service',
+      category: 'General Service',
+      scheduledDate: 'Today',
+      scheduledTime: 'As soon as possible',
+      address: 'Service Address',
+      technician: null,
+      amount: '₹0',
+      amountRaw: 0,
+      status: 'Pending',
+      image: DEFAULT_SERVICE_IMAGE,
+      timestamp: Math.floor(Date.now() / 1000),
+      invoiceNumber: null,
+      invoiceUrl: null,
+      items: [],
+    };
+  }
 
-  const categoryName = primaryItem?.category ?? 'General Service';
+  const items = Array.isArray(b.items) ? b.items : [];
+  const primaryItem = items[0] || null;
+  const serviceTitle =
+    items.length > 1
+      ? `${primaryItem?.title ?? 'Service'} +${items.length - 1} more`
+      : (primaryItem?.title ?? (b as any).service ?? (b as any).serviceTitle ?? 'Home Service');
+
+  const categoryName = primaryItem?.category ?? (b as any).category ?? 'General Service';
   const assetSource = getCategoryAssetSource(categoryName) ?? DEFAULT_SERVICE_IMAGE;
+
+  const safeCreatedAt = b.createdAt || (b as any).updatedAt || new Date().toISOString();
 
   const scheduledDateStr = b.scheduledAt
     ? formatDate(b.scheduledAt)
-    : `Today, ${formatDate(b.createdAt)}`;
+    : (b as any).scheduledDate || `Today, ${formatDate(safeCreatedAt)}`;
 
   const scheduledTimeStr = b.scheduledAt
     ? formatTime(b.scheduledAt)
-    : 'As soon as possible';
+    : (b as any).scheduledTime || 'As soon as possible';
 
   const hasTechnicianAssigned = Boolean(
     b.technicianId ||
     (b as any).technician ||
-    (Array.isArray(b.items) && b.items.some((i: any) => i.technicianId || i.technician))
+    (b as any).engineer ||
+    (items.some((i: any) => i?.technicianId || i?.technician))
   );
 
-  let mappedStatus = mapApiStatusToUiStatus(b.status);
+  let mappedStatus = mapApiStatusToUiStatus(b.status || 'PENDING_MATCHING');
   if (hasTechnicianAssigned && mappedStatus === 'Pending') {
     mappedStatus = 'Assigned';
   }
 
+  const addressStr =
+    b.serviceAddress?.completeAddress ||
+    (b as any).address ||
+    (b as any).location ||
+    'Service Address';
+
+  const rawAmount =
+    b.pricing?.total ??
+    (b as any).amountRaw ??
+    (b as any).totalAmount ??
+    (b as any).amount ??
+    0;
+
   return {
-    id: b.bookingId,
-    bookingId: b.bookingNumber,
+    id: b.bookingId || (b as any).id || '',
+    bookingId: b.bookingNumber || b.bookingId || (b as any).id || '',
     service: serviceTitle,
     category: categoryName,
     scheduledDate: scheduledDateStr,
     scheduledTime: scheduledTimeStr,
-    address: b.serviceAddress.completeAddress,
+    address: addressStr,
     technician: hasTechnicianAssigned ? 'Assigned Engineer' : null,
-    amount: `₹${formatPrice(b.pricing.total)}`,
-    amountRaw: Math.round((b.pricing.total || 0) * 100) / 100,
+    amount: `₹${formatPrice(rawAmount)}`,
+    amountRaw: Math.round(Number(rawAmount) * 100) / 100,
     status: mappedStatus,
     image: assetSource,
-    timestamp: Math.floor(new Date(b.createdAt).getTime() / 1000),
+    timestamp: Math.floor(new Date(safeCreatedAt).getTime() / 1000),
     invoiceNumber: b.invoiceNumber ?? null,
     invoiceUrl: b.invoiceUrl ?? null,
-    items: b.items || [],
+    items,
   };
 }

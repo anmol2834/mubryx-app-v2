@@ -247,13 +247,24 @@ export const BookingDetailModal = forwardRef<BookingDetailModalRef, BookingDetai
     }, [booking]);
 
     const handleInvoice = useCallback(() => {
-      if (booking?.invoiceUrl) {
-        Linking.openURL(booking.invoiceUrl).catch(() =>
-          Alert.alert('Error', 'Could not open invoice link')
-        );
-      } else {
-        Alert.alert('Tax Invoice', 'Your invoice is generated and will be sent to your registered email.');
+      const invoiceUrl = booking?.invoiceUrl;
+      const downloadFallback = booking?.id ? `/api/v1/bookings/${booking.id}/invoice` : null;
+      const targetUrl = invoiceUrl || downloadFallback;
+
+      if (!targetUrl) {
+        Alert.alert('Tax Invoice', 'Your invoice is being processed and will be available shortly.');
+        return;
       }
+
+      const rawApi = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
+      const serverOrigin = rawApi.replace(/\/api\/v1\/?$/, '').replace(/\/v1\/?$/, '').replace(/\/$/, '');
+      const fullUrl = targetUrl.startsWith('http')
+        ? targetUrl
+        : `${serverOrigin}${targetUrl.startsWith('/') ? '' : '/'}${targetUrl}`;
+
+      Linking.openURL(fullUrl).catch(() =>
+        Alert.alert('Error', 'Could not open invoice link')
+      );
     }, [booking]);
 
     if (!isOpen || !booking) return null;
@@ -423,12 +434,14 @@ export const BookingDetailModal = forwardRef<BookingDetailModalRef, BookingDetai
                         </View>
                       </View>
                     </View>
-                    <Pressable
-                      style={[styles.btnActionSecondary, { flexDirection: 'row', gap: 4 }]}
-                      onPress={handleCallTech}>
-                      <PhoneIcon />
-                      <Text style={styles.btnActionSecondaryText}>Call</Text>
-                    </Pressable>
+                    {!isCompleted && !isCancelled && Boolean(booking.technicianPhone) && (
+                      <Pressable
+                        style={[styles.btnActionSecondary, { flexDirection: 'row', gap: 4 }]}
+                        onPress={handleCallTech}>
+                        <PhoneIcon />
+                        <Text style={styles.btnActionSecondaryText}>Call</Text>
+                      </Pressable>
+                    )}
                   </View>
                 </View>
               )}
