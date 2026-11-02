@@ -353,7 +353,6 @@ export const OtpScreen = memo(function OtpScreen() {
   const insets = useSafeAreaInsets();
   
   const pendingPhone = useAuthStore((s) => s.pendingPhone);
-  const devOtp = useAuthStore((s) => s.devOtp);
   const verifyOtp = useAuthStore((s) => s.verifyOtp);
   const sendOtp = useAuthStore((s) => s.sendOtp);
   const completeRegistration = useAuthStore((s) => s.completeRegistration);
@@ -373,7 +372,7 @@ export const OtpScreen = memo(function OtpScreen() {
 
   const inputRefs = useRef<(TextInput | null)[]>([]);
 
-  // Auto-focus first box
+  // Auto-focus first box on screen mount
   useEffect(() => {
     const t = setTimeout(() => inputRefs.current[0]?.focus(), 300);
     return () => clearTimeout(t);
@@ -486,6 +485,7 @@ export const OtpScreen = memo(function OtpScreen() {
                 <Text style={s.secureText}>Secure Login</Text>
               </View>
             </View>
+
 
             {/* OTP boxes */}
             <View style={s.otpContainer}>
@@ -674,13 +674,6 @@ const s = StyleSheet.create({
   timerCount:  { ...Typography.smallMedium, color: INK, fontWeight: '700' },
   resendLink:  { ...Typography.bodyMedium, color: INK, fontWeight: '700' },
 
-  devOtpBanner: {
-    backgroundColor: '#FEF3C7', borderRadius: Radius.sm,
-    paddingVertical: 8, paddingHorizontal: 12, marginBottom: 16,
-    alignItems: 'center', borderWidth: 1, borderColor: '#FCD34D',
-  },
-  devOtpText: { fontSize: 13, color: '#92400E', fontWeight: '600' },
-  devOtpCode: { fontSize: 14, color: '#78350F', fontWeight: '800', letterSpacing: 2 },
 
   // Trust footer
   footer: { backgroundColor: INK, paddingHorizontal: Spacing.screen, paddingTop: Spacing.base, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

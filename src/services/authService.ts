@@ -24,7 +24,6 @@ export interface AuthResponse extends AuthTokens {
 export interface SendOtpResponse {
   message: string;
   phone: string;
-  devOtp?: string;
   expiresIn?: number;
   resendAvailableIn?: number;
 }

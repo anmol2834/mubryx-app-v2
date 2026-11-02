@@ -92,7 +92,7 @@ export const LoginScreen = memo(function LoginScreen() {
 
   const sendOtp = useAuthStore((s) => s.sendOtp);
   const pendingPhone = useAuthStore((s) => s.pendingPhone);
-  const otpExpiresAt = useAuthStore((s) => s.otpExpiresAt);
+  const otpResendAvailableAt = useAuthStore((s) => s.otpResendAvailableAt);
 
   // Social login not yet implemented in the backend — stubs for now
   const googleLogin = async () => { console.warn('Google login not yet implemented'); };
@@ -106,7 +106,9 @@ export const LoginScreen = memo(function LoginScreen() {
   const isValid = isValidIndianNumber(phone);
 
   const handlePhoneChange = useCallback((text: string) => {
-    setPhone(text.replace(/\D/g, '').slice(0, 10));
+    const raw = text.replace(/\D/g, '');
+    const clean = raw.length > 10 ? raw.slice(-10) : raw;
+    setPhone(clean);
     setError('');
   }, []);
 
@@ -114,9 +116,8 @@ export const LoginScreen = memo(function LoginScreen() {
     if (!isValid) { setError('Enter a valid 10-digit mobile number.'); return; }
     setError('');
 
-    // **Session Reuse Logic**
-    // If user enters same phone and OTP is still valid, don't spam backend!
-    if (pendingPhone === phone && otpExpiresAt && otpExpiresAt > Date.now()) {
+    // Only redirect without sending if within the 30-second cooldown period
+    if (pendingPhone === phone && otpResendAvailableAt && otpResendAvailableAt > Date.now()) {
       router.push('/otp' as any);
       return;
     }
@@ -126,7 +127,7 @@ export const LoginScreen = memo(function LoginScreen() {
     setLoading(false);
     if (!result.ok) { setError(result.error ?? 'Something went wrong.'); return; }
     router.push('/otp' as any);
-  }, [phone, isValid, sendOtp, router, pendingPhone, otpExpiresAt]);
+  }, [phone, isValid, sendOtp, router, pendingPhone, otpResendAvailableAt]);
 
   const handleGoogleLogin = useCallback(async () => {
     setError('Google Sign-In coming soon.');

@@ -28,7 +28,6 @@ interface AuthState {
   
   // Ephemeral OTP Session State
   pendingPhone: string;
-  devOtp: string | null;
   otpExpiresAt: number | null;
   otpResendAvailableAt: number | null;
 
@@ -41,7 +40,7 @@ interface AuthState {
   saveSession: (bUser: BackendUser, tokenData: AuthTokens) => Promise<void>;
   logout: () => Promise<void>;
   
-  sendOtp: (phone: string) => Promise<{ ok: boolean; devOtp?: string; error?: string }>;
+  sendOtp: (phone: string) => Promise<{ ok: boolean; error?: string }>;
   verifyOtp: (otp: string, fullName?: string) => Promise<{ ok: boolean; isNewUser?: boolean; error?: string }>;
   completeRegistration: (name: string) => Promise<{ ok: boolean; error?: string }>;
 }
@@ -106,7 +105,6 @@ export const useAuthStore = create<AuthState>((set, get) => {
     isLoading: true,
     
     pendingPhone: '',
-    devOtp: null,
     otpExpiresAt: null,
     otpResendAvailableAt: null,
     needsNameCompletion: false,
@@ -207,7 +205,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       ]);
       
       await useGuestCartStore.getState().clear();
-      set({ user: null, tokens: null, pendingPhone: '', devOtp: null, otpExpiresAt: null, otpResendAvailableAt: null, needsNameCompletion: false });
+      set({ user: null, tokens: null, pendingPhone: '', otpExpiresAt: null, otpResendAvailableAt: null, needsNameCompletion: false });
     },
 
     sendOtp: async (phone: string) => {
@@ -228,12 +226,11 @@ export const useAuthStore = create<AuthState>((set, get) => {
       
       set({
         pendingPhone: cleanPhone,
-        devOtp: payload?.devOtp || null,
         otpExpiresAt: Date.now() + expiresIn * 1000,
         otpResendAvailableAt: Date.now() + resendIn * 1000,
       });
       
-      return { ok: true, devOtp: payload?.devOtp };
+      return { ok: true };
     },
 
     verifyOtp: async (otp: string, fullName?: string) => {
@@ -271,8 +268,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
       // to home BEFORE the NameToaster modal can open.
       set({
         pendingPhone: '',
-        devOtp: null,
-        otpExpiresAt: null,
+                otpExpiresAt: null,
         otpResendAvailableAt: null,
         needsNameCompletion: isNew,
       });
