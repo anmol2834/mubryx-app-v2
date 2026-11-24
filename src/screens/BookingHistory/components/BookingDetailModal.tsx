@@ -248,8 +248,8 @@ export const BookingDetailModal = forwardRef<BookingDetailModalRef, BookingDetai
 
     const handleInvoice = useCallback(() => {
       const invoiceUrl = booking?.invoiceUrl;
-      const downloadFallback = booking?.id ? `/api/v1/bookings/${booking.id}/invoice` : null;
-      const targetUrl = invoiceUrl || downloadFallback;
+      // Invoice links are signed by the server; an unsigned fallback would be rejected.
+      const targetUrl = invoiceUrl;
 
       if (!targetUrl) {
         Alert.alert('Tax Invoice', 'Your invoice is being processed and will be available shortly.');

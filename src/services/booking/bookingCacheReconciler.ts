@@ -1,22 +1,29 @@
+// Debounced authoritative revalidation after in-place socket patches. Tracks
+// every touched booking so a burst across several bookings refetches all of them.
 let debounceReconcileTimer: any = null;
+const pendingBookingIds = new Set<string>();
 
 function debouncedInvalidateBookings(queryClient: any, effectiveId?: string) {
+  if (effectiveId) pendingBookingIds.add(effectiveId);
   if (debounceReconcileTimer) clearTimeout(debounceReconcileTimer);
   debounceReconcileTimer = setTimeout(() => {
+    debounceReconcileTimer = null;
     queryClient.invalidateQueries({ queryKey: ['bookings'], refetchType: 'active' });
-    if (effectiveId) {
-      queryClient.invalidateQueries({ queryKey: ['booking', effectiveId], refetchType: 'active' });
-    }
+    pendingBookingIds.forEach((id) =>
+      queryClient.invalidateQueries({ queryKey: ['booking', id], refetchType: 'active' }),
+    );
+    pendingBookingIds.clear();
+    queryClient.invalidateQueries({ queryKey: ['notifications'], refetchType: 'active' });
   }, 400);
 }
 import { socketManager } from '@/lib/socket';
 import type { QueryClient } from '@tanstack/react-query';
 import type { Booking, BookingStatus } from '@/types/booking';
 
+// Customer-facing lifecycle events only. Technician job offers
+// (booking:incoming / booking:dispatch_offer) are deliberately excluded.
 export const BOOKING_LIFECYCLE_EVENTS = [
   'booking:created',
-  'booking:incoming',
-  'booking:dispatch_offer',
   'booking:searching',
   'booking:assigned',
   'booking:accepted',
@@ -34,7 +41,27 @@ export const BOOKING_LIFECYCLE_EVENTS = [
   'booking:review_submitted',
   'booking:happy_code_generated',
   'booking:invoice_ready',
+  'booking:estimate_created',
+  'booking:estimate_approved',
+  'booking:estimate_rejected',
 ] as const;
+
+/**
+ * Drops events for bookings that belong to another customer (e.g. a person who
+ * is also a technician receives updates for jobs they work on).
+ */
+function isForCurrentCustomer(payload: any): boolean {
+  const customerId = payload?.customerId;
+  if (!customerId) return true;
+  try {
+    // Lazy require avoids an import cycle with the auth store.
+    const { useAuthStore } = require('@/store/authStore');
+    const userId = useAuthStore.getState()?.user?.id;
+    return !userId || String(userId) === String(customerId);
+  } catch {
+    return true;
+  }
+}
 
 export type BookingLifecycleEvent = (typeof BOOKING_LIFECYCLE_EVENTS)[number];
 
@@ -94,6 +121,7 @@ export function subscribeToAllBookingEvents(
   BOOKING_LIFECYCLE_EVENTS.forEach((event) => {
     const fn = (envelope: any) => {
       const payload = envelope?.data || envelope;
+      if (!isForCurrentCustomer(payload)) return;
       handler(payload, event);
     };
     socket.on(event, fn);
@@ -329,7 +357,7 @@ export function applyBookingRealtimeUpdate(
             serviceAddress: (payload as any).serviceAddress || {
               label: 'Home',
               completeAddress: (payload as any).address || 'Service Location',
-              city: 'Ahmedabad',
+              city: (payload as any).city || (payload as any).snapshotCity || undefined,
             },
             items: Array.isArray((payload as any).items) && (payload as any).items.length > 0
               ? (payload as any).items

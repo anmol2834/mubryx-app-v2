@@ -135,8 +135,8 @@ export const TrackDetails = memo(function TrackDetails({
 
   const handleInvoice = useCallback(() => {
     const invoiceUrl = booking?.invoiceUrl;
-    const downloadFallback = (booking?.id || bookingId) ? `/api/v1/bookings/${booking?.id || bookingId}/invoice` : null;
-    const targetUrl = invoiceUrl || downloadFallback;
+    // Invoice links are signed by the server; an unsigned fallback would be rejected.
+    const targetUrl = invoiceUrl;
 
     if (!targetUrl) {
       Alert.alert(

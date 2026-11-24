@@ -44,6 +44,11 @@ export const AddressesSection = memo(function AddressesSection({ addresses, onEd
                       <Text style={styles.defaultText}>Default</Text>
                     </View>
                   )}
+                  {homeAddr.isServiceable === false || homeAddr.serviceabilityStatus === 'UNAVAILABLE' ? (
+                    <View style={styles.unserviceableBadge}>
+                      <Text style={styles.unserviceableBadgeText}>⚠️ Outside Service Area</Text>
+                    </View>
+                  ) : null}
                 </View>
                 {homeAddr.landmark ? (
                   <Text style={styles.landmarkText} numberOfLines={1}>
@@ -53,6 +58,13 @@ export const AddressesSection = memo(function AddressesSection({ addresses, onEd
                 <Text style={styles.address} numberOfLines={2}>
                   {homeAddr.completeAddress || homeAddr.address}
                 </Text>
+                {(homeAddr.isServiceable === false || homeAddr.serviceabilityStatus === 'UNAVAILABLE') && (
+                  <View style={styles.unserviceableNoteBox}>
+                    <Text style={styles.unserviceableNoteText}>
+                      ⚠️ {homeAddr.serviceabilityWarning || `Services currently unavailable at PIN ${homeAddr.postalCode || ''}.`}
+                    </Text>
+                  </View>
+                )}
               </View>
             </View>
             {isSaving && (
@@ -97,6 +109,11 @@ export const AddressesSection = memo(function AddressesSection({ addresses, onEd
                       <Text style={styles.defaultText}>Default</Text>
                     </View>
                   )}
+                  {officeAddr.isServiceable === false || officeAddr.serviceabilityStatus === 'UNAVAILABLE' ? (
+                    <View style={styles.unserviceableBadge}>
+                      <Text style={styles.unserviceableBadgeText}>⚠️ Outside Service Area</Text>
+                    </View>
+                  ) : null}
                 </View>
                 {officeAddr.landmark ? (
                   <Text style={styles.landmarkText} numberOfLines={1}>
@@ -106,6 +123,13 @@ export const AddressesSection = memo(function AddressesSection({ addresses, onEd
                 <Text style={styles.address} numberOfLines={2}>
                   {officeAddr.completeAddress || officeAddr.address}
                 </Text>
+                {(officeAddr.isServiceable === false || officeAddr.serviceabilityStatus === 'UNAVAILABLE') && (
+                  <View style={styles.unserviceableNoteBox}>
+                    <Text style={styles.unserviceableNoteText}>
+                      ⚠️ {officeAddr.serviceabilityWarning || `Services currently unavailable at PIN ${officeAddr.postalCode || ''}.`}
+                    </Text>
+                  </View>
+                )}
               </View>
             </View>
             {isSaving && (
@@ -150,6 +174,11 @@ export const AddressesSection = memo(function AddressesSection({ addresses, onEd
                       <Text style={styles.defaultText}>Default</Text>
                     </View>
                   )}
+                  {otherAddr.isServiceable === false || otherAddr.serviceabilityStatus === 'UNAVAILABLE' ? (
+                    <View style={styles.unserviceableBadge}>
+                      <Text style={styles.unserviceableBadgeText}>⚠️ Outside Service Area</Text>
+                    </View>
+                  ) : null}
                 </View>
                 {otherAddr.landmark ? (
                   <Text style={styles.landmarkText} numberOfLines={1}>
@@ -159,6 +188,13 @@ export const AddressesSection = memo(function AddressesSection({ addresses, onEd
                 <Text style={styles.address} numberOfLines={2}>
                   {otherAddr.completeAddress || otherAddr.address}
                 </Text>
+                {(otherAddr.isServiceable === false || otherAddr.serviceabilityStatus === 'UNAVAILABLE') && (
+                  <View style={styles.unserviceableNoteBox}>
+                    <Text style={styles.unserviceableNoteText}>
+                      ⚠️ {otherAddr.serviceabilityWarning || `Services currently unavailable at PIN ${otherAddr.postalCode || ''}.`}
+                    </Text>
+                  </View>
+                )}
               </View>
             </View>
             {isSaving && (
@@ -364,5 +400,32 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
+  },
+  unserviceableBadge: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
+    borderWidth: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: Radius.sm,
+  },
+  unserviceableBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#DC2626',
+  },
+  unserviceableNoteBox: {
+    marginTop: 4,
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FEF3C7',
+    borderWidth: 1,
+    borderRadius: Radius.sm,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  unserviceableNoteText: {
+    fontSize: 11,
+    color: '#B45309',
+    fontWeight: '500',
   },
 });

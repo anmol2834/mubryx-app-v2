@@ -3,6 +3,7 @@ import { AppState, AppStateStatus } from 'react-native';
 import { socketManager } from '@/lib/socket';
 import { useAuthStore } from '@/store/authStore';
 import { apiFetch } from '@/services/apiClient';
+import { queryClient } from '@/api/queryClient';
 import { useCompulsoryReviewStore } from '@/store/compulsoryReviewStore';
 import { CompulsoryReviewModal } from './CompulsoryReviewModal';
 
@@ -20,9 +21,18 @@ export function CompulsoryReviewProvider({ children }: { children: React.ReactNo
     if (!token || !user?.id) return;
 
     try {
-      const res = await apiFetch<any[]>('bookings', { method: 'GET' });
-      if (res.ok && Array.isArray(res.data)) {
-        const bookings = res.data;
+      // Shared, deduplicated read: concurrent checks (mount, foreground,
+      // fallback poll) reuse one request and a 15s cache.
+      const bookings = await queryClient.fetchQuery<any[]>({
+        queryKey: ['bookings', user.id, 'all'],
+        queryFn: async () => {
+          const res = await apiFetch<any[]>('bookings', { method: 'GET' });
+          if (!res.ok || !Array.isArray(res.data)) throw new Error(res.error || 'Failed to load bookings');
+          return res.data;
+        },
+        staleTime: 15 * 1000,
+      });
+      if (Array.isArray(bookings)) {
         const dismissedBookingIds = useCompulsoryReviewStore.getState().dismissedBookingIds;
         const sessionDismissed = useCompulsoryReviewStore.getState().sessionDismissedBookingIds;
         const currentRevealed = useCompulsoryReviewStore.getState().revealedHappyCode;
@@ -80,9 +90,15 @@ export function CompulsoryReviewProvider({ children }: { children: React.ReactNo
       checkPendingReviewFromApi();
     }
 
-    // Gentle fallback reconciliation poll (every 60s) to ensure zero missed reviews if socket briefly drops
+    // Fallback poll ONLY while the realtime socket is down; when it is up,
+    // review events arrive live and polling would just re-download the list.
     const interval = setInterval(() => {
-      if (token && user?.id && appStateRef.current === 'active') {
+      if (
+        token &&
+        user?.id &&
+        appStateRef.current === 'active' &&
+        !socketManager.getDiagnostics().connected
+      ) {
         checkPendingReviewFromApi();
       }
     }, 60000);

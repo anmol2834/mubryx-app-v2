@@ -197,11 +197,23 @@ export const SavedAddressSelectorSheet = forwardRef<AddressSelectorHandle, Saved
                               </Pressable>
                             )
                           )}
+                          {item.isServiceable === false || item.serviceabilityStatus === 'UNAVAILABLE' ? (
+                            <View style={styles.unserviceableBadge}>
+                              <Text style={styles.unserviceableBadgeText}>⚠️ Outside Service Area</Text>
+                            </View>
+                          ) : null}
                         </View>
                         <Text style={styles.addressText} numberOfLines={3}>
                           {item.completeAddress || item.address}
                           {item.landmark ? ` (Near ${item.landmark})` : ''}
                         </Text>
+                        {(item.isServiceable === false || item.serviceabilityStatus === 'UNAVAILABLE') && (
+                          <View style={styles.unserviceableNoteBox}>
+                            <Text style={styles.unserviceableNoteText}>
+                              ⚠️ {item.serviceabilityWarning || 'Mubryx does not currently service this address.'}
+                            </Text>
+                          </View>
+                        )}
                       </View>
                     </Pressable>
                   );
@@ -413,5 +425,32 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: '#2874F0',
+  },
+  unserviceableBadge: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
+    borderWidth: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  unserviceableBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#DC2626',
+  },
+  unserviceableNoteBox: {
+    marginTop: 4,
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FEF3C7',
+    borderWidth: 1,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  unserviceableNoteText: {
+    fontSize: 11,
+    color: '#B45309',
+    fontWeight: '500',
   },
 });

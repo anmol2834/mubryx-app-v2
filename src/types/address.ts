@@ -12,6 +12,9 @@ export interface SavedAddress {
   placeId?: string | null;
   provider?: string | null;
   isDefault: boolean;
+  isServiceable?: boolean;
+  serviceabilityStatus?: string;
+  serviceabilityWarning?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }

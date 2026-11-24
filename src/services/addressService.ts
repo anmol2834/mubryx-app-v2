@@ -31,4 +31,17 @@ export const addressService = {
   setDefaultAddress: async (id: string): Promise<ApiResponse<SavedAddress>> => {
     return apiFetch<SavedAddress>(`customer/addresses/${id}/default`, { method: 'PATCH' });
   },
+
+  checkServiceability: async (payload: {
+    type: 'POINT' | 'PLACE' | 'PIN_PREVIEW' | 'OWNED_ADDRESS';
+    postalCode?: string;
+    addressId?: string;
+    latitude?: number;
+    longitude?: number;
+  }): Promise<ApiResponse<any>> => {
+    return apiFetch<any>('serviceability/check', {
+      method: 'POST',
+      body: payload,
+    });
+  },
 };

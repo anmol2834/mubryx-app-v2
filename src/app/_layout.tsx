@@ -3,7 +3,7 @@ import { LocationPermissionGate } from '@/components/location/LocationPermission
 import { GluestackUIProvider } from '@/components/ui/gluestack-ui-provider';
 import { useAuthStore } from '@/store/authStore';
 import { LocationProvider } from '@/context/LocationContext';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { queryClient } from '@/api/queryClient';
 import '@/global.css';
 import { Redirect, Stack, usePathname, useRouter } from 'expo-router';
@@ -47,25 +47,48 @@ function GlobalBackHandler() {
   return null;
 }
 
+/** Query roots that carry live booking state. */
+const REALTIME_QUERY_ROOTS = ['bookings', 'booking', 'notifications'] as const;
+
+function invalidateRealtimeQueries(refetchType: 'active' | 'all' = 'active') {
+  REALTIME_QUERY_ROOTS.forEach((root) =>
+    queryClient.invalidateQueries({ queryKey: [root], refetchType }),
+  );
+}
+
+/**
+ * Keeps server state fresh no matter what happens to the socket:
+ *  - resync (non-recovered reconnect, long background, degraded polling) →
+ *    refetch live booking queries over REST,
+ *  - foreground → React Query focus refetch (stale queries only).
+ */
 function GlobalAppStateSync() {
   useEffect(() => {
-    // When real-time socket synchronizes or app returns to foreground,
-    // only refetch active dynamic queries if they have actually exceeded their staleTime
-    const unsubscribeSync = socketManager.onSync(() => {
-      queryClient.invalidateQueries({ queryKey: ['cart'], refetchType: 'all' });
-      queryClient.invalidateQueries({ queryKey: ['bookings'], refetchType: 'all' });
+    // React Query's focus handling is a no-op in React Native unless wired to AppState.
+    focusManager.setEventListener((handleFocus) => {
+      const sub = AppState.addEventListener('change', (state) => handleFocus(state === 'active'));
+      return () => sub.remove();
+    });
+
+    // One owner per trigger (no overlapping refetches):
+    //  - foreground  → React Query focus refetch (stale queries only)
+    //  - reconnect without session recovery / degraded polling → resync here
+    const unsubscribeResync = socketManager.onResync((reason) => {
+      if (reason === 'foreground') return;
+      invalidateRealtimeQueries('active');
     });
 
     const sub = AppState.addEventListener('change', (nextAppState) => {
       if (nextAppState === 'active') {
+        // Live booking queries are refreshed by focus refetch + realtime
+        // resync; invalidating them here too caused triple fetches.
         socketManager.connect();
-        queryClient.invalidateQueries({ queryKey: ['cart'], refetchType: 'all' });
-        queryClient.invalidateQueries({ queryKey: ['bookings'], refetchType: 'all' });
+        queryClient.invalidateQueries({ queryKey: ['cart'], refetchType: 'active' });
       }
     });
 
     return () => {
-      unsubscribeSync();
+      unsubscribeResync();
       sub.remove();
     };
   }, []);

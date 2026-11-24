@@ -98,22 +98,63 @@ function reducer(state: LocationState, action: LocationAction): LocationState {
 
 // ─── Backend Sync Helper ──────────────────────────────────────────────────────
 
+const ADDRESS_SYNC_MIN_MOVE_METERS = 50;
+const ADDRESS_SYNC_MIN_INTERVAL_MS = 5 * 60 * 1000;
+let addressSyncInFlight = false;
+let lastAddressSyncAt = 0;
+
+function metersBetween(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }) {
+  const R = 6371000;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(b.latitude - a.latitude);
+  const dLng = toRad(b.longitude - a.longitude);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.latitude)) * Math.cos(toRad(b.latitude)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+/**
+ * Keeps the backend default address in step with the device location — but
+ * only writes when something actually changed (moved > 50 m or city/state/PIN
+ * differ), at most once per 5 minutes, one request at a time. Previously every
+ * foreground issued a PATCH even when nothing had changed.
+ */
 async function syncBackendDefaultAddress(coords: Coordinates, address: LocationAddress) {
+  if (addressSyncInFlight) return;
+  if (Date.now() - lastAddressSyncAt < ADDRESS_SYNC_MIN_INTERVAL_MS) return;
+  addressSyncInFlight = true;
   try {
     const authUser = useAuthStore.getState().user;
     if (!authUser?.id) return;
     const defaultRes = await addressService.getDefaultAddress();
-    if (defaultRes.ok && defaultRes.data) {
-      await addressService.updateAddress(defaultRes.data.id, {
-        latitude: coords.latitude,
-        longitude: coords.longitude,
-        city: address.city || defaultRes.data.city || undefined,
-        state: address.state || defaultRes.data.state || undefined,
-        postalCode: address.postalCode || defaultRes.data.postalCode || undefined,
-      });
-    }
+    if (!defaultRes.ok || !defaultRes.data) return;
+    const saved: any = defaultRes.data;
+
+    const next = {
+      latitude: coords.latitude,
+      longitude: coords.longitude,
+      city: address.city || saved.city || undefined,
+      state: address.state || saved.state || undefined,
+      postalCode: address.postalCode || saved.postalCode || undefined,
+    };
+
+    const hasSavedCoords =
+      typeof saved.latitude === 'number' && typeof saved.longitude === 'number';
+    const moved = !hasSavedCoords || metersBetween(saved, coords) > ADDRESS_SYNC_MIN_MOVE_METERS;
+    const fieldsChanged =
+      (next.city ?? null) !== (saved.city ?? null) ||
+      (next.state ?? null) !== (saved.state ?? null) ||
+      (next.postalCode ?? null) !== (saved.postalCode ?? null);
+
+    lastAddressSyncAt = Date.now();
+    if (!moved && !fieldsChanged) return;
+
+    await addressService.updateAddress(saved.id, next);
   } catch {
     // Ignore background sync errors silently
+  } finally {
+    addressSyncInFlight = false;
   }
 }
 

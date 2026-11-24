@@ -83,6 +83,15 @@ export const AddressCard = memo(function AddressCard({
               <Text style={checkoutStyles.defaultBadgeText}>DEFAULT</Text>
             </View>
           )}
+          {address.isServiceable === false || address.serviceabilityStatus === 'UNAVAILABLE' ? (
+            <View style={checkoutStyles.unserviceableBadge}>
+              <Text style={checkoutStyles.unserviceableBadgeText}>⚠️ Outside Service Area</Text>
+            </View>
+          ) : address.isServiceable ? (
+            <View style={checkoutStyles.serviceableBadge}>
+              <Text style={checkoutStyles.serviceableBadgeText}>✓ Serviceable Area</Text>
+            </View>
+          ) : null}
         </View>
 
         <Pressable
@@ -109,6 +118,13 @@ export const AddressCard = memo(function AddressCard({
           📍 Landmark: {landmark}
         </Text>
       ) : null}
+      {(address.isServiceable === false || address.serviceabilityStatus === 'UNAVAILABLE') && (
+        <View style={checkoutStyles.unserviceableNoteBox}>
+          <Text style={checkoutStyles.unserviceableNoteText}>
+            ⚠️ {address.serviceabilityWarning || 'Mubryx does not currently service this address.'}
+          </Text>
+        </View>
+      )}
     </View>
   );
 });

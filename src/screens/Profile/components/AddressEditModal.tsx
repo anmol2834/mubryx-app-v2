@@ -20,6 +20,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SavedAddress } from '../constants';
 import { useLocation } from '@/context/LocationContext';
+import { addressService } from '@/services/addressService';
 import {
   searchPlacePredictions,
   fetchGooglePlaceDetails,
@@ -69,6 +70,21 @@ export const AddressEditModal = forwardRef<AddressEditModalHandle, AddressEditMo
     const [selectedCoords, setSelectedCoords] = useState<Coordinates | null>(null);
     const [isLocationSelected, setIsLocationSelected] = useState(false);
 
+    // Coverage & Serviceability State
+    const [coverageCheck, setCoverageCheck] = useState<{
+      checking: boolean;
+      checked: boolean;
+      isServiceable: boolean;
+      userMessage: string;
+      pin: string;
+    }>({
+      checking: false,
+      checked: false,
+      isServiceable: true,
+      userMessage: '',
+      pin: '',
+    });
+
     // Search & Predictions
     const [searchQuery, setSearchQuery] = useState('');
     const [predictions, setPredictions] = useState<LocationPrediction[]>([]);
@@ -79,6 +95,116 @@ export const AddressEditModal = forwardRef<AddressEditModalHandle, AddressEditMo
     const searchSeqRef = useRef<number>(0);
     const scrollViewRef = useRef<ScrollView>(null);
     const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+    // Live coverage check whenever postalCode or fullAddress changes
+    useEffect(() => {
+      const rawPin =
+        (postalCode ? postalCode.toString().replace(/\D/g, '').trim() : '') ||
+        fullAddress?.match(/\b([1-9][0-9]{5})\b/)?.[1] ||
+        '';
+
+      if (!rawPin || rawPin.length !== 6) {
+        if (selectedCoords?.latitude && selectedCoords?.longitude) {
+          let isMounted = true;
+          setCoverageCheck((prev) => ({ ...prev, checking: true }));
+          addressService
+            .checkServiceability({
+              type: 'POINT',
+              latitude: selectedCoords.latitude,
+              longitude: selectedCoords.longitude,
+            })
+            .then((res) => {
+              if (!isMounted) return;
+              if (res.ok && res.data) {
+                if (res.data.postalCode) {
+                  setPostalCode(res.data.postalCode);
+                }
+                const isAvail = res.data.status === 'AVAILABLE';
+                setCoverageCheck({
+                  checking: false,
+                  checked: true,
+                  isServiceable: isAvail,
+                  userMessage:
+                    res.data.userMessage ||
+                    (isAvail
+                      ? 'Service is available in your area.'
+                      : `Mubryx is currently not available in this area.`),
+                  pin: res.data.postalCode || '',
+                });
+              } else {
+                setCoverageCheck({
+                  checking: false,
+                  checked: false,
+                  isServiceable: true,
+                  userMessage: '',
+                  pin: '',
+                });
+              }
+            })
+            .catch(() => {
+              if (isMounted) setCoverageCheck((prev) => ({ ...prev, checking: false }));
+            });
+          return () => {
+            isMounted = false;
+          };
+        }
+
+        setCoverageCheck({
+          checking: false,
+          checked: false,
+          isServiceable: true,
+          userMessage: '',
+          pin: rawPin,
+        });
+        return;
+      }
+
+      let isMounted = true;
+      setCoverageCheck((prev) => ({ ...prev, checking: true, pin: rawPin }));
+
+      const timer = setTimeout(() => {
+        addressService
+          .checkServiceability({
+            type: 'PIN_PREVIEW',
+            postalCode: rawPin,
+          })
+          .then((res) => {
+            if (!isMounted) return;
+            if (res.ok && res.data) {
+              const isAvail = res.data.status === 'AVAILABLE';
+              setCoverageCheck({
+                checking: false,
+                checked: true,
+                isServiceable: isAvail,
+                userMessage:
+                  res.data.userMessage ||
+                  (isAvail
+                    ? 'Service is available in your area.'
+                    : `Mubryx is currently not available at PIN ${rawPin}.`),
+                pin: rawPin,
+              });
+            } else {
+              setCoverageCheck({
+                checking: false,
+                checked: true,
+                isServiceable: false,
+                userMessage: `Mubryx is currently not available at PIN ${rawPin}.`,
+                pin: rawPin,
+              });
+            }
+          })
+          .catch(() => {
+            if (isMounted) {
+              setCoverageCheck((prev) => ({ ...prev, checking: false }));
+            }
+          });
+      }, 250);
+
+      return () => {
+        isMounted = false;
+        clearTimeout(timer);
+      };
+    }, [postalCode, fullAddress]);
 
     useEffect(() => {
       const showSub = Keyboard.addListener(
@@ -251,7 +377,15 @@ export const AddressEditModal = forwardRef<AddressEditModalHandle, AddressEditMo
           setFullAddress(details.address.formatted || item.formattedAddress);
           if (details.address.city) setCity(details.address.city);
           if (details.address.state) setState(details.address.state);
-          if (details.address.postalCode) setPostalCode(details.address.postalCode);
+          if (details.address.postalCode) {
+            setPostalCode(details.address.postalCode);
+          } else if (details.coords) {
+            reverseGeocode(details.coords)
+              .then((rev) => {
+                if (rev.postalCode) setPostalCode(rev.postalCode);
+              })
+              .catch(() => {});
+          }
           setIsLocationSelected(true);
           sessionTokenRef.current = generateSessionToken();
           return;
@@ -264,7 +398,15 @@ export const AddressEditModal = forwardRef<AddressEditModalHandle, AddressEditMo
       setFullAddress(item.formattedAddress);
       if (item.city) setCity(item.city);
       if (item.state) setState(item.state);
-      if (item.postalCode) setPostalCode(item.postalCode);
+      if (item.postalCode) {
+        setPostalCode(item.postalCode);
+      } else if (item.latitude && item.longitude) {
+        reverseGeocode({ latitude: item.latitude, longitude: item.longitude })
+          .then((rev) => {
+            if (rev.postalCode) setPostalCode(rev.postalCode);
+          })
+          .catch(() => {});
+      }
 
       setIsLocationSelected(true);
       sessionTokenRef.current = generateSessionToken();
@@ -467,11 +609,28 @@ export const AddressEditModal = forwardRef<AddressEditModalHandle, AddressEditMo
                   <View style={styles.fieldGroup}>
                     <View style={styles.labelWithBadge}>
                       <Text style={styles.fieldLabel}>Selected Address (Auto-filled)</Text>
-                      {postalCode ? (
-                        <View style={styles.pinBadge}>
-                          <Text style={styles.pinBadgeText}>PIN: {postalCode}</Text>
-                        </View>
-                      ) : null}
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        {postalCode ? (
+                          <View style={styles.pinBadge}>
+                            <Text style={styles.pinBadgeText}>PIN: {postalCode}</Text>
+                          </View>
+                        ) : null}
+                        {coverageCheck.checking ? (
+                          <View style={[styles.pinBadge, { backgroundColor: '#F1F5F9' }]}>
+                            <Text style={[styles.pinBadgeText, { color: '#64748B' }]}>Checking...</Text>
+                          </View>
+                        ) : coverageCheck.checked ? (
+                          coverageCheck.isServiceable ? (
+                            <View style={[styles.pinBadge, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0', borderWidth: 1 }]}>
+                              <Text style={[styles.pinBadgeText, { color: '#059669', fontWeight: '700' }]}>✓ Serviceable</Text>
+                            </View>
+                          ) : (
+                            <View style={[styles.pinBadge, { backgroundColor: '#FEF2F2', borderColor: '#FECACA', borderWidth: 1 }]}>
+                              <Text style={[styles.pinBadgeText, { color: '#DC2626', fontWeight: '700' }]}>⚠️ Outside Area</Text>
+                            </View>
+                          )
+                        ) : null}
+                      </View>
                     </View>
                     <View style={styles.readOnlyCard}>
                       <Text style={styles.readOnlyPin}>📍</Text>
@@ -480,6 +639,23 @@ export const AddressEditModal = forwardRef<AddressEditModalHandle, AddressEditMo
                         <Text style={styles.readOnlyHint}>Search again above to change location.</Text>
                       </View>
                     </View>
+                    {/* Unserviceable Warning Card */}
+                    {coverageCheck.checked && !coverageCheck.isServiceable && (
+                      <View style={styles.unserviceableAlertBox}>
+                        <Text style={styles.unserviceableAlertIcon}>⚠️</Text>
+                        <View style={styles.unserviceableAlertBody}>
+                          <Text style={styles.unserviceableAlertTitle}>
+                            Service Unavailable at PIN {coverageCheck.pin}
+                          </Text>
+                          <Text style={styles.unserviceableAlertText}>
+                            {coverageCheck.userMessage || `Mubryx does not currently operate at PIN ${coverageCheck.pin}.`}
+                          </Text>
+                          <Text style={styles.unserviceableAlertNote}>
+                            You may still save this address, but booking orders will be disabled here until service launches.
+                          </Text>
+                        </View>
+                      </View>
+                    )}
                   </View>
 
                   {/* Landmark Input (Compulsory) */}
@@ -866,5 +1042,41 @@ const styles = StyleSheet.create({
   },
   saveBtnTextDisabled: {
     color: '#F1F5F9',
+  },
+  unserviceableAlertBox: {
+    marginTop: 10,
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FEF3C7',
+    borderWidth: 1.5,
+    borderRadius: 10,
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  unserviceableAlertIcon: {
+    fontSize: 16,
+    marginTop: 1,
+  },
+  unserviceableAlertBody: {
+    flex: 1,
+    gap: 3,
+  },
+  unserviceableAlertTitle: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#92400E',
+  },
+  unserviceableAlertText: {
+    fontSize: 11.5,
+    color: '#B45309',
+    lineHeight: 16,
+  },
+  unserviceableAlertNote: {
+    fontSize: 10.5,
+    color: '#78350F',
+    fontStyle: 'italic',
+    lineHeight: 14,
+    marginTop: 2,
   },
 });

@@ -1,4 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
+import { installInvalidationCoalescer } from '@/lib/query-coalescer';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -12,3 +13,6 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+// Merge bursts of realtime invalidations into one refetch per query.
+installInvalidationCoalescer(queryClient);

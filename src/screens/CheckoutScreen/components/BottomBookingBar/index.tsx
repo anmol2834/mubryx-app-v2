@@ -42,6 +42,7 @@ interface BottomBookingBarProps {
   grandTotal: number;
   itemCount: number;
   couponDiscount: number;
+  isAddressServiceable?: boolean;
   onConfirm: () => void;
   onOpenBreakdown?: () => void;
 }
@@ -50,6 +51,7 @@ export const BottomBookingBar = memo(function BottomBookingBar({
   grandTotal,
   itemCount,
   couponDiscount,
+  isAddressServiceable = true,
   onConfirm,
   onOpenBreakdown,
 }: BottomBookingBarProps) {
@@ -87,6 +89,9 @@ export const BottomBookingBar = memo(function BottomBookingBar({
         <Pressable
           style={({ pressed }) => [
             checkoutStyles.bottomCtaBtn,
+            (!hasItems || !isAddressServiceable) && {
+              backgroundColor: !isAddressServiceable ? '#EF4444' : undefined,
+            },
             !hasItems && checkoutStyles.bottomCtaBtnDisabled,
             pressed && { opacity: 0.85 },
           ]}
@@ -95,7 +100,9 @@ export const BottomBookingBar = memo(function BottomBookingBar({
           accessibilityRole="button"
           accessibilityLabel="Confirm booking">
           <LockIcon />
-          <Text style={checkoutStyles.bottomCtaBtnText}>Confirm Order</Text>
+          <Text style={checkoutStyles.bottomCtaBtnText}>
+            {!isAddressServiceable ? 'Outside Service Area' : 'Confirm Order'}
+          </Text>
           <ArrowRightIcon />
         </Pressable>
       </View>

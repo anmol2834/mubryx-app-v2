@@ -83,6 +83,20 @@ export function setTokenRefreshHandler(handler: OnTokenRefreshHandler | null) {
   tokenRefreshHandler = handler;
 }
 
+/**
+ * Single-flight access-token refresh shared by HTTP (401 retry) and the
+ * realtime socket (handshake AUTH_* rejection).
+ */
+export function refreshAccessToken(): Promise<string | null> {
+  if (!tokenRefreshHandler) return Promise.resolve(null);
+  if (!activeRefreshPromise) {
+    activeRefreshPromise = tokenRefreshHandler().finally(() => {
+      activeRefreshPromise = null;
+    });
+  }
+  return activeRefreshPromise;
+}
+
 type TokenGetter = () => string | null | undefined;
 let inMemoryTokenGetter: TokenGetter | null = null;
 

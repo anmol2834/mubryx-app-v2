@@ -139,6 +139,20 @@ export default function CheckoutScreen() {
       return;
     }
 
+    // 1b. Validate serviceability
+    if (checkout.address.isServiceable === false || checkout.address.serviceabilityStatus === 'UNAVAILABLE') {
+      Alert.alert(
+        'Address Outside Service Area',
+        checkout.address.serviceabilityWarning ||
+          'The selected delivery address is outside our current service area. Please select or add an address within our serviceable coverage to proceed.',
+        [
+          { text: 'Change Address', onPress: handleOpenAddressSelector },
+          { text: 'Cancel', style: 'cancel' },
+        ]
+      );
+      return;
+    }
+
     // 2. Validate cart
     if (!cart?.items || cart.items.length === 0) {
       Alert.alert('Cart Empty', 'Please add services to your cart before booking.');
@@ -405,6 +419,7 @@ export default function CheckoutScreen() {
         grandTotal={checkout.grandTotal}
         itemCount={checkout.itemCount}
         couponDiscount={checkout.couponDiscount}
+        isAddressServiceable={checkout.address?.isServiceable !== false && checkout.address?.serviceabilityStatus !== 'UNAVAILABLE'}
         onConfirm={handleConfirmBooking}
         onOpenBreakdown={() => setPriceBreakdownVisible(true)}
       />

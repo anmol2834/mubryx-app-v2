@@ -82,6 +82,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
             Storage.setItem(REFRESH_TOKEN_KEY, newRefreshToken),
           ]);
           set({ tokens: updatedTokens });
+          // Realtime handshake reads the latest token; make sure it reconnects.
+          socketManager.notifyTokenChanged();
           return newAccessToken;
         }
       } catch (err) {
@@ -120,6 +122,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
         if (rawUser && accessToken) {
           const parsedUser: AuthUser = JSON.parse(rawUser);
           set({ user: parsedUser, tokens: refreshToken ? { accessToken, refreshToken } : null });
+          // Open the realtime channel as soon as the session is restored.
+          socketManager.connect();
         }
       } catch (err) {
         console.warn('[authStore] Error restoring session:', err);
@@ -145,6 +149,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
       ]);
       
       set({ tokens: tokenData, user: authUser });
+      // Open the realtime channel immediately after login.
+      socketManager.connect();
 
       // Initialize FCM device registration asynchronously upon login
       customerNotificationService.initialize(bUser.id).catch((err) => {
