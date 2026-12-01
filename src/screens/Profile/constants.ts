@@ -96,6 +96,10 @@ export interface ActiveBooking {
   happyCode?: string | null;
   invoiceNumber?: string | null;
   invoiceUrl?: string | null;
+  paymentStatus?: string | null;
+  reviewRequested?: boolean;
+  isReviewed?: boolean;
+  review?: any;
 }
 
 // ─── Saved Address ────────────────────────────────────────────────────────────

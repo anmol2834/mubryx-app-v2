@@ -55,7 +55,7 @@ const SettingsRow = memo(function SettingsRow({ row, onPress, biometricEnabled, 
   }
 
   const animValue = useRef(new Animated.Value(0)).current;
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const startEditing = useCallback(() => {
     setIsEditing(true);

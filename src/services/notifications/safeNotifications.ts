@@ -1,14 +1,12 @@
 import { useState, useEffect } from 'react';
-import Constants, { ExecutionEnvironment } from 'expo-constants';
 import type * as NotificationsType from 'expo-notifications';
+import { announceExpoGoLimits, isExpoGo } from '@/lib/runtime';
 
 /**
- * Detects whether the app is running in Expo Go (where remote FCM push is disabled in SDK 53+).
- * In Development Builds (npx expo run:android) or Standalone APK/AAB builds, this is false.
+ * True in Expo Go, where remote push is disabled (SDK 53+). Re-exported so
+ * existing imports keep working; the detection lives in lib/runtime.
  */
-export const isExpoGo: boolean =
-  Constants.appOwnership === 'expo' ||
-  Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+export { isExpoGo };
 
 let _notificationsModule: typeof NotificationsType | null = null;
 let _hasAttemptedLoad = false;
@@ -18,6 +16,9 @@ let _hasAttemptedLoad = false;
  */
 export function getExpoNotifications(): typeof NotificationsType | null {
   if (isExpoGo) {
+    // Never require expo-notifications in Expo Go: importing it alone logs
+    // warnings and its channel APIs throw native errors there.
+    announceExpoGoLimits();
     return null;
   }
   if (_hasAttemptedLoad) {

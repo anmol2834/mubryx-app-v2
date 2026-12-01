@@ -1,6 +1,6 @@
 import React, { memo, useCallback, useState, useRef } from 'react';
 import {
-  View, Text, StyleSheet, FlatList, Dimensions, ViewToken,
+  View, Text, StyleSheet, FlatList, Dimensions,
 } from 'react-native';
 import Animated, {
   useSharedValue, useAnimatedStyle, withTiming,
@@ -68,7 +68,7 @@ export const CustomerReviews = memo(function CustomerReviews() {
   const [activeIndex, setActiveIndex] = useState(0);
 
   const onViewableItemsChanged = useRef(
-    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    ({ viewableItems }: { viewableItems: Array<{ index?: number | null }> }) => {
       if (viewableItems[0]?.index != null) setActiveIndex(viewableItems[0].index);
     }
   ).current;

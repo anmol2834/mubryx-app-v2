@@ -37,7 +37,7 @@ export const FilterChips = memo(function FilterChips({ active, onSelect }: Props
               key={f.id}
               style={({ pressed }) => [s.chip, isActive && s.chipActive, pressed && s.chipPressed]}
               onPress={() => handlePress(f.id)}
-              android_ripple={null}>
+              android_ripple={undefined}>
               <Text style={[s.chipText, isActive && s.chipTextActive]}>{f.label}</Text>
             </Pressable>
           );

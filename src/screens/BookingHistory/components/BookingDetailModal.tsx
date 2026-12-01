@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Polyline } from 'react-native-svg';
 import { useRouter } from 'expo-router';
 import { useCartMutations } from '@/hooks/mutations/useCartMutations';
+import { openInvoiceLink } from '@/utils/invoiceLink';
 import { $variables, styles } from '../bookingHistory.styles';
 
 export interface BookingData {
@@ -247,25 +248,8 @@ export const BookingDetailModal = forwardRef<BookingDetailModalRef, BookingDetai
     }, [booking]);
 
     const handleInvoice = useCallback(() => {
-      const invoiceUrl = booking?.invoiceUrl;
-      // Invoice links are signed by the server; an unsigned fallback would be rejected.
-      const targetUrl = invoiceUrl;
-
-      if (!targetUrl) {
-        Alert.alert('Tax Invoice', 'Your invoice is being processed and will be available shortly.');
-        return;
-      }
-
-      const rawApi = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
-      const serverOrigin = rawApi.replace(/\/api\/v1\/?$/, '').replace(/\/v1\/?$/, '').replace(/\/$/, '');
-      const fullUrl = targetUrl.startsWith('http')
-        ? targetUrl
-        : `${serverOrigin}${targetUrl.startsWith('/') ? '' : '/'}${targetUrl}`;
-
-      Linking.openURL(fullUrl).catch(() =>
-        Alert.alert('Error', 'Could not open invoice link')
-      );
-    }, [booking]);
+      void openInvoiceLink(booking?.id, booking?.invoiceUrl, 'Tax Invoice');
+    }, [booking?.id, booking?.invoiceUrl]);
 
     if (!isOpen || !booking) return null;
 

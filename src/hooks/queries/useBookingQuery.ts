@@ -19,7 +19,7 @@ export function useBookingQuery(bookingId: string | null | undefined) {
       return res.data;
     },
     enabled: isAuthenticated && !!bookingId,
-    staleTime: 5 * 1000, // 5 seconds freshness window for live tracking
+    staleTime: 15 * 1000, // 15 seconds freshness window (socket updates patch cache in-place)
     gcTime: 30 * 60 * 1000, // 30 minutes retention
     refetchOnMount: true, // Always re-validate latest state from server on mount
     refetchOnWindowFocus: true,

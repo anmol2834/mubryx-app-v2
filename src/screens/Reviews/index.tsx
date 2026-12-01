@@ -89,7 +89,7 @@ export const ReviewsScreen = memo(function ReviewsScreen({ isActive }: Props) {
         <Pressable
           style={[s.fab, { bottom: 80 + insets.bottom }]}
           onPress={r.openWriteSheet}
-          android_ripple={null}>
+          android_ripple={undefined}>
           <PlusIcon />
           <Text style={s.fabText}>Write Review</Text>
         </Pressable>

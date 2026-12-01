@@ -9,7 +9,7 @@ export default function HistoryRoute() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={Brand.white} />
+      <StatusBar barStyle="dark-content" />
       <BookingHistoryScreen />
     </View>
   );

@@ -101,6 +101,17 @@ export function mapBookingToCompleted(b: Booking): CompletedBooking {
     0;
 
   const safeCreatedAt = b.createdAt || (b as any).updatedAt || new Date().toISOString();
+  const mappedStatus = mapApiStatusToUiStatus(b.status || 'COMPLETED');
+  const techObj =
+    (b as any).technician ||
+    (b as any).assignedTechnician ||
+    (b as any).engineer ||
+    (primaryItem as any)?.technician;
+  const resolvedTechName =
+    techObj?.fullName ||
+    techObj?.name ||
+    techObj?.user?.name ||
+    (typeof (b as any).technician === 'string' ? (b as any).technician : null);
 
   return {
     id: b.bookingId || (b as any).id || '',
@@ -110,13 +121,17 @@ export function mapBookingToCompleted(b: Booking): CompletedBooking {
     category: categoryName,
     date: formatDate(safeCreatedAt),
     location: addressStr,
-    technician: 'Assigned Engineer',
+    technician: resolvedTechName || (mappedStatus === 'Cancelled' ? 'Not Assigned' : 'Assigned Engineer'),
     amount: `₹${formatPrice(rawAmount)}`,
     amountRaw: Math.round(Number(rawAmount) * 100) / 100,
     image: assetSource,
     timestamp: Math.floor(new Date(safeCreatedAt).getTime() / 1000),
     invoiceNumber: b.invoiceNumber ?? null,
     invoiceUrl: b.invoiceUrl ?? null,
+    status: mappedStatus,
+    statusRaw: b.status,
+    isReviewed: Boolean((b as any).isReviewed || (b as any).review),
+    rating: (b as any).review?.rating ?? null,
     items,
   };
 }
@@ -188,6 +203,17 @@ export function mapBookingToUpcoming(b: Booking): UpcomingBooking {
     (b as any).amount ??
     0;
 
+  const upcomingTechObj =
+    (b as any).technician ||
+    (b as any).assignedTechnician ||
+    (b as any).engineer ||
+    (primaryItem as any)?.technician;
+  const upcomingTechName =
+    upcomingTechObj?.fullName ||
+    upcomingTechObj?.name ||
+    upcomingTechObj?.user?.name ||
+    (typeof (b as any).technician === 'string' ? (b as any).technician : null);
+
   return {
     id: b.bookingId || (b as any).id || '',
     bookingId: b.bookingNumber || b.bookingId || (b as any).id || '',
@@ -196,7 +222,7 @@ export function mapBookingToUpcoming(b: Booking): UpcomingBooking {
     scheduledDate: scheduledDateStr,
     scheduledTime: scheduledTimeStr,
     address: addressStr,
-    technician: hasTechnicianAssigned ? 'Assigned Engineer' : null,
+    technician: hasTechnicianAssigned ? (upcomingTechName || 'Assigned Engineer') : null,
     amount: `₹${formatPrice(rawAmount)}`,
     amountRaw: Math.round(Number(rawAmount) * 100) / 100,
     status: mappedStatus,

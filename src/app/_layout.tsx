@@ -9,7 +9,7 @@ import '@/global.css';
 import { Redirect, Stack, usePathname, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
-import { AppState, BackHandler, LogBox, View } from 'react-native';
+import { AppState, AppStateStatus, BackHandler, LogBox, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { socketManager } from '@/lib/socket';
@@ -65,8 +65,13 @@ function invalidateRealtimeQueries(refetchType: 'active' | 'all' = 'active') {
 function GlobalAppStateSync() {
   useEffect(() => {
     // React Query's focus handling is a no-op in React Native unless wired to AppState.
+    // Ignore transient Android 'inactive' blips (modals/permissions/dialogs) so focus
+    // refetches only fire when genuinely returning from background.
     focusManager.setEventListener((handleFocus) => {
-      const sub = AppState.addEventListener('change', (state) => handleFocus(state === 'active'));
+      const sub = AppState.addEventListener('change', (state) => {
+        if (state === 'inactive') return;
+        handleFocus(state === 'active');
+      });
       return () => sub.remove();
     });
 
@@ -78,12 +83,18 @@ function GlobalAppStateSync() {
       invalidateRealtimeQueries('active');
     });
 
+    let prevState: AppStateStatus = (AppState.currentState as AppStateStatus) || 'active';
+    let lastCartResumeAt = 0;
     const sub = AppState.addEventListener('change', (nextAppState) => {
-      if (nextAppState === 'active') {
-        // Live booking queries are refreshed by focus refetch + realtime
-        // resync; invalidating them here too caused triple fetches.
+      const wasBackground = prevState === 'background';
+      prevState = nextAppState;
+      if (wasBackground && nextAppState === 'active') {
         socketManager.connect();
-        queryClient.invalidateQueries({ queryKey: ['cart'], refetchType: 'active' });
+        const now = Date.now();
+        if (now - lastCartResumeAt >= 10000) {
+          lastCartResumeAt = now;
+          queryClient.invalidateQueries({ queryKey: ['cart'], refetchType: 'active' });
+        }
       }
     });
 

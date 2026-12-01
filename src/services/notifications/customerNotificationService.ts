@@ -344,6 +344,8 @@ class CustomerNotificationService {
    * Safe to call multiple times (idempotent singleton).
    */
   async initialize(userId?: string, authToken?: string): Promise<boolean> {
+    // Expo Go has no remote push or custom channels; skip instead of failing loudly.
+    if (isExpoGo) return false;
     let currentUserId = userId;
     if (!currentUserId) {
       try {

@@ -101,7 +101,7 @@ export class RealtimeClient {
   private readonly resyncListeners = new Set<(reason: ResyncReason) => void>();
   private readonly syncListeners = new Set<(serverTime: string) => void>();
 
-  private readonly bookingRooms = new Set<string>();
+  private readonly bookingRooms = new Map<string, number>();
   private readonly seenEventIds = new Set<string>();
   private readonly seenOrder: string[] = [];
 
@@ -116,10 +116,11 @@ export class RealtimeClient {
   private lastHeartbeatAt = 0;
   private heartbeatMisses = 0;
   private lastPollResyncAt = 0;
+  private lastSyncAt = 0;
   private lastRefreshAt = 0;
   private refreshInFlight: Promise<string | null> | null = null;
 
-  private appState: AppStateStatus = AppState.currentState || 'active';
+  private appState: AppStateStatus = (AppState.currentState as AppStateStatus) || 'active';
   private backgroundedAt: number | null = null;
 
   readonly facade: RealtimeSocket;
@@ -207,19 +208,36 @@ export class RealtimeClient {
 
   joinBooking(bookingId: string): void {
     if (!bookingId) return;
-    const isNew = !this.bookingRooms.has(bookingId);
-    this.bookingRooms.add(bookingId);
+    const count = this.bookingRooms.get(bookingId) || 0;
+    this.bookingRooms.set(bookingId, count + 1);
     this.connect();
-    if (isNew && this.socket?.connected) {
+    if (count === 0 && this.socket?.connected) {
       this.socket.emit('booking:join', { bookingId });
     }
   }
 
-  leaveBooking(bookingId: string): void {
+  /** Idempotently ensures the socket is subscribed to a booking room without inflating refcounts. */
+  ensureBooking(bookingId: string): void {
     if (!bookingId) return;
-    this.bookingRooms.delete(bookingId);
+    const count = this.bookingRooms.get(bookingId) || 0;
+    if (count > 0) return;
+    this.bookingRooms.set(bookingId, 1);
+    this.connect();
     if (this.socket?.connected) {
-      this.socket.emit('booking:leave', { bookingId });
+      this.socket.emit('booking:join', { bookingId });
+    }
+  }
+
+  leaveBooking(bookingId: string, force = false): void {
+    if (!bookingId) return;
+    const count = this.bookingRooms.get(bookingId) || 0;
+    if (force || count <= 1) {
+      this.bookingRooms.delete(bookingId);
+      if (this.socket?.connected && count > 0) {
+        this.socket.emit('booking:leave', { bookingId });
+      }
+    } else {
+      this.bookingRooms.set(bookingId, count - 1);
     }
   }
 
@@ -227,11 +245,12 @@ export class RealtimeClient {
   requestSync(): void {
     const s = this.socket;
     if (!s?.connected) return;
+    this.lastSyncAt = Date.now();
     s.timeout(HEARTBEAT_TIMEOUT_MS).emit(
       'client:sync',
       {
         lastSyncedAt: this.lastConnectedAt ? new Date(this.lastConnectedAt).toISOString() : undefined,
-        bookingIds: Array.from(this.bookingRooms),
+        bookingIds: Array.from(this.bookingRooms.keys()),
       },
       (err: any, response: any) => {
         if (err) return;
@@ -274,13 +293,14 @@ export class RealtimeClient {
       lastDisconnectedAt: this.lastDisconnectedAt,
       lastDisconnectReason: this.lastDisconnectReason,
       reconnectAttempts: this.reconnectAttempts,
-      activeBookingRooms: Array.from(this.bookingRooms),
+      activeBookingRooms: Array.from(this.bookingRooms.keys()),
       appState: this.appState,
     };
   }
 
   handleAppStateChange(next: AppStateStatus): void {
     const prev = this.appState;
+    if (next === prev) return;
     this.appState = next;
     if (next !== 'active') {
       if (prev === 'active') this.backgroundedAt = Date.now();
@@ -289,15 +309,19 @@ export class RealtimeClient {
     }
 
     // Foreground
-    const pausedFor = this.backgroundedAt ? Date.now() - this.backgroundedAt : 0;
+    const now = Date.now();
+    const pausedFor = this.backgroundedAt ? now - this.backgroundedAt : 0;
     this.backgroundedAt = null;
     if (this.stopped || !this.cfg.getToken()) return;
 
     this.ensureSocket();
     if (this.socket?.connected) {
       this.setState('CONNECTED');
-      this.requestSync();
-      this.sendHeartbeat();
+      // Avoid spamming client:sync on sub-second Android focus flickers (modals/alarms).
+      if (pausedFor >= 1500 && now - this.lastSyncAt >= 5000) {
+        this.requestSync();
+        this.sendHeartbeat();
+      }
     } else if (this.socket) {
       // Retry immediately instead of waiting for the backoff timer.
       this.clearReconnectTimer();
@@ -408,7 +432,7 @@ export class RealtimeClient {
     // Re-heal rooms (server re-authorises each booking room).
     this.requestSync();
     if (!recovered) {
-      this.bookingRooms.forEach((bookingId) => s.emit('booking:join', { bookingId }));
+      Array.from(this.bookingRooms.keys()).forEach((bookingId) => s.emit('booking:join', { bookingId }));
     }
 
     // Missed packets were replayed if recovered; otherwise refetch state.

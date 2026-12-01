@@ -1,8 +1,10 @@
 import { memo, useCallback, useState } from 'react';
-import { Alert, Linking, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useCartMutations } from '@/hooks/mutations/useCartMutations';
+import { useCompulsoryReviewStore } from '@/store/compulsoryReviewStore';
+import { openInvoiceLink } from '@/utils/invoiceLink';
 import Svg, { Path, Polyline } from 'react-native-svg';
 import { $variables, styles } from '../bookingHistory.styles';
 import type { CompletedBooking } from '../mockData';
@@ -107,30 +109,28 @@ export const CompletedCard = memo(function CompletedCard({ item, onPress, onView
     }
   }, [item, addItem, router, isRebooking]);
 
+  const isCancelled =
+    item.status === 'Cancelled' ||
+    item.statusRaw === 'CANCELLED' ||
+    item.statusRaw === 'FAILED';
+
   const handleInvoice = useCallback(() => {
-    const invoiceUrl = item.invoiceUrl;
-    // Invoice links are signed by the server; an unsigned fallback would be rejected.
-    const targetUrl = invoiceUrl;
-
-    if (!targetUrl) {
-      Alert.alert('Tax Invoice', 'Your invoice is being processed and will be available shortly.');
-      return;
-    }
-
-    const rawApi = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
-    const serverOrigin = rawApi.replace(/\/api\/v1\/?$/, '').replace(/\/v1\/?$/, '').replace(/\/$/, '');
-    const fullUrl = targetUrl.startsWith('http')
-      ? targetUrl
-      : `${serverOrigin}${targetUrl.startsWith('/') ? '' : '/'}${targetUrl}`;
-
-    Linking.openURL(fullUrl).catch(() =>
-      Alert.alert('Error', 'Could not open invoice URL')
-    );
-  }, [item]);
+    void openInvoiceLink(item.id, item.invoiceUrl, 'Tax Invoice');
+  }, [item.id, item.invoiceUrl]);
 
   const handleRate = useCallback(() => {
-    router.push({ pathname: '/', params: { tab: 'review' } });
-  }, [router]);
+    if (isCancelled || item.isReviewed) return;
+    void useCompulsoryReviewStore.getState().setPendingReview(
+      {
+        bookingId: item.id,
+        bookingNumber: item.bookingId,
+        serviceTitle: item.service,
+        technicianName: item.technician,
+      },
+      true,
+      true,
+    );
+  }, [isCancelled, item.bookingId, item.id, item.isReviewed, item.service, item.technician]);
 
   return (
     <Pressable
@@ -140,10 +140,18 @@ export const CompletedCard = memo(function CompletedCard({ item, onPress, onView
       accessibilityLabel={`Booking ${item.bookingId}, ${item.service}`}>
       {/* Header Row: Status badge + Booking ID */}
       <View style={styles.cardHeader}>
-        <View style={[styles.statusBadge, { backgroundColor: $variables.statusCompletedBg }]}>
-          <CheckCircleIcon />
-          <Text style={[styles.statusBadgeText, { color: $variables.statusCompletedText }]}>
-            Completed on {item.date}
+        <View
+          style={[
+            styles.statusBadge,
+            { backgroundColor: isCancelled ? $variables.statusCancelledBg : $variables.statusCompletedBg },
+          ]}>
+          {!isCancelled && <CheckCircleIcon />}
+          <Text
+            style={[
+              styles.statusBadgeText,
+              { color: isCancelled ? $variables.statusCancelledText : $variables.statusCompletedText },
+            ]}>
+            {isCancelled ? `Cancelled on ${item.date}` : `Completed on ${item.date}`}
           </Text>
         </View>
         <Text style={styles.bookingNumberText}>{item.bookingId}</Text>
@@ -175,9 +183,17 @@ export const CompletedCard = memo(function CompletedCard({ item, onPress, onView
 
           <View style={styles.priceRow}>
             <Text style={styles.totalAmountText}>{item.amount}</Text>
-            <View style={styles.paidBadge}>
-              <Text style={styles.paidBadgeText}>PAID</Text>
-            </View>
+            {isCancelled ? (
+              <View style={[styles.paidBadge, { backgroundColor: $variables.statusCancelledBg }]}>
+                <Text style={[styles.paidBadgeText, { color: $variables.statusCancelledText }]}>
+                  {item.statusRaw === 'FAILED' ? 'FAILED' : 'CANCELLED'}
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.paidBadge}>
+                <Text style={styles.paidBadgeText}>PAID</Text>
+              </View>
+            )}
           </View>
         </View>
       </View>
@@ -187,27 +203,40 @@ export const CompletedCard = memo(function CompletedCard({ item, onPress, onView
         <View style={styles.metaTechRow}>
           <UserIcon />
           <Text style={styles.metaTechText} numberOfLines={1}>
-            {item.technician || 'Assigned Engineer'}
+            {item.technician || (isCancelled ? 'Not Assigned' : 'Assigned Engineer')}
           </Text>
         </View>
-        <Pressable
-          style={styles.metaRatingWrap}
-          onPress={handleRate}
-          hitSlop={6}>
-          <StarIcon />
-          <Text style={styles.metaRatingText}>Rate Service</Text>
-        </Pressable>
+        {!isCancelled && (
+          item.isReviewed ? (
+            <View style={styles.metaRatingWrap}>
+              <StarIcon />
+              <Text style={styles.metaRatingText}>
+                Rated {item.rating ? `${item.rating}/5` : ''}
+              </Text>
+            </View>
+          ) : (
+            <Pressable
+              style={styles.metaRatingWrap}
+              onPress={handleRate}
+              hitSlop={6}>
+              <StarIcon />
+              <Text style={styles.metaRatingText}>Rate Service</Text>
+            </Pressable>
+          )
+        )}
       </View>
 
       {/* Action Buttons Row (Amazon/Flipkart Style) */}
       <View style={styles.cardActions}>
-        <Pressable
-          style={styles.btnActionSecondary}
-          onPress={handleInvoice}
-          accessibilityRole="button"
-          accessibilityLabel="Download Invoice">
-          <Text style={styles.btnActionSecondaryText}>Invoice</Text>
-        </Pressable>
+        {!isCancelled && (
+          <Pressable
+            style={styles.btnActionSecondary}
+            onPress={handleInvoice}
+            accessibilityRole="button"
+            accessibilityLabel="Download Invoice">
+            <Text style={styles.btnActionSecondaryText}>Invoice</Text>
+          </Pressable>
+        )}
 
         <Pressable
           style={styles.btnActionSecondary}

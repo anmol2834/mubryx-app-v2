@@ -14,7 +14,7 @@ export function mapApiBookingToActiveBooking(b: any): ActiveBooking {
     'Service';
 
   let currentStage: TrackStageId = 'confirmed';
-  if (b.status === 'COMPLETED' || b.status === 'SERVICE_COMPLETED') {
+  if (b.status === 'COMPLETED' || b.status === 'SERVICE_COMPLETED' || b.status === 'PAYMENT_PENDING') {
     currentStage = 'completed';
   } else if (b.status === 'SERVICE_STARTED' || b.status === 'IN_PROGRESS') {
     currentStage = 'started';
@@ -152,7 +152,7 @@ export function mapApiBookingToActiveBooking(b: any): ActiveBooking {
       phone: techPhone,
       photo: techObj?.photo || techObj?.profilePhoto || null,
       profilePhoto: techObj?.profilePhoto || techObj?.photo || null,
-      completedJobs: techObj?.completedJobs || techObj?.completedBookingsCount || techObj?.jobsCount || techObj?.totalRatings || '320',
+      completedJobs: techObj?.completedJobs ?? techObj?.completedBookingsCount ?? techObj?.jobsCount ?? techObj?.totalRatings ?? undefined,
     } : null,
     address: b.serviceAddress?.completeAddress || b.address?.completeAddress || b.address?.address || 'Service Location',
     landmark: b.serviceAddress?.landmark || b.address?.landmark || '',
@@ -162,6 +162,10 @@ export function mapApiBookingToActiveBooking(b: any): ActiveBooking {
     happyCode: b.happyCode || b.review?.happyCode || null,
     invoiceNumber: b.invoiceNumber || null,
     invoiceUrl: b.invoiceUrl || null,
+    paymentStatus: b.paymentStatus || null,
+    reviewRequested: Boolean(b.reviewRequested),
+    isReviewed: Boolean(b.isReviewed || b.review),
+    review: b.review || null,
     stages: [
       { id: 'confirmed', title: 'Booking Confirmed', description: 'Service confirmed', timestamp: b.createdAt || '', status: 'done' },
       { id: 'assigned', title: 'Technician Assigned', description: techName ? `${techName} assigned` : 'Assigning technician', timestamp: null, status: isAssigned ? 'done' : 'pending' },

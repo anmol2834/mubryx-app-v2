@@ -16,8 +16,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { Brand, Typography, Spacing, Radius } from '@/constants/brand';
+import { queryClient } from '@/api/queryClient';
 import { apiFetch } from '@/services/apiClient';
 import { useCompulsoryReviewStore } from '@/store/compulsoryReviewStore';
+import { applyBookingRealtimeUpdate } from '@/services/booking/bookingCacheReconciler';
 
 const { height: SCREEN_H } = Dimensions.get('window');
 
@@ -165,6 +167,21 @@ export const CompulsoryReviewModal = memo(function CompulsoryReviewModal() {
 
       if (res.ok && res.data?.happyCode) {
         await setHappyCodeRevealed(res.data.happyCode);
+        applyBookingRealtimeUpdate(
+          queryClient,
+          {
+            bookingId: pendingBooking.bookingId,
+            happyCode: res.data.happyCode,
+            reviewRequested: false,
+            review: {
+              rating,
+              comment: reviewText.trim(),
+              suggestion: selectedSuggestion || null,
+            },
+            updatedAt: new Date().toISOString(),
+          },
+          'CompulsoryReviewModal',
+        );
       } else {
         setErrorMessage(res.error || 'Failed to submit review. Please try again.');
       }
@@ -185,6 +202,11 @@ export const CompulsoryReviewModal = memo(function CompulsoryReviewModal() {
   }, [revealedHappyCode]);
 
   const handleDone = useCallback(async () => {
+    setRating(0);
+    setSelectedSuggestion(null);
+    setReviewText('');
+    setErrorMessage('');
+    setCopied(false);
     await clearPendingReview();
   }, [clearPendingReview]);
 

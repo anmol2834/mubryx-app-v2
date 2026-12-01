@@ -153,6 +153,7 @@ export const useCompulsoryReviewStore = create<CompulsoryReviewState>((set, get)
     set({
       pendingBooking: null,
       isModalVisible: false,
+      revealedHappyCode: null,
       dismissedBookingIds: updatedDismissed,
       sessionDismissedBookingIds: [],
       dismissedModalBookingIds: [],

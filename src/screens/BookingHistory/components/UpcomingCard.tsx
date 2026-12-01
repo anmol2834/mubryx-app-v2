@@ -1,7 +1,9 @@
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { bookingService } from '@/services/bookingService';
 import Svg, { Circle, Path, Polyline, Rect } from 'react-native-svg';
 import { $variables, styles } from '../bookingHistory.styles';
 import { STATUS_CONFIG, type UpcomingBooking } from '../mockData';
@@ -53,6 +55,8 @@ interface Props {
 
 export const UpcomingCard = memo(function UpcomingCard({ item, onPress, onViewDetails }: Props) {
   const router = useRouter();
+  const queryClient = useQueryClient();
+  const [isCancelling, setIsCancelling] = useState(false);
   const statusCfg = STATUS_CONFIG[item.status] || {
     color: $variables.primaryDark,
     bg: $variables.primaryLight,
@@ -71,6 +75,7 @@ export const UpcomingCard = memo(function UpcomingCard({ item, onPress, onViewDe
   }, [item.id, router]);
 
   const handleCancel = useCallback(() => {
+    if (isCancelling) return;
     Alert.alert(
       'Cancel Booking',
       `Are you sure you want to cancel booking ${item.bookingId}?`,
@@ -79,16 +84,38 @@ export const UpcomingCard = memo(function UpcomingCard({ item, onPress, onViewDe
         {
           text: 'Yes, Cancel',
           style: 'destructive',
-          onPress: () => {
-            Alert.alert(
-              'Cancellation Submitted',
-              'Your service booking cancellation has been received. Our support team will confirm shortly.'
-            );
+          onPress: async () => {
+            setIsCancelling(true);
+            try {
+              const res = await bookingService.cancelBooking(item.id, {
+                reason: 'Customer cancelled from booking history',
+              });
+              if (res.ok) {
+                queryClient.invalidateQueries({ queryKey: ['bookings'] });
+                queryClient.invalidateQueries({ queryKey: ['booking', item.id] });
+                Alert.alert(
+                  'Booking Cancelled',
+                  'Your service booking has been cancelled successfully.'
+                );
+              } else {
+                Alert.alert(
+                  'Cancellation Failed',
+                  res.error || 'Could not cancel this booking. Please contact support.'
+                );
+              }
+            } catch (err: any) {
+              Alert.alert(
+                'Cancellation Failed',
+                err?.message || 'Network error while cancelling booking.'
+              );
+            } finally {
+              setIsCancelling(false);
+            }
           },
         },
       ]
     );
-  }, [item.bookingId]);
+  }, [isCancelling, item.bookingId, item.id, queryClient]);
 
   return (
     <Pressable

@@ -80,7 +80,7 @@ export const ProfileScreen = memo(function ProfileScreen({ onNavigateToTrack }: 
 
   return (
     <View style={[s.root, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={Brand.white} translucent={false} />
+      <StatusBar barStyle="dark-content" />
 
       <ScrollView
         style={s.scroll}

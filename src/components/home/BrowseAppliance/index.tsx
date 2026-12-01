@@ -107,7 +107,7 @@ export const BrowseAppliance = memo(function BrowseAppliance() {
         <View style={styles.seeAllClip}>
           <Pressable
             style={({ pressed }) => [styles.seeAllBtn, pressed && styles.seeAllPressed]}
-            android_ripple={null}
+            android_ripple={undefined}
             accessibilityLabel="View all appliances">
             <Text style={styles.seeAll}>See All →</Text>
           </Pressable>

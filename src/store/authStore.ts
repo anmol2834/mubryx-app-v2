@@ -64,9 +64,13 @@ export const useAuthStore = create<AuthState>((set, get) => {
     if (activeRefreshPromise) return activeRefreshPromise;
 
     activeRefreshPromise = (async () => {
+      let shouldLogout = false;
       try {
         const storedRefreshToken = await Storage.getItem(REFRESH_TOKEN_KEY);
-        if (!storedRefreshToken) return null;
+        if (!storedRefreshToken) {
+          shouldLogout = true;
+          return null;
+        }
         
         const res = await authService.refreshTokens(storedRefreshToken);
         if (isLoggingOut) return null;
@@ -86,13 +90,22 @@ export const useAuthStore = create<AuthState>((set, get) => {
           socketManager.notifyTokenChanged();
           return newAccessToken;
         }
-      } catch (err) {
+
+        // Only force logout when the server explicitly rejects the refresh token (401/403).
+        if (res.statusCode === 401 || res.statusCode === 403) {
+          shouldLogout = true;
+        }
+      } catch (err: any) {
+        const status = err?.response?.status ?? err?.statusCode;
+        if (status === 401 || status === 403) {
+          shouldLogout = true;
+        }
         console.warn('[authStore] Token refresh failed:', err);
       } finally {
         activeRefreshPromise = null;
       }
       
-      if (!isLoggingOut) {
+      if (shouldLogout && !isLoggingOut) {
         await get().logout();
       }
       return null;

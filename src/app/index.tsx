@@ -191,8 +191,6 @@ export default function HomeScreen() {
     <View style={styles.root}>
       <StatusBar
         barStyle="dark-content"
-        backgroundColor={Brand.white}
-        translucent={false}
       />
 
       {/* Home tab — kept mounted, hidden when inactive */}

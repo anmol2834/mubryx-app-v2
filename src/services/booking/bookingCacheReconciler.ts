@@ -14,7 +14,7 @@ function debouncedInvalidateBookings(queryClient: any, effectiveId?: string) {
     );
     pendingBookingIds.clear();
     queryClient.invalidateQueries({ queryKey: ['notifications'], refetchType: 'active' });
-  }, 400);
+  }, 600);
 }
 import { socketManager } from '@/lib/socket';
 import type { QueryClient } from '@tanstack/react-query';
@@ -102,7 +102,12 @@ export interface BookingRealtimePayload {
   reviewRequested?: boolean;
 }
 
-const TERMINAL_STATUSES: BookingStatus[] = ['COMPLETED', 'CANCELLED', 'FAILED'];
+const TERMINAL_STATUSES: BookingStatus[] = [
+  'SERVICE_COMPLETED',
+  'COMPLETED',
+  'CANCELLED',
+  'FAILED',
+];
 
 /**
  * Registers listeners across ALL 20 booking lifecycle events on a Socket.IO instance.
@@ -150,6 +155,26 @@ export function subscribeToAllBookingEvents(
  * 4. Automatic tab transition: moves finished bookings from 'upcoming' -> 'completed'.
  * 5. Instant UI reflection: user never needs to pull-to-refresh to see status changes.
  */
+const recentReconcileSignatures = new Map<string, number>();
+const RECONCILE_DEDUPE_MS = 2000;
+
+function isDuplicateReconcile(signature: string): boolean {
+  const now = Date.now();
+  const prev = recentReconcileSignatures.get(signature);
+  if (prev && now - prev < RECONCILE_DEDUPE_MS) {
+    return true;
+  }
+  recentReconcileSignatures.set(signature, now);
+  if (recentReconcileSignatures.size > 200) {
+    for (const [k, ts] of recentReconcileSignatures) {
+      if (now - ts >= RECONCILE_DEDUPE_MS) {
+        recentReconcileSignatures.delete(k);
+      }
+    }
+  }
+  return false;
+}
+
 export function applyBookingRealtimeUpdate(
   queryClient: QueryClient,
   rawPayload: any,
@@ -166,15 +191,31 @@ export function applyBookingRealtimeUpdate(
   }
 
   const effectiveId = bookingId || bookingNumber;
+  const signature = [
+    effectiveId,
+    payload.status || '',
+    payload.updatedAt || '',
+    payload.happyCode || '',
+    payload.invoiceUrl || '',
+    payload.reviewRequested ? '1' : '0',
+    (payload as any).review ? '1' : '0',
+    payload.technicianId || '',
+  ].join('|');
+  if (isDuplicateReconcile(signature)) {
+    return { success: true, bookingId: effectiveId };
+  }
+
   const incomingUpdatedAt = payload.updatedAt ? new Date(payload.updatedAt).getTime() : Date.now();
-  const isTerminal = payload.status ? TERMINAL_STATUSES.includes(payload.status) : false;
+  const existingCached = queryClient.getQueryData<any>(['booking', effectiveId]);
+  const effectiveStatus = payload.status || existingCached?.status;
+  const isTerminal = effectiveStatus ? TERMINAL_STATUSES.includes(effectiveStatus) : false;
 
   // ── Auto-manage global socket room subscription ─────────────────────────────
   if (effectiveId) {
     if (isTerminal) {
-      socketManager.leaveBooking(effectiveId);
+      socketManager.leaveBooking(effectiveId, true);
     } else {
-      socketManager.joinBooking(effectiveId);
+      socketManager.ensureBooking(effectiveId);
     }
   }
 
@@ -186,31 +227,9 @@ export function applyBookingRealtimeUpdate(
   singleKeys.forEach((key) => {
     queryClient.setQueryData<Booking | any>(['booking', key], (current: any) => {
       if (!current) {
-        return {
-          id: effectiveId,
-          bookingId: effectiveId,
-          bookingNumber: bookingNumber || effectiveId,
-          status: payload.status || 'PENDING_MATCHING',
-          technicianId: payload.technicianId || null,
-          engineer: payload.engineer || null,
-          technician: payload.technician || null,
-          otp: payload.otp ?? null,
-          happyCode: payload.happyCode ?? null,
-          invoiceNumber: payload.invoiceNumber ?? null,
-          invoiceUrl: payload.invoiceUrl ?? null,
-          updatedAt: payload.updatedAt || new Date().toISOString(),
-          items: [],
-          serviceAddress: {
-            label: 'Home',
-            completeAddress: 'Service Address',
-          },
-          pricing: {
-            subtotal: 0,
-            discount: 0,
-            tax: 0,
-            total: 0,
-          },
-        };
+        // Avoid seeding an incomplete synthetic stub (items: [], total: 0);
+        // background invalidation will hydrate the authoritative booking.
+        return current;
       }
 
       if (current.updatedAt) {
@@ -243,24 +262,33 @@ export function applyBookingRealtimeUpdate(
         engineer: mergedEngineer,
         technician: mergedTechnician,
         items: updatedItems,
-        otp: payload.otp ? payload.otp : current.otp,
-        happyCode: payload.happyCode ? payload.happyCode : current.happyCode,
+        ...((payload as any).pricing ? { pricing: (payload as any).pricing } : {}),
+        ...(Array.isArray((payload as any).spareParts) ? { spareParts: (payload as any).spareParts } : {}),
+        ...((payload as any).review ? { review: (payload as any).review, isReviewed: true } : {}),
+        otp: payload.otp !== undefined && payload.otp !== null ? payload.otp : current.otp,
+        happyCode:
+          payload.happyCode !== undefined && payload.happyCode !== null
+            ? payload.happyCode
+            : current.happyCode,
         reviewRequested:
           payload.reviewRequested !== undefined
             ? Boolean(payload.reviewRequested)
             : current.reviewRequested,
         invoiceNumber:
-          payload.invoiceNumber !== undefined
+          payload.invoiceNumber !== undefined && payload.invoiceNumber !== null
             ? payload.invoiceNumber
             : current.invoiceNumber,
         invoiceUrl:
-          payload.invoiceUrl !== undefined
+          payload.invoiceUrl !== undefined && payload.invoiceUrl !== null
             ? payload.invoiceUrl
             : current.invoiceUrl,
         updatedAt: payload.updatedAt || new Date().toISOString(),
       };
     });
   });
+
+  let insertedStub = false;
+  let missingCompletedSource = false;
 
   // ── 2. Reconcile Bookings List Caches ['bookings', ...] ─────────────────────
   const allBookingsQueries = queryClient.getQueryCache().findAll({
@@ -326,18 +354,23 @@ export function applyBookingRealtimeUpdate(
             engineer: mergedEngineer,
             technician: mergedTechnician,
             items: updatedItems,
-            otp: payload.otp !== undefined ? payload.otp : item.otp,
-            happyCode: payload.happyCode !== undefined ? payload.happyCode : item.happyCode,
+            otp: payload.otp !== undefined && payload.otp !== null ? payload.otp : item.otp,
+            happyCode:
+              payload.happyCode !== undefined && payload.happyCode !== null
+                ? payload.happyCode
+                : item.happyCode,
             reviewRequested:
               payload.reviewRequested !== undefined
                 ? Boolean(payload.reviewRequested)
                 : item.reviewRequested,
+            ...((payload as any).pricing ? { pricing: (payload as any).pricing } : {}),
+            ...((payload as any).review ? { review: (payload as any).review, isReviewed: true } : {}),
             invoiceNumber:
-              payload.invoiceNumber !== undefined
+              payload.invoiceNumber !== undefined && payload.invoiceNumber !== null
                 ? payload.invoiceNumber
                 : item.invoiceNumber,
             invoiceUrl:
-              payload.invoiceUrl !== undefined
+              payload.invoiceUrl !== undefined && payload.invoiceUrl !== null
                 ? payload.invoiceUrl
                 : item.invoiceUrl,
             updatedAt: payload.updatedAt || new Date().toISOString(),
@@ -389,26 +422,50 @@ export function applyBookingRealtimeUpdate(
             createdAt: payload.updatedAt || new Date().toISOString(),
             updatedAt: payload.updatedAt || new Date().toISOString(),
           };
+          insertedStub = true;
           return [newItem, ...currentList];
         }
       }
 
       if (isCompleted) {
-        if (isTerminal) {
+        if (isTerminal || eventSource === 'booking:invoice_ready' || payload.invoiceUrl !== undefined || (payload as any).review) {
           if (existingIndex >= 0) {
             const updated = [...currentList];
             const item = updated[existingIndex];
             updated[existingIndex] = {
               ...item,
               status: payload.status || item.status,
+              happyCode:
+                payload.happyCode !== undefined && payload.happyCode !== null
+                  ? payload.happyCode
+                  : item.happyCode,
+              ...((payload as any).pricing ? { pricing: (payload as any).pricing } : {}),
+              ...((payload as any).review ? { review: (payload as any).review, isReviewed: true } : {}),
+              invoiceNumber:
+                payload.invoiceNumber !== undefined && payload.invoiceNumber !== null
+                  ? payload.invoiceNumber
+                  : item.invoiceNumber,
+              invoiceUrl:
+                payload.invoiceUrl !== undefined && payload.invoiceUrl !== null
+                  ? payload.invoiceUrl
+                  : item.invoiceUrl,
               updatedAt: payload.updatedAt || new Date().toISOString(),
             };
             return updated;
-          } else {
+          } else if (isTerminal) {
             const cachedBooking = queryClient.getQueryData<any>(['booking', effectiveId]);
             if (cachedBooking) {
-              return [cachedBooking, ...currentList];
+              return [
+                {
+                  ...cachedBooking,
+                  status: payload.status || cachedBooking.status,
+                  invoiceNumber: payload.invoiceNumber || cachedBooking.invoiceNumber,
+                  invoiceUrl: payload.invoiceUrl || cachedBooking.invoiceUrl,
+                },
+                ...currentList,
+              ];
             }
+            missingCompletedSource = true;
           }
         }
       }
@@ -417,8 +474,24 @@ export function applyBookingRealtimeUpdate(
     });
   });
 
-  // Background non-blocking debounced invalidation to prevent VirtualizedList re-render lag
-  debouncedInvalidateBookings(queryClient, effectiveId);
+  const singleQuery = queryClient.getQueryCache().find({ queryKey: ['booking', effectiveId] });
+  const hasActiveDetailObserver = Boolean(singleQuery && singleQuery.getObserversCount() > 0);
+  const needsServerHydration =
+    insertedStub ||
+    missingCompletedSource ||
+    (hasActiveDetailObserver && !existingCached) ||
+    eventSource === 'NotificationTap' ||
+    payload.status === 'PENDING_MATCHING' ||
+    payload.status === 'TECHNICIAN_SEARCHING' ||
+    payload.status === 'PARTIALLY_ASSIGNED' ||
+    payload.status === 'TECHNICIAN_ASSIGNED' ||
+    payload.status === 'TECHNICIAN_ACCEPTED';
+
+  // Only revalidate over REST when structural/assignment hydration is genuinely needed;
+  // in-place status/review/completion/invoice patches already keep active caches authoritative.
+  if (needsServerHydration) {
+    debouncedInvalidateBookings(queryClient, effectiveId);
+  }
 
   return { success: true, bookingId: effectiveId };
 }

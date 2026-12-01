@@ -24,7 +24,7 @@ export default function TrackerRoute() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={Brand.white} />
+      <StatusBar barStyle="dark-content" />
       <TrackScreen
         isActive={true}
         targetBookingId={params.bookingId || null}

@@ -383,7 +383,7 @@ export const ServiceReviewsModal = memo(function ServiceReviewsModal({
                 <View style={{ paddingVertical: 16 }}>
                   <ActivityIndicator size="small" color={Brand.primary} />
                 </View>
-              ) : null
+              ) : undefined
             }
             onEndReached={handleLoadMore}
             onEndReachedThreshold={0.5}

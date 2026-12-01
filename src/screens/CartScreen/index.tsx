@@ -110,7 +110,7 @@ export default function CartScreen() {
   if (isLoading && !cart) {
     return (
       <View style={cartStyles.root}>
-        <StatusBar barStyle="dark-content" backgroundColor={$variables.white} translucent={false} />
+        <StatusBar barStyle="dark-content" />
         <CartHeader onBack={handleBack} itemCount={0} />
         <CartSkeleton />
       </View>
@@ -120,7 +120,7 @@ export default function CartScreen() {
   if (itemCount === 0 || !cart) {
     return (
       <View style={cartStyles.root}>
-        <StatusBar barStyle="dark-content" backgroundColor={$variables.white} translucent={false} />
+        <StatusBar barStyle="dark-content" />
         <CartHeader onBack={handleBack} itemCount={0} />
         <EmptyCart onExplore={handleExplore} />
         <StickyCheckoutBar total={0} itemCount={0} onCheckout={handleCheckout} />
@@ -130,7 +130,7 @@ export default function CartScreen() {
 
   return (
     <View style={cartStyles.root}>
-      <StatusBar barStyle="dark-content" backgroundColor={$variables.white} translucent={false} />
+      <StatusBar barStyle="dark-content" />
 
       {/* Screen Header */}
       <CartHeader onBack={handleBack} itemCount={itemCount} />

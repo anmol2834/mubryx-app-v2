@@ -1,4 +1,4 @@
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useState } from 'react';
 import {
   Alert,
   Linking,
@@ -10,8 +10,11 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { bookingService } from '@/services/bookingService';
+import { useCompulsoryReviewStore } from '@/store/compulsoryReviewStore';
+import { openInvoiceLink } from '@/utils/invoiceLink';
 import { $variables, styles } from '../track.styles';
 
 import { BookingStatusCard } from '../../TrackService/components/BookingStatusCard';
@@ -54,7 +57,9 @@ export const TrackDetails = memo(function TrackDetails({
   onBack = () => {},
 }: Props) {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const queryClient = useQueryClient();
+  const [isCancelling, setIsCancelling] = useState(false);
   const { booking, isLoading, isRefreshing, hasError, onRefresh, retry } =
     useTrackDetail(bookingId, prefetchedBooking);
 
@@ -127,45 +132,73 @@ export const TrackDetails = memo(function TrackDetails({
   );
 
   const handleCancel = useCallback(() => {
+    if (isCancelling) return;
+    const targetId = booking?.id || booking?.bookingId || bookingId;
+    if (!targetId) return;
+
     Alert.alert('Cancel Booking', 'Are you sure you want to cancel this booking?', [
       { text: 'Keep Booking', style: 'cancel' },
-      { text: 'Yes, Cancel', style: 'destructive', onPress: () => {} },
+      {
+        text: 'Yes, Cancel',
+        style: 'destructive',
+        onPress: async () => {
+          setIsCancelling(true);
+          try {
+            const res = await bookingService.cancelBooking(targetId, {
+              reason: 'Customer cancelled from tracking',
+            });
+            if (res.ok) {
+              queryClient.invalidateQueries({ queryKey: ['bookings'] });
+              queryClient.invalidateQueries({ queryKey: ['booking', targetId] });
+              Alert.alert('Booking Cancelled', 'Your booking has been cancelled.', [
+                { text: 'OK', onPress: onBack },
+              ]);
+            } else {
+              Alert.alert(
+                'Cancellation Failed',
+                res.error || 'Could not cancel this booking. Please contact support.'
+              );
+            }
+          } catch (err: any) {
+            Alert.alert(
+              'Cancellation Failed',
+              err?.message || 'Network error while cancelling booking.'
+            );
+          } finally {
+            setIsCancelling(false);
+          }
+        },
+      },
     ]);
-  }, []);
+  }, [booking?.bookingId, booking?.id, bookingId, isCancelling, onBack, queryClient]);
 
   const handleInvoice = useCallback(() => {
-    const invoiceUrl = booking?.invoiceUrl;
-    // Invoice links are signed by the server; an unsigned fallback would be rejected.
-    const targetUrl = invoiceUrl;
-
-    if (!targetUrl) {
-      Alert.alert(
-        'Invoice Pending',
-        'Your tax invoice is being processed and will be available shortly.'
-      );
-      return;
-    }
-
-    const rawApi = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000/api/v1';
-    const serverOrigin = rawApi.replace(/\/api\/v1\/?$/, '').replace(/\/v1\/?$/, '').replace(/\/$/, '');
-    const fullUrl = targetUrl.startsWith('http')
-      ? targetUrl
-      : `${serverOrigin}${targetUrl.startsWith('/') ? '' : '/'}${targetUrl}`;
-
-    Linking.openURL(fullUrl).catch(() =>
-      Alert.alert('Error', 'Could not open invoice URL')
-    );
+    void openInvoiceLink(booking?.id || bookingId, booking?.invoiceUrl, 'Invoice Pending');
   }, [booking?.invoiceUrl, booking?.id, bookingId]);
 
-  const handleBookAgain = useCallback(
-    () => Alert.alert('Book Again', 'Redirecting to booking service...'),
-    []
-  );
+  const handleBookAgain = useCallback(() => {
+    router.push('/');
+  }, [router]);
 
-  const handleRate = useCallback(
-    () => Alert.alert('Rate Service', 'Rating screen coming soon.'),
-    []
-  );
+  const handleRate = useCallback(() => {
+    if (booking?.isReviewed) {
+      Alert.alert('Already Reviewed', 'Thank you! You have already submitted a review for this service.');
+      return;
+    }
+    const targetId = booking?.id || booking?.bookingId || bookingId;
+    if (!targetId) return;
+    void useCompulsoryReviewStore.getState().setPendingReview(
+      {
+        bookingId: targetId,
+        bookingNumber: booking?.bookingNumber,
+        serviceTitle: booking?.serviceName,
+        technicianName: booking?.engineer?.name,
+        technicianPhoto: booking?.engineer?.photo || null,
+      },
+      true,
+      true,
+    );
+  }, [booking, bookingId]);
 
   const showEngineer =
     booking?.engineer !== null && booking?.currentStage !== 'confirmed';
@@ -182,7 +215,7 @@ export const TrackDetails = memo(function TrackDetails({
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={$variables.white} translucent={false} />
+      <StatusBar barStyle="dark-content" />
 
       <TrackHeader bookingId={displayHeaderBookingId} onBack={onBack} />
 

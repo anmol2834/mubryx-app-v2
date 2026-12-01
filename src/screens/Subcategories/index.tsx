@@ -386,7 +386,7 @@ export function SubcategoriesScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+      <StatusBar barStyle="dark-content" />
 
       {/* ── Top App Bar ── */}
       <View style={styles.topBar}>

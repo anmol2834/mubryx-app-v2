@@ -134,7 +134,7 @@ const NameToaster = memo(function NameToaster({ visible, onSubmit }: NameToaster
   const [name,    setName]    = useState('');
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState('');
-  const inputRef  = useRef<TextInput>(null);
+  const inputRef  = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const isValid = name.trim().length >= 2;
 
@@ -370,7 +370,7 @@ export const OtpScreen = memo(function OtpScreen() {
   const [timer,        setTimer]        = useState(0);
   const [resending,    setResending]    = useState(false);
 
-  const inputRefs = useRef<(TextInput | null)[]>([]);
+  const inputRefs = useRef<(React.ComponentRef<typeof TextInput> | null)[]>([]);
 
   // Auto-focus first box on screen mount
   useEffect(() => {
@@ -454,7 +454,7 @@ export const OtpScreen = memo(function OtpScreen() {
 
   return (
     <View style={s.root}>
-      <StatusBar barStyle="dark-content" backgroundColor={Brand.offWhite} />
+      <StatusBar barStyle="dark-content" />
 
       <KeyboardAvoidingView
         style={s.keyboardView}

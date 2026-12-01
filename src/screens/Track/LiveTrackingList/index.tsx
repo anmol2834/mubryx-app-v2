@@ -1,6 +1,7 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import {
   FlatList,
+  Platform,
   RefreshControl,
   ScrollView,
   StatusBar,
@@ -126,7 +127,7 @@ export const LiveTrackingList = memo(function LiveTrackingList({
   if (isLoading) {
     return (
       <View style={[styles.root, { paddingTop: insets.top }]}>
-        <StatusBar barStyle="dark-content" backgroundColor={$variables.white} translucent={false} />
+        <StatusBar barStyle="dark-content" />
         <ListHeader searchQuery="" onSearchChange={() => {}} showSearch={false} />
         <TrackListSkeleton />
       </View>
@@ -136,7 +137,7 @@ export const LiveTrackingList = memo(function LiveTrackingList({
   if (bookings.length === 0) {
     return (
       <View style={[styles.root, { paddingTop: insets.top }]}>
-        <StatusBar barStyle="dark-content" backgroundColor={$variables.white} translucent={false} />
+        <StatusBar barStyle="dark-content" />
         <ListHeader searchQuery="" onSearchChange={() => {}} showSearch={false} />
         <ScrollView
           contentContainerStyle={{ flexGrow: 1 }}
@@ -158,11 +159,15 @@ export const LiveTrackingList = memo(function LiveTrackingList({
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={$variables.white} translucent={false} />
+      <StatusBar barStyle="dark-content" />
       <FlatList
         data={filteredBookings}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
+        initialNumToRender={8}
+        maxToRenderPerBatch={6}
+        windowSize={5}
+        removeClippedSubviews={Platform.OS === 'android'}
         ListHeaderComponent={
           <ListHeader
             searchQuery={searchQuery}

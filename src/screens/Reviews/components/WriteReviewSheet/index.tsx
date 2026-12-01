@@ -78,7 +78,7 @@ const StarRating = memo(function StarRating({
     <View style={sr.wrap}>
       <View style={sr.starsRow}>
         {[1, 2, 3, 4, 5].map((star) => (
-          <Pressable key={star} onPress={() => onChange(star)} hitSlop={6} android_ripple={null}>
+          <Pressable key={star} onPress={() => onChange(star)} hitSlop={6} android_ripple={undefined}>
             <StarIcon filled={star <= value} />
           </Pressable>
         ))}
@@ -238,7 +238,7 @@ export const WriteReviewSheet = memo(function WriteReviewSheet({
               <Text style={sh.headerSub}>{headerSub}</Text>
             </View>
           </View>
-          <Pressable style={sh.closeBtn} onPress={handleClose} hitSlop={8} android_ripple={null}>
+          <Pressable style={sh.closeBtn} onPress={handleClose} hitSlop={8} android_ripple={undefined}>
             <XIcon />
           </Pressable>
         </View>
@@ -269,7 +269,7 @@ export const WriteReviewSheet = memo(function WriteReviewSheet({
                     key={tag}
                     style={[sh.tag, active && sh.tagActive]}
                     onPress={() => onToggleTag(tag)}
-                    android_ripple={null}>
+                    android_ripple={undefined}>
                     <Text style={[sh.tagText, active && sh.tagTextActive]}>
                       {active ? '✓ ' : ''}{tag}
                     </Text>
@@ -308,12 +308,12 @@ export const WriteReviewSheet = memo(function WriteReviewSheet({
           <Pressable
             style={({ pressed }) => [sh.submitBtn, !canSubmit && sh.submitBtnDisabled, pressed && sh.submitBtnPressed]}
             onPress={canSubmit ? onSubmit : undefined}
-            android_ripple={null}>
+            android_ripple={undefined}>
             <Text style={sh.submitText}>{submitLabel}</Text>
           </Pressable>
           {/* "Maybe Later" only in write mode */}
           {isWrite && (
-            <Pressable style={sh.laterBtn} onPress={handleClose} android_ripple={null}>
+            <Pressable style={sh.laterBtn} onPress={handleClose} android_ripple={undefined}>
               <Text style={sh.laterText}>Maybe Later</Text>
             </Pressable>
           )}

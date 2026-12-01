@@ -1,5 +1,5 @@
 import { Brand, Radius, Spacing, Typography } from '@/constants/brand';
-import { memo, useRef } from 'react';
+import { type ComponentRef, memo, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FILTER_CHIPS } from '../../constants';
 import type { FilterChip, NotificationCategory } from '../../types';
@@ -36,7 +36,7 @@ interface Props {
 }
 
 export const FilterChips = memo(function FilterChips({ activeFilter, onFilterChange }: Props) {
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   return (
     <View style={s.wrapper}>

@@ -1,5 +1,5 @@
 import type { Booking } from '@/types/booking';
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentRef, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   RefreshControl,
   ScrollView,
@@ -101,7 +101,7 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
   const [sort, setSort] = useState<SortOption>('latest');
   const [selectedBooking, setSelectedBooking] = useState<BookingData | null>(null);
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   // Real backend queries for upcoming and completed bookings
   const upcomingQuery = useBookingsQuery('upcoming');
@@ -197,18 +197,19 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
 
   // Open modal handlers
   const handleOpenCompletedDetails = useCallback((item: CompletedBooking) => {
+    const resolvedStatus = item.status || 'Completed';
     setSelectedBooking({
       id: item.id,
       bookingId: item.bookingId,
       service: item.service,
       category: item.category,
       date: item.date,
-      time: 'Completed',
-      status: 'Completed',
+      time: resolvedStatus === 'Cancelled' ? 'Cancelled' : 'Completed',
+      status: resolvedStatus,
       amount: item.amount,
       amountRaw: item.amountRaw,
       technician: item.technician,
-      rating: 4.8,
+      rating: item.rating ?? 4.8,
       location: item.location,
       image: item.image,
       invoiceUrl: item.invoiceUrl,
@@ -244,7 +245,7 @@ export const BookingHistoryScreen = memo(function BookingHistoryScreen() {
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <StatusBar barStyle="dark-content" backgroundColor={$variables.white} translucent={false} />
+      <StatusBar barStyle="dark-content" />
 
       {/* Header */}
       <BookingHeader />

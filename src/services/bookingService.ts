@@ -51,4 +51,15 @@ export const bookingService = {
       body: payload ?? {},
     });
   },
+
+  /**
+   * Refresh a short-lived signed invoice URL for an existing booking.
+   */
+  async getInvoiceUrl(
+    id: string,
+  ): Promise<ApiResponse<{ invoiceUrl: string | null }>> {
+    return apiFetch<{ invoiceUrl: string | null }>(`bookings/${id}/invoice-url`, {
+      method: 'GET',
+    });
+  },
 };

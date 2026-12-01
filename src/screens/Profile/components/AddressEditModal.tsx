@@ -93,7 +93,7 @@ export const AddressEditModal = forwardRef<AddressEditModalHandle, AddressEditMo
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const abortControllerRef = useRef<AbortController | null>(null);
     const searchSeqRef = useRef<number>(0);
-    const scrollViewRef = useRef<ScrollView>(null);
+    const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
     const [keyboardHeight, setKeyboardHeight] = useState(0);
 
     // Live coverage check whenever postalCode or fullAddress changes

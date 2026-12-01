@@ -114,7 +114,7 @@ export const LogoutSection = memo(function LogoutSection({ visible, onLogoutPres
               <LogoutIcon />
               <Text style={sheetS.headerTitle}>Log Out?</Text>
             </View>
-            <Pressable style={sheetS.closeBtn} onPress={handleClose} hitSlop={8} android_ripple={null}>
+            <Pressable style={sheetS.closeBtn} onPress={handleClose} hitSlop={8} android_ripple={undefined}>
               <XIcon />
             </Pressable>
           </View>
@@ -131,14 +131,14 @@ export const LogoutSection = memo(function LogoutSection({ visible, onLogoutPres
                   onConfirm();
                   handleClose();
                 }}
-                android_ripple={null}>
+                android_ripple={undefined}>
                 <Text style={sheetS.confirmText}>Yes, Log Out</Text>
               </Pressable>
               
               <Pressable
                 style={sheetS.cancelBtn}
                 onPress={handleClose}
-                android_ripple={null}>
+                android_ripple={undefined}>
                 <Text style={sheetS.cancelText}>Cancel</Text>
               </Pressable>
             </View>

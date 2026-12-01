@@ -19,7 +19,7 @@ const OfferCard = memo(function OfferCard({
       <View style={styles.cardClip}>
         <Pressable
           style={({ pressed }) => [styles.pressable, pressed && styles.pressablePressed]}
-          android_ripple={null}
+          android_ripple={undefined}
           accessibilityLabel={item.title}>
           <LinearGradient
             colors={item.gradient}
@@ -44,7 +44,7 @@ const OfferCard = memo(function OfferCard({
               <View style={styles.ctaBtnClip}>
                 <Pressable
                   style={({ pressed }) => [styles.ctaBtn, pressed && styles.ctaBtnPressed]}
-                  android_ripple={null}
+                  android_ripple={undefined}
                   accessibilityLabel={`Book ${item.title}`}>
                   <Text style={styles.ctaText}>Book Service</Text>
                 </Pressable>

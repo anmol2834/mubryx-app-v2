@@ -67,7 +67,7 @@ export const SearchBar = memo(function SearchBar() {
           <View key={chip} style={styles.chipClip}>
             <Pressable
               style={({ pressed }) => [styles.chip, pressed && styles.chipPressed]}
-              android_ripple={null}>
+              android_ripple={undefined}>
               <TrendingIcon color={Brand.primary} />
               <Animated.Text style={styles.chipText}>{chip}</Animated.Text>
             </Pressable>

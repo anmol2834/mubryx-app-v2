@@ -27,17 +27,29 @@ const getBaseUrl = (): string => {
     }
   }
   if (process.env.EXPO_PUBLIC_API_URL) {
-    const raw = process.env.EXPO_PUBLIC_API_URL.replace(/\/$/, '');
-    if (!__DEV__ && (raw.includes('10.') || raw.includes('localhost') || raw.includes('192.168.'))) {
+    const raw = process.env.EXPO_PUBLIC_API_URL.trim().replace(/^["']|["']$/g, '').replace(/\/$/, '');
+    if (
+      !__DEV__ &&
+      (raw.includes('10.') ||
+        raw.includes('172.') ||
+        raw.includes('localhost') ||
+        raw.includes('192.168.') ||
+        raw.includes('127.0.0.1'))
+    ) {
       return DEFAULT_PRODUCTION_URL;
     }
     try {
-      return new URL(raw).origin;
+      const origin = new URL(raw).origin;
+      return origin.startsWith('http://api.mubryx.com')
+        ? origin.replace('http://api.mubryx.com', 'https://api.mubryx.com')
+        : origin;
     } catch {
       return raw.replace(/\/api\/v1$/, '').replace(/\/api$/, '');
     }
   }
-  return Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000';
+  return __DEV__
+    ? (Platform.OS === 'android' ? 'http://10.0.2.2:3000' : 'http://localhost:3000')
+    : DEFAULT_PRODUCTION_URL;
 };
 
 const client = new RealtimeClient({
@@ -66,7 +78,8 @@ export const socketManager = {
   destroy: () => client.disconnect(),
   notifyTokenChanged: () => client.notifyTokenChanged(),
   joinBooking: (bookingId: string) => client.joinBooking(bookingId),
-  leaveBooking: (bookingId: string) => client.leaveBooking(bookingId),
+  ensureBooking: (bookingId: string) => client.ensureBooking(bookingId),
+  leaveBooking: (bookingId: string, force?: boolean) => client.leaveBooking(bookingId, force),
   requestSync: () => client.requestSync(),
   resync: (reason?: ResyncReason) => client.resync(reason),
   onResync: (l: (reason: ResyncReason) => void) => client.onResync(l),

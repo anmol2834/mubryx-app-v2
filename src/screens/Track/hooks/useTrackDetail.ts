@@ -61,8 +61,8 @@ export function useTrackDetail(
   useEffect(() => {
     if (!bookingId) return;
 
-    // Join the dedicated booking room on mount
-    socketManager.joinBooking(bookingId);
+    // Join the dedicated booking room idempotently on mount
+    socketManager.ensureBooking(bookingId);
     const socket = socketManager.connect();
     if (!socket) return;
 

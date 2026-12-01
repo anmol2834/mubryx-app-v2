@@ -1,5 +1,5 @@
 import { Brand } from '@/constants/brand';
-import type { ImageSourcePropType } from 'react-native';
+import type { AssetSource } from '@/utils/categoryImages';
 
 export type BookingStatus = 'Completed' | 'Confirmed' | 'Pending' | 'Assigned' | 'In Progress' | 'Cancelled';
 
@@ -14,10 +14,14 @@ export interface CompletedBooking {
   technician: string;
   amount: string;
   amountRaw: number;
-  image: ImageSourcePropType;
+  image: AssetSource;
   timestamp: number;
   invoiceNumber?: string | null;
   invoiceUrl?: string | null;
+  status?: BookingStatus;
+  statusRaw?: string;
+  isReviewed?: boolean;
+  rating?: number | null;
   items?: any[];
 }
 
@@ -33,10 +37,13 @@ export interface UpcomingBooking {
   amount: string;
   amountRaw: number;
   status: BookingStatus;
-  image: ImageSourcePropType;
+  image: AssetSource;
   timestamp: number;
   invoiceNumber?: string | null;
   invoiceUrl?: string | null;
+  statusRaw?: string;
+  isReviewed?: boolean;
+  rating?: number | null;
   items?: any[];
 }
 

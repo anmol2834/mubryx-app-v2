@@ -1,11 +1,11 @@
 import { HERO_BANNERS } from '@/constants/homeData';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AppState,
   FlatList,
   NativeScrollEvent,
   NativeSyntheticEvent,
-  Platform,
   Pressable,
   View,
 } from 'react-native';
@@ -102,9 +102,27 @@ export const HeroCarousel = memo(function HeroCarousel() {
     }
   }, []);
 
+  // Autoplay only while Home is on screen and the app is in the foreground.
+  // A timer that keeps scrolling a hidden or backgrounded list wastes work
+  // and makes VirtualizedList report "large list that is slow to update"
+  // (scroll events spaced > 500 ms apart while no frames are drawn).
+  const focusedRef = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      focusedRef.current = true;
+      if (AppState.currentState === 'active') startTimer();
+      return () => {
+        focusedRef.current = false;
+        stopTimer();
+      };
+    }, [startTimer, stopTimer])
+  );
   useEffect(() => {
-    startTimer();
-    return () => stopTimer();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && focusedRef.current) startTimer();
+      else stopTimer();
+    });
+    return () => sub.remove();
   }, [startTimer, stopTimer]);
 
   const onMomentumScrollEnd = useCallback(
@@ -136,7 +154,9 @@ export const HeroCarousel = memo(function HeroCarousel() {
         disableIntervalMomentum={true}
         onMomentumScrollEnd={onMomentumScrollEnd}
         onScrollBeginDrag={stopTimer}
-        onScrollEndDrag={startTimer}
+        onScrollEndDrag={() => {
+          if (focusedRef.current && AppState.currentState === 'active') startTimer();
+        }}
         initialNumToRender={TOTAL_BANNERS}
         maxToRenderPerBatch={TOTAL_BANNERS}
         windowSize={TOTAL_BANNERS}

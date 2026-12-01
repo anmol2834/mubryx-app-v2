@@ -162,7 +162,7 @@ const ErrorState = memo(function ErrorState({
       <Text style={es.emoji}>😕</Text>
       <Text style={es.title}>Something went wrong</Text>
       <Text style={es.message}>{message}</Text>
-      <Pressable style={es.retryBtn} onPress={onRetry} android_ripple={null}>
+      <Pressable style={es.retryBtn} onPress={onRetry} android_ripple={undefined}>
         <Text style={es.retryText}>Try Again</Text>
       </Pressable>
       <Pressable onPress={onCancel} hitSlop={8}>
@@ -298,7 +298,7 @@ export const FindingTechnicianSheet = memo(function FindingTechnicianSheet({
                 style={({ pressed }) => [s.cancelBtn, pressed && s.cancelBtnPressed]}
                 onPress={onCancel}
                 disabled={isCancelling}
-                android_ripple={null}>
+                android_ripple={undefined}>
                 <Text style={s.cancelText}>
                   {isCancelling ? 'Cancelling...' : 'Cancel Booking'}
                 </Text>

@@ -244,19 +244,19 @@ const QuickActions = memo(function QuickActions({
 }: { onCall: () => void; onChat: () => void; onTrack: () => void }) {
   return (
     <View style={qa.row}>
-      <Pressable style={({ pressed }) => [qa.btn, pressed && qa.pressed]} onPress={onCall} android_ripple={null}>
+      <Pressable style={({ pressed }) => [qa.btn, pressed && qa.pressed]} onPress={onCall} android_ripple={undefined}>
         <View style={[qa.iconWrap, { backgroundColor: Brand.primarySoft }]}>
           <PhoneIcon />
         </View>
         <Text style={qa.label}>Call</Text>
       </Pressable>
-      <Pressable style={({ pressed }) => [qa.btn, pressed && qa.pressed]} onPress={onChat} android_ripple={null}>
+      <Pressable style={({ pressed }) => [qa.btn, pressed && qa.pressed]} onPress={onChat} android_ripple={undefined}>
         <View style={[qa.iconWrap, { backgroundColor: '#E0F2F1' }]}>
           <ChatIcon />
         </View>
         <Text style={qa.label}>Chat</Text>
       </Pressable>
-      <Pressable style={({ pressed }) => [qa.btn, pressed && qa.pressed]} onPress={onTrack} android_ripple={null}>
+      <Pressable style={({ pressed }) => [qa.btn, pressed && qa.pressed]} onPress={onTrack} android_ripple={undefined}>
         <View style={[qa.iconWrap, { backgroundColor: '#FFF3E0' }]}>
           <TrackIcon />
         </View>
@@ -460,13 +460,13 @@ export const TechnicianAssignedSheet = memo(function TechnicianAssignedSheet({
           <Pressable
             style={({ pressed }) => [s.trackBtn, pressed && s.btnPressed]}
             onPress={() => onTrack(result?.bookingId || (result as any)?.id)}
-            android_ripple={null}>
+            android_ripple={undefined}>
             <Text style={s.trackBtnText}>Track Service</Text>
           </Pressable>
           <Pressable
             style={({ pressed }) => [s.homeBtn, pressed && s.btnPressed]}
             onPress={onBackHome}
-            android_ripple={null}>
+            android_ripple={undefined}>
             <Text style={s.homeBtnText}>Back to Home</Text>
           </Pressable>
         </View>

@@ -161,7 +161,7 @@ export function useBookingFlow(): UseBookingFlowReturn {
     const targetBookingId = bookingResult?.bookingId;
     if (!targetBookingId) return;
 
-    socketManager.joinBooking(targetBookingId);
+    socketManager.ensureBooking(targetBookingId);
     const socket = socketManager.connect();
     if (!socket) return;
 

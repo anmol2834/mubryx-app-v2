@@ -18,10 +18,15 @@ export function CustomerNotificationProvider({ children }: { children: React.Rea
   // Auto-join active upcoming booking rooms so real-time events & location updates arrive anywhere
   useEffect(() => {
     if (upcomingQuery.data && Array.isArray(upcomingQuery.data)) {
+      const terminal = new Set(['COMPLETED', 'CANCELLED', 'FAILED', 'SERVICE_COMPLETED']);
+      const activeIds = new Set<string>();
       upcomingQuery.data.forEach((b) => {
         const id = b.id || b.bookingId;
-        if (id && !['COMPLETED', 'CANCELLED', 'FAILED', 'SERVICE_COMPLETED'].includes(b.status)) {
-          socketManager.joinBooking(id);
+        if (id && !terminal.has(b.status)) {
+          activeIds.add(id);
+          socketManager.ensureBooking(id);
+        } else if (id && terminal.has(b.status)) {
+          socketManager.leaveBooking(id, true);
         }
       });
     }

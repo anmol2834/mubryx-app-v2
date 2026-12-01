@@ -13,13 +13,23 @@ const resolveApiBaseUrl = (): string => {
       return 'http://127.0.0.1:3000/api/v1';
     }
   }
-  const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+  const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/^["']|["']$/g, '');
   if (envUrl) {
     // In release/production builds, guarantee we never connect to a local/stale IP
-    if (!__DEV__ && (envUrl.includes('10.') || envUrl.includes('localhost') || envUrl.includes('192.168.'))) {
+    if (
+      !__DEV__ &&
+      (envUrl.includes('10.') ||
+        envUrl.includes('172.') ||
+        envUrl.includes('localhost') ||
+        envUrl.includes('192.168.') ||
+        envUrl.includes('127.0.0.1'))
+    ) {
       return PRODUCTION_API_URL;
     }
-    return envUrl.endsWith('/v1') ? envUrl : `${envUrl.replace(/\/$/, '')}/v1`;
+    const normalized = envUrl.startsWith('http://api.mubryx.com')
+      ? envUrl.replace('http://api.mubryx.com', 'https://api.mubryx.com')
+      : envUrl;
+    return normalized.endsWith('/v1') ? normalized : `${normalized.replace(/\/$/, '')}/v1`;
   }
   return __DEV__ ? DEFAULT_DEV_API_URL : PRODUCTION_API_URL;
 };

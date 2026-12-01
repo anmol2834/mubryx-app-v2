@@ -5,7 +5,10 @@ import { useAuthStore } from '@/store/authStore';
 import { apiFetch } from '@/services/apiClient';
 import { queryClient } from '@/api/queryClient';
 import { useCompulsoryReviewStore } from '@/store/compulsoryReviewStore';
+import { applyBookingRealtimeUpdate } from '@/services/booking/bookingCacheReconciler';
 import { CompulsoryReviewModal } from './CompulsoryReviewModal';
+
+const FOREGROUND_CHECK_COOLDOWN_MS = 10000;
 
 export function CompulsoryReviewProvider({ children }: { children: React.ReactNode }) {
   const user = useAuthStore((s) => s.user);
@@ -13,8 +16,10 @@ export function CompulsoryReviewProvider({ children }: { children: React.ReactNo
   const hydrateStore = useCompulsoryReviewStore((s) => s.hydrateStore);
   const setPendingReview = useCompulsoryReviewStore((s) => s.setPendingReview);
   const setHappyCodeRevealed = useCompulsoryReviewStore((s) => s.setHappyCodeRevealed);
+  const clearPendingReview = useCompulsoryReviewStore((s) => s.clearPendingReview);
 
-  const appStateRef = useRef<AppStateStatus>(AppState.currentState);
+  const appStateRef = useRef<AppStateStatus>((AppState.currentState as AppStateStatus) || 'active');
+  const lastForegroundCheckAtRef = useRef<number>(0);
 
   // 1. Check backend for any active booking requiring compulsory review
   const checkPendingReviewFromApi = useCallback(async () => {
@@ -104,12 +109,18 @@ export function CompulsoryReviewProvider({ children }: { children: React.ReactNo
     }, 60000);
 
     const subscription = AppState.addEventListener('change', (nextAppState) => {
-      if (appStateRef.current.match(/inactive|background/) && nextAppState === 'active') {
+      const prevAppState = appStateRef.current;
+      appStateRef.current = nextAppState;
+      if (prevAppState !== 'active' && nextAppState === 'active') {
+        const now = Date.now();
+        if (now - lastForegroundCheckAtRef.current < FOREGROUND_CHECK_COOLDOWN_MS) {
+          return;
+        }
+        lastForegroundCheckAtRef.current = now;
         console.log('[CompulsoryReviewProvider] App brought to foreground — checking pending reviews');
         socketManager.connect();
         checkPendingReviewFromApi();
       }
-      appStateRef.current = nextAppState;
     });
 
     return () => {
@@ -159,41 +170,73 @@ export function CompulsoryReviewProvider({ children }: { children: React.ReactNo
       }
     };
 
-    // Also handle status_changed if it carries reviewRequested flag
+    // Also handle status_changed if it carries reviewRequested flag or terminal cancellation
     const handleStatusChanged = (envelope: any) => {
       const payload = envelope?.data || envelope;
-      if (payload?.reviewRequested && payload?.bookingId) {
+      const targetBookingId = payload?.bookingId || payload?.id;
+      if (
+        (payload?.status === 'CANCELLED' || payload?.status === 'FAILED') &&
+        targetBookingId &&
+        useCompulsoryReviewStore.getState().pendingBooking?.bookingId === targetBookingId
+      ) {
+        clearPendingReview();
+        return;
+      }
+      if (payload?.reviewRequested && targetBookingId) {
         handleReviewRequested(envelope);
       }
     };
 
-    // Listen for review submission confirmation -> reveals happy code
-    const handleReviewSubmitted = (envelope: any) => {
+    const handleCancelled = (envelope: any) => {
       const payload = envelope?.data || envelope;
-      const key = `review_submitted_${payload?.bookingId}`;
+      const targetBookingId = payload?.bookingId || payload?.id;
+      if (
+        targetBookingId &&
+        useCompulsoryReviewStore.getState().pendingBooking?.bookingId === targetBookingId
+      ) {
+        clearPendingReview();
+      }
+    };
+
+    // Listen for review submission or happy code generation -> reveals happy code & refreshes caches
+    const handleHappyCodeReveal = (envelope: any) => {
+      const payload = envelope?.data || envelope;
+      const targetBookingId = payload?.bookingId || payload?.id;
+      const key = `review_submitted_${targetBookingId}`;
       const now = Date.now();
       if (lastEventTsRef.current[key] && now - lastEventTsRef.current[key] < 2000) {
         return;
       }
       lastEventTsRef.current[key] = now;
 
-      console.log('[CompulsoryReviewProvider] Real-time review submitted event received:', payload?.bookingId);
+      const currentPendingId = useCompulsoryReviewStore.getState().pendingBooking?.bookingId;
+      if (currentPendingId && targetBookingId && currentPendingId !== targetBookingId) {
+        return;
+      }
 
       if (payload?.happyCode) {
-        setHappyCodeRevealed(payload.happyCode);
+        setHappyCodeRevealed(String(payload.happyCode));
+      }
+
+      if (targetBookingId) {
+        applyBookingRealtimeUpdate(queryClient, payload, 'CompulsoryReviewProvider');
       }
     };
 
     socket.on('booking:review_requested', handleReviewRequested);
     socket.on('booking:status_changed', handleStatusChanged);
-    socket.on('booking:review_submitted', handleReviewSubmitted);
+    socket.on('booking:review_submitted', handleHappyCodeReveal);
+    socket.on('booking:happy_code_generated', handleHappyCodeReveal);
+    socket.on('booking:cancelled', handleCancelled);
 
     return () => {
       socket.off('booking:review_requested', handleReviewRequested);
       socket.off('booking:status_changed', handleStatusChanged);
-      socket.off('booking:review_submitted', handleReviewSubmitted);
+      socket.off('booking:review_submitted', handleHappyCodeReveal);
+      socket.off('booking:happy_code_generated', handleHappyCodeReveal);
+      socket.off('booking:cancelled', handleCancelled);
     };
-  }, [token, user?.id, setPendingReview, setHappyCodeRevealed]);
+  }, [token, user?.id, setPendingReview, setHappyCodeRevealed, clearPendingReview]);
 
   return (
     <>

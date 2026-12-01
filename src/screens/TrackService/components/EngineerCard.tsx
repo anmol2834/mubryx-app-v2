@@ -1,7 +1,8 @@
 import { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Path } from 'react-native-svg';
+import { resolveApiMediaUrl } from '@/utils/invoiceLink';
 import { $variables, styles } from '../../Track/track.styles';
 import type { Engineer } from '../../Profile/constants';
 
@@ -44,7 +45,7 @@ export const EngineerCard = memo(function EngineerCard({
   onChat,
   hideContactActions,
 }: Props) {
-  const photoUri = engineer.photo || (engineer as any).profilePhoto;
+  const photoUri = resolveApiMediaUrl(engineer.photo || (engineer as any).profilePhoto);
 
   return (
     <View style={styles.sectionCard}>
@@ -52,7 +53,7 @@ export const EngineerCard = memo(function EngineerCard({
 
       <View style={styles.proCardRow}>
         <View style={styles.proLeftCol}>
-          {photoUri && /^(http|https|data):/i.test(photoUri) ? (
+          {photoUri ? (
             <ExpoImage
               source={{ uri: photoUri }}
               style={styles.proAvatarLg}

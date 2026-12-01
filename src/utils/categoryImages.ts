@@ -1,6 +1,6 @@
-import { ImageSourcePropType } from 'react-native';
+export type AssetSource = number | { uri: string };
 
-const LOCAL_WEBP_MAP: Record<string, ImageSourcePropType> = {
+const LOCAL_WEBP_MAP: Record<string, AssetSource> = {
   // Appliance & Quick Services local assets
   'ac-service.webp': require('@/assets/images/ac-service.webp'),
   'fridge-service.webp': require('@/assets/images/fridge-service.webp'),
@@ -40,7 +40,7 @@ const LOCAL_WEBP_MAP: Record<string, ImageSourcePropType> = {
 /**
  * Direct mapping from SubCategory slugs to bundled assets for instant offline resolution
  */
-const CLEANING_SLUG_MAP: Record<string, ImageSourcePropType> = {
+const CLEANING_SLUG_MAP: Record<string, AssetSource> = {
   'full-home-cleaning': LOCAL_WEBP_MAP['full-home-cleaning.webp'],
   'sofa-cleaning': LOCAL_WEBP_MAP['sofa-cleaning.webp'],
   'bathroom-cleaning': LOCAL_WEBP_MAP['bathroom-cleaning.webp'],
@@ -80,7 +80,7 @@ export function getCategoryAssetSource(
   imagePath?: string | null,
   slug?: string | null,
   name?: string | null
-): ImageSourcePropType {
+): AssetSource {
   const normalizedSlug = (slug || '').trim().toLowerCase();
   const term = (normalizedSlug || (name || '')).toLowerCase().trim();
   const isCleaningContext =

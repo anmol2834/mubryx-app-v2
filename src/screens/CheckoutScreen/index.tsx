@@ -252,7 +252,7 @@ export default function CheckoutScreen() {
 
   return (
     <View style={checkoutStyles.root}>
-      <StatusBar barStyle="dark-content" backgroundColor={$variables.white} translucent={false} />
+      <StatusBar barStyle="dark-content" />
 
       {/* Screen Header */}
       <CheckoutHeader onBack={handleBack} />
