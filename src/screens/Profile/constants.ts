@@ -254,6 +254,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
       { id: 'edit_profile', label: 'Edit Profile', subtitle: 'Name, photo, bio', iconType: 'user', iconColor: '#1565C0', iconBg: '#E3F2FD', hasChevron: true },
       { id: 'phone', label: 'Phone Number', iconType: 'phone', iconColor: '#2E7D32', iconBg: '#E8F5E9', hasChevron: false },
       { id: 'email', label: 'Email Address', iconType: 'mail', iconColor: '#6A1B9A', iconBg: '#F3E5F5', hasChevron: true },
+      // Google Play requires an in-app path to request account deletion.
+      { id: 'delete_account', label: 'Delete Account', subtitle: 'Request deletion of your account and data', iconType: 'trash', iconColor: '#C62828', iconBg: '#FFEBEE', hasChevron: true, danger: true },
     ],
   },
   {
@@ -272,7 +274,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
       { id: 'privacy', label: 'Privacy Policy', iconType: 'shield', iconColor: '#546E7A', iconBg: '#ECEFF1', hasChevron: true },
       { id: 'refund', label: 'Refund Policy', iconType: 'doc', iconColor: '#546E7A', iconBg: '#ECEFF1', hasChevron: true },
       { id: 'technician', label: 'Become Technician', iconType: 'user', iconColor: '#1565C0', iconBg: '#E3F2FD', hasChevron: true },
-      { id: 'version', label: 'App Version', subtitle: 'v1.0.0 (Build 100)', iconType: 'info', iconColor: '#90A4AE', iconBg: '#F5F5F5', hasChevron: false },
+      { id: 'version', label: 'App Version', iconType: 'info', iconColor: '#90A4AE', iconBg: '#F5F5F5', hasChevron: false },
     ],
   },
 ];

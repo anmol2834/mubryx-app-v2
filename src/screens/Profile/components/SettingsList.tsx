@@ -2,7 +2,15 @@ import { Brand, Radius, Shadow, Spacing, Typography } from '@/constants/brand';
 import { memo, useCallback, useState, useRef, useEffect } from 'react';
 import { Animated, Easing, Keyboard, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Path, Polyline, Rect } from 'react-native-svg';
+import Constants from 'expo-constants';
 import { type SettingsSection, type UserProfile } from '../constants';
+
+/** Real installed version, e.g. "v1.0.1 (8)". */
+function appVersionLabel(): string {
+  const version = Constants.expoConfig?.version ?? '';
+  const build = (Constants as any).nativeBuildVersion ?? Constants.expoConfig?.android?.versionCode;
+  return version ? `v${version}${build ? ` (${build})` : ''}` : '';
+}
 
 function SettingIcon({ type, color }: { type: string; color: string }) {
   const base = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none' as const, stroke: color, strokeWidth: '2', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
@@ -21,6 +29,7 @@ function SettingIcon({ type, color }: { type: string; color: string }) {
     case 'share': return <Svg {...base}><Circle cx="18" cy="5" r="3" /><Circle cx="6" cy="12" r="3" /><Circle cx="18" cy="19" r="3" /><Path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98" /></Svg>;
     case 'doc': return <Svg {...base}><Path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><Polyline points="14 2 14 8 20 8" /><Path d="M16 13H8M16 17H8M10 9H8" /></Svg>;
     case 'shield': return <Svg {...base}><Path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></Svg>;
+    case 'trash': return <Svg {...base}><Polyline points="3 6 5 6 21 6" /><Path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><Path d="M10 11v6M14 11v6" /><Path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /></Svg>;
     case 'info': return <Svg {...base}><Circle cx="12" cy="12" r="10" /><Path d="M12 16v-4M12 8h.01" /></Svg>;
     default: return <Svg {...base}><Circle cx="12" cy="12" r="10" /></Svg>;
   }
@@ -167,6 +176,7 @@ const SettingsRow = memo(function SettingsRow({ row, onPress, biometricEnabled, 
           <Text style={[styles.rowLabel, row.danger && styles.dangerText]}>{row.label}</Text>
           {(() => {
             let subtitle = row.subtitle;
+            if (row.id === 'version') subtitle = appVersionLabel();
             if (user) {
               if (row.id === 'phone') subtitle = user.phone;
               if (row.id === 'email') subtitle = user.email || 'Add email address';

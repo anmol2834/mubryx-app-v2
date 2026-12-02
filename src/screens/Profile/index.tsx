@@ -1,6 +1,6 @@
 import { Brand } from '@/constants/brand';
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
-import { Linking, RefreshControl, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
+import { Linking, RefreshControl, ScrollView, Share, StatusBar, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useRouter } from 'expo-router';
@@ -15,6 +15,10 @@ import { SettingsList } from './components/SettingsList';
 import { UpcomingBookingCard } from './components/UpcomingBookingCard';
 import { QUICK_ACTIONS, SETTINGS_SECTIONS, STAT_CARDS } from './constants';
 import { useProfile } from './hooks/useProfile';
+
+const SITE_URL = 'https://www.mubryx.com';
+const ANDROID_PACKAGE = 'com.mubryx.customer';
+const PLAY_STORE_URL = `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}`;
 
 const Divider = memo(function Divider() {
   return <View style={s.divider} />;
@@ -50,11 +54,23 @@ export const ProfileScreen = memo(function ProfileScreen({ onNavigateToTrack }: 
     } else if (id === 'call') {
       Linking.openURL('tel:+919875134775');
     } else if (id === 'terms') {
-      Linking.openURL('https://mubryx-kv2x.vercel.app/terms-and-conditions');
+      Linking.openURL(`${SITE_URL}/terms-and-conditions`);
     } else if (id === 'privacy') {
-      Linking.openURL('https://mubryx-kv2x.vercel.app/privacy-policy');
+      Linking.openURL(`${SITE_URL}/privacy-policy`);
     } else if (id === 'refund') {
-      Linking.openURL('https://mubryx-kv2x.vercel.app/privacy-policy');
+      Linking.openURL(`${SITE_URL}/refund-policy`);
+    } else if (id === 'delete_account') {
+      Linking.openURL(`${SITE_URL}/delete-account/customer`);
+    } else if (id === 'technician') {
+      Linking.openURL(`${SITE_URL}/partner`);
+    } else if (id === 'rate') {
+      Linking.openURL(`market://details?id=${ANDROID_PACKAGE}`).catch(() =>
+        Linking.openURL(PLAY_STORE_URL),
+      );
+    } else if (id === 'share') {
+      Share.share({
+        message: `Book trusted home appliance repair & cleaning with Mubryx: ${PLAY_STORE_URL}`,
+      }).catch(() => {});
     } else {
       profile.onSettingsRowPress(id);
     }
