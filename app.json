@@ -1,7 +1,8 @@
 {
   "expo": {
     "name": "Mubryx-App",
-    "slug": "Mubryx-App",
+    "slug": "mubryx",
+    "owner": "anmolsinha",
     "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -11,14 +12,14 @@
       "policy": "appVersion"
     },
     "updates": {
-      "url": "https://u.expo.dev/52afeeb9-6d12-4014-9276-5ec93194da13",
+      "url": "https://u.expo.dev/ef990f94-1d0b-4780-b86e-a48c9ddc6ace",
       "enabled": true,
       "fallbackToCacheTimeout": 0,
       "checkAutomatically": "ON_LOAD"
     },
     "android": {
       "package": "com.mubryx.customer",
-      "versionCode": 7,
+      "versionCode": 9,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/icon.png",
         "backgroundColor": "#FFFFFF"
@@ -76,7 +77,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "52afeeb9-6d12-4014-9276-5ec93194da13"
+        "projectId": "ef990f94-1d0b-4780-b86e-a48c9ddc6ace"
       }
     }
   }

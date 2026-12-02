@@ -3,6 +3,7 @@ import { Storage } from '@/services/storage';
 import {
   GEOCODING_BASE_URL,
   GOOGLE_GEOCODING_API_KEY,
+  googleApiHeaders,
   GPS_MAX_AGE_MS,
   GPS_TIMEOUT_MS,
   LOCATION_CHANGE_THRESHOLD_METERS,
@@ -145,8 +146,10 @@ async function reverseGeocodeWithExpo(coords: Coordinates): Promise<LocationAddr
 }
 
 async function reverseGeocodeWithGoogle(coords: Coordinates): Promise<LocationAddress> {
+  // Geocoding (legacy endpoint) reads the key only from the URL; the
+  // Android-restriction headers still travel in the request headers.
   const url = `${GEOCODING_BASE_URL}?latlng=${coords.latitude},${coords.longitude}&key=${GOOGLE_GEOCODING_API_KEY}`;
-  const res = await fetch(url);
+  const res = await fetch(url, { headers: googleApiHeaders() });
   const json = await res.json();
   if (json.status !== 'OK' || !json.results?.length) throw new Error('Google geocoding failed');
   const result = json.results[0];
@@ -288,11 +291,7 @@ export async function fetchGooglePlaceDetails(
     )}?fields=id,displayName,formattedAddress,location,addressComponents`;
 
     const res = await withTimeout(
-      fetch(url, {
-        headers: {
-          'X-Goog-Api-Key': GOOGLE_GEOCODING_API_KEY,
-        },
-      }),
+      fetch(url, { headers: googleApiHeaders() }),
       5000,
       'GooglePlaceDetailsNew'
     );
@@ -421,10 +420,7 @@ export async function searchPlacePredictions(
       const res = await withTimeout(
         fetch('https://places.googleapis.com/v1/places:autocomplete', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Goog-Api-Key': GOOGLE_GEOCODING_API_KEY,
-          },
+          headers: googleApiHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify(requestBody),
         }),
         5000,
