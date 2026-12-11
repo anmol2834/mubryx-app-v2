@@ -121,6 +121,8 @@ export class RealtimeClient {
   private refreshInFlight: Promise<string | null> | null = null;
 
   private appState: AppStateStatus = (AppState.currentState as AppStateStatus) || 'active';
+  /** When connect() was first called after a stop (degraded polling before any connection). */
+  private startedAt: number | null = null;
   private backgroundedAt: number | null = null;
 
   readonly facade: RealtimeSocket;
@@ -163,6 +165,7 @@ export class RealtimeClient {
 
   /** Starts (or keeps) the connection and returns the stable socket handle. */
   connect(): RealtimeSocket {
+    if (this.stopped) this.startedAt = Date.now();
     this.stopped = false;
     this.startSupervisor();
     this.ensureSocket();
@@ -557,10 +560,11 @@ export class RealtimeClient {
     // Not connected: make sure something is retrying.
     if (!s.active && !this.reconnectTimer) this.scheduleReconnect();
 
-    // Degraded mode: keep the UI fresh over HTTP until the socket is back.
-    const downFor = this.lastDisconnectedAt ? Date.now() - this.lastDisconnectedAt : Infinity;
+    // Degraded mode: keep the UI fresh over HTTP until the socket is back —
+    // also when it has not connected even once yet (server down at app start).
+    const downSince = this.hasConnectedBefore ? this.lastDisconnectedAt : this.startedAt;
+    const downFor = downSince ? Date.now() - downSince : 0;
     if (
-      this.hasConnectedBefore &&
       downFor > DEGRADED_AFTER_MS &&
       Date.now() - this.lastPollResyncAt > POLL_RESYNC_EVERY_MS
     ) {
